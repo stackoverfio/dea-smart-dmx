@@ -261,7 +261,7 @@ function header() {
     '<input id="master" data-field="master" type="range" min="0" max="1" step=".01" aria-label="Dimmer master" value="'+(t?.master??1)+'"></div>'+
     '<div class="top-end"'+inert+'>'+(live?
       button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold',disabled:true,title:'Tenere premuto per il fumo'})+
-      button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash',disabled:true,title:'Tenere premuto per il flash su tutte le luci'}):
+      button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash',disabled:true,title:'Tutte le luci bianche al massimo finché tieni premuto'}):
       button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'}))+
     button('live-reset',icon('reset',18)+' <span>Reset</span>',{title:'Reset master · Canc'})+
     button('blackout',icon('power',18)+' <span>BLACKOUT</span>',{className:'blackout on',title:'Blackout acceso / spento · Esc'})+'</div></header>'
@@ -1529,6 +1529,8 @@ app.addEventListener('click',ev=>{
   if(!ev.target.closest('#show-menu')||ev.target.closest('#show-menu a'))$('#show-menu')?.removeAttribute('open')
   const node=ev.target.closest('[data-act]')
   if(node?.dataset.act==='swatch'&&(colorEditor||ev.detail>0&&blockedSwatches.has(node)))return
+  // Già eseguito dal tocco del secondo dito: evita il doppio comando se il browser genera comunque il click.
+  if(node?.dataset.tapAt&&performance.now()-Number(node.dataset.tapAt)<800){delete node.dataset.tapAt;return}
   if(node&&actions[node.dataset.act]&&!node.disabled)safe(()=>actions[node.dataset.act](node.dataset.value))
 })
 app.addEventListener('contextmenu',ev=>{
@@ -1624,7 +1626,7 @@ function beginHold(node,type=node?.dataset.value,key=null,pointer=null){
   const current={type,node,key,pointer,timer:null,context,renewing:false}
   hold=current;node?.classList.add('pressed')
   sendHold(c,context,current).then(()=>{
-    if(hold!==current||type==='flash')return
+    if(hold!==current)return
     current.timer=setInterval(()=>{
       if(current.renewing)return
       current.renewing=true
@@ -1690,6 +1692,25 @@ function calibrationCoordinates(svg,ev){
   const point=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(matrix.inverse())
   return [point.x/600,point.y/400]
 }
+// iOS non genera il click per un tocco fatto mentre un altro dito è appoggiato (per esempio mentre si tiene
+// premuto Fumo): i tocchi del secondo dito vengono riconosciuti qui e trasformati nell'azione del pulsante.
+let secondaryTap=null
+app.addEventListener('pointerdown',ev=>{
+  if(ev.pointerType==='touch'&&!ev.isPrimary){
+    const act=ev.target.closest('[data-act]')
+    secondaryTap=act&&!['hold','v2-pad-flash'].includes(act.dataset.act)&&actions[act.dataset.act]?
+      {id:ev.pointerId,node:act,x:ev.clientX,y:ev.clientY,at:performance.now()}:null
+  }
+}, true)
+app.addEventListener('pointerup',ev=>{
+  const tap=secondaryTap
+  if(!tap||tap.id!==ev.pointerId)return
+  secondaryTap=null
+  if(Math.hypot(ev.clientX-tap.x,ev.clientY-tap.y)>16||performance.now()-tap.at>700||tap.node.disabled||!tap.node.isConnected)return
+  tap.node.dataset.tapAt=String(performance.now())
+  safe(()=>actions[tap.node.dataset.act](tap.node.dataset.value))
+})
+app.addEventListener('pointercancel',ev=>{if(secondaryTap?.id===ev.pointerId)secondaryTap=null})
 app.addEventListener('pointerdown',ev=>{
   const flashPad=ev.target.closest('[data-act=v2-pad-flash]')
   if(flashPad&&ev.button===0&&!flashPad.disabled){

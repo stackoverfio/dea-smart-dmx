@@ -222,3 +222,20 @@ test('Se la porta Art-Net è occupata all’accensione di Live il worker ritenta
     await waitFor(()=>rx.frames.length>0)
   }finally{await w.worker.terminate();rx.socket.close()}
 })
+
+test('Tutto On resta acceso finché è premuto, porta le luci al bianco pieno e non attiva il fumo', ()=>{
+  const e=new Engine(demo(),0)
+  e.command({type:'blackout',value:false},0)
+  e.command({type:'flash',value:true,groups:['all']},0,'owner')
+  for(let t=190;t<=3000;t+=190)e.command({type:'renew'},t,'owner')
+  const held=e.render(3050)
+  const lights=held.fixture.filter(f=>!f.id.startsWith('smoke'))
+  assert.ok(lights.every(f=>f.intensity===1&&f.color==='#ffffff'),'Bianco pieno dopo 3 s di pressione')
+  assert.equal(held.smoke,null)
+  assert.ok(held.fixture.every(f=>!f.smoke))
+  e.command({type:'flash',value:false},3100,'owner')
+  assert.ok(e.render(3150).fixture.some(f=>f.color!=='#ffffff'||f.intensity!==1),'Rilasciato torna allo show')
+  e.command({type:'flash',value:true,groups:['all']},4000,'owner')
+  assert.equal(e.render(4400).fixture[0].color,'#ffffff')
+  assert.ok(e.render(4700).fixture.some(f=>f.color!=='#ffffff'||f.intensity!==1),'Senza rinnovo si spegne entro 650 ms')
+})

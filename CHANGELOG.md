@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Su iPad i pulsanti rispondono anche al tocco di un secondo dito mentre il primo tiene premuto Fumo o Strobe.
+- **Tutto On** resta acceso finché il tasto è premuto e porta tutte le luci al dimmer pieno in bianco; non coinvolge il fumo né le ottiche. Lo stesso vale per Flash gruppo.
 - Sessioni salvate nel database (solo l'hash del token): restano valide dopo un riavvio del Pi. Scadono dopo 7 giorni senza uso (1, 3, 7, 14 o 30 configurabili) e mai mentre il dispositivo è collegato.
 - Nuova scheda **Impostazioni → Dispositivi**: elenco dei dispositivi con stato e ultimo uso, nome personalizzato, disconnessione singola o di tutti gli altri.
 - Installazione e aggiornamento preparano la nuova versione in `/opt/smart-dmx.new` e la sostituiscono con una rinomina: i file rimossi non restano più in `/opt` e, se qualcosa fallisce, si torna alla versione precedente con il servizio riavviato.
