@@ -393,13 +393,15 @@ export class Engine {
         this.expireSmoke(now)
         if(this.smoke?.client===client) this.smoke.lease=now+650
         if(this.strobe?.client===client) this.strobe.lease=now+650
+        if(this.flash?.client===client) this.flash.lease=now+650
         break
       case 'flash':
       case 'strobe':
         if(c.value===false) { if(this[c.type]?.client===client) this[c.type]=null; break }
         checkGroups()
         requireThat(!this.blackout && client && (c.type!=='strobe'||p.settings.strobeEnabled),'Funzione non disponibile')
-        this[c.type]={client,scopes,deadline:now+(c.type==='flash'?1000:2000),lease:now+650}
+        // Il flash resta acceso finché il tasto è premuto (lease rinnovato); lo strobe ha anche un tetto di 2 s.
+        this[c.type]={client,scopes,deadline:c.type==='flash'?Infinity:now+2000,lease:now+650}
         break
       case 'preview':
         if(c.value===false){ if(this.preview?.client===client) this.preview=null; break }
@@ -550,7 +552,12 @@ export class Engine {
         continue
       }
       if(isTest && this.preview.identify){intensity=.14; rgb=[.55,.65,1];components=[...rgb,0,0,0]}
-      if(selected(this.flash)) intensity=1
+      if(selected(this.flash)){
+        // Tutto On: dimmer pieno e luce bianca, senza toccare fumo o ottiche.
+        intensity=1
+        rgb=[1,1,1]
+        components=[1,1,1,f.channels.some(ch=>ch.kind==='white')?1:0,0,0]
+      }
       const groupLevel=Math.min(1,this.levels.get('all')??1,...groups.map(g=>this.levels.get(g)??1))
       const master=this.master*groupLevel
       const dark=this.blackout || master===0 || !f.channels.some(isOptical) || (intensity===0 && !this.raw.has(f.id))

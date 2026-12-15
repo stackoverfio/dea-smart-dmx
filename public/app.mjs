@@ -261,7 +261,7 @@ function header() {
     '<input id="master" data-field="master" type="range" min="0" max="1" step=".01" aria-label="Dimmer master" value="'+(t?.master??1)+'"></div>'+
     '<div class="top-end"'+inert+'>'+(live?
       button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold',disabled:true,title:'Tenere premuto per il fumo'})+
-      button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash',disabled:true,title:'Tenere premuto per il flash su tutte le luci'}):
+      button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash',disabled:true,title:'Tutte le luci bianche al massimo finché tieni premuto'}):
       button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'}))+
     button('live-reset',icon('reset',18)+' <span>Reset</span>',{title:'Reset master · Canc'})+
     button('blackout',icon('power',18)+' <span>BLACKOUT</span>',{className:'blackout on',title:'Blackout acceso / spento · Esc'})+'</div></header>'
@@ -1624,7 +1624,7 @@ function beginHold(node,type=node?.dataset.value,key=null,pointer=null){
   const current={type,node,key,pointer,timer:null,context,renewing:false}
   hold=current;node?.classList.add('pressed')
   sendHold(c,context,current).then(()=>{
-    if(hold!==current||type==='flash')return
+    if(hold!==current)return
     current.timer=setInterval(()=>{
       if(current.renewing)return
       current.renewing=true
