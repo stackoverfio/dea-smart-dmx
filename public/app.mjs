@@ -196,6 +196,7 @@ function connect() {
 }
 function socketLost(current){
   if(current!==socket)return
+  if(document.hidden){pauseSocket();return}
   current.onmessage=current.onclose=null
   s.client=null;s.online=false
   updateHostView(s)
@@ -204,16 +205,18 @@ function socketLost(current){
   clearTimeout(retry)
   const delay=Math.min(5000,1000*2**Math.min(reconnects++,3))
   retry=setTimeout(()=>safe(async()=>{
+    if(document.hidden)return
     try{applyConfig(await api('/api/config'));connect()}
     catch(err){if(err.status===401){s.config=null;renderLogin('Sessione terminata.');return}retry=setTimeout(connect,delay)}
   }),delay)
 }
 // Su iPad un socket può morire senza evento close (cambio Wi-Fi, risveglio): lo stato arriva ogni 90 ms,
-// quindi un silenzio di 4 s, o di 8 s durante la connessione, indica un collegamento perso.
+// quindi un silenzio di 10 s, o di 15 s durante la connessione, indica un collegamento perso. Soglie più
+// basse su un Wi-Fi lento provocano riconnessioni a catena.
 function checkSocket(){
   if(!socket||!s.config||document.hidden)return
   const silence=Date.now()-lastSocketMessage
-  if(socket.readyState===WebSocket.OPEN&&silence>4000||socket.readyState===WebSocket.CONNECTING&&silence>8000){
+  if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000){
     const dead=socket
     socketLost(dead)
     try{dead.close()}catch{}
@@ -1921,10 +1924,32 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
   if(ev instanceof PointerEvent && ev.pointerId===swatchPress?.id)cancelSwatchPress()
 })
 window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releaseHold();releasePadPresses();cancelSwatchPress()})
+// Con l'app in background (altra scheda, altra app, iPad bloccato) la connessione si chiude: niente stato
+// inviato a un dispositivo che nessuno guarda. La sessione resta valida e al ritorno l'app si ricollega da sola.
+function pauseSocket(){
+  clearTimeout(retry)
+  if(!socket)return
+  const current=socket
+  socket=null
+  current.onmessage=current.onclose=null
+  if(current.readyState<=WebSocket.OPEN)current.close()
+  s.client=null;s.online=false
+}
+function resumeSocket(){
+  if(socket||!s.config||document.hidden)return
+  reconnects=0
+  safe(async()=>{
+    try{applyConfig(await api('/api/config'));if(!socket&&!document.hidden)connect()}
+    catch(err){if(err.status===401){s.config=null;renderLogin('Sessione terminata.');return}clearTimeout(retry);retry=setTimeout(resumeSocket,2000)}
+  })
+}
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest()}
-  else{lastSocketMessage=Math.min(lastSocketMessage,Date.now()-3000);checkSocket()}
+  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest();pauseSocket()}
+  else if(!socket)resumeSocket()
+  else{lastSocketMessage=Math.min(lastSocketMessage,Date.now()-9000);checkSocket()}
 })
+window.addEventListener('pagehide',pauseSocket)
+window.addEventListener('pageshow',ev=>{if(ev.persisted)resumeSocket()})
 window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();stopWizardTest();route()})
 let loadRetry,loadAttempts=0
 async function load(){

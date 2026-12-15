@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+- Con l'app in background (altra scheda o app, iPad bloccato) la connessione con il controller si chiude e si riapre da sola al ritorno, senza nuovo accesso: niente più copie dimenticate dell'app che consumano Wi-Fi.
+- L'hotspot creato dal wizard di rete disattiva il risparmio energetico del Wi-Fi: sul Pi il chip in modalità access point con power save poteva bloccarsi e riavviare la rete.
+- Wi-Fi lento: l'app si riconnette dopo 10 s di silenzio (non più 4) e il controller non accoda più lo stato verso un client che non lo smaltisce, evitando riconnessioni a catena che saturavano la rete.
 - Su iPad i pulsanti rispondono anche al tocco di un secondo dito mentre il primo tiene premuto Fumo o Strobe.
 - **Tutto On** resta acceso finché il tasto è premuto e porta tutte le luci al dimmer pieno in bianco; non coinvolge il fumo né le ottiche. Lo stesso vale per Flash gruppo.
 - Sessioni salvate nel database (solo l'hash del token): restano valide dopo un riavvio del Pi. Scadono dopo 7 giorni senza uso (1, 3, 7, 14 o 30 configurabili) e mai mentre il dispositivo è collegato.

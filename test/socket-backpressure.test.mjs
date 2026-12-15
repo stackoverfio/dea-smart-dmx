@@ -23,3 +23,15 @@ test('Con la coda piena lo stato si scarta, gli altri messaggi chiudono il clien
   assert.equal(socket.destroyed,true,'Un messaggio di desk o config non può andare perso in silenzio')
   assert.equal(closed,1)
 })
+
+test('Un client che non smaltisce i dati smette di ricevere lo stato già a 32 KB in coda', ()=>{
+  const socket=fakeSocket()
+  const ws=upgrade(request,socket,Buffer.alloc(0),()=>{})
+  const handshake=socket.writes
+  socket.writableLength=40_000
+  ws.send('{"type":"status"}',true)
+  assert.equal(socket.writes,handshake,'Niente stato accodato verso un client lento o morto')
+  ws.send('{"type":"desk"}')
+  assert.equal(socket.writes,handshake+1,'I messaggi importanti passano ancora')
+  assert.equal(socket.destroyed,false)
+})

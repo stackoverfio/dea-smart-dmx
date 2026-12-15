@@ -24,8 +24,11 @@ export function upgrade(req,socket,head,onClose) {
   let lastPong=Date.now()
   const send=(op,data,droppable=false)=>{
     if(socket.destroyed)return
+    // Lo stato si rigenera ogni 90 ms: se il client non sta smaltendo i dati (Wi-Fi lento o connessione
+    // morta) non se ne accodano altri, così una connessione vecchia non occupa la radio.
+    if(droppable&&socket.writableLength>=32_000)return
     if(socket.writableLength<512_000)socket.write(frame(op,data))
-    else if(!droppable)socket.destroy()
+    else socket.destroy()
   }
   const close=(code=1000)=>{
     const data=Buffer.alloc(2)
@@ -54,7 +57,7 @@ export function upgrade(req,socket,head,onClose) {
   socket.on('data',read)
   socket.on('error',()=>socket.destroy())
   const ping=setInterval(()=>{
-    if(Date.now()-lastPong>15000) socket.destroy()
+    if(Date.now()-lastPong>12000) socket.destroy()
     else send(9,Buffer.alloc(0),true)
   },5000)
   socket.once('close',()=>{clearInterval(ping);onClose()})
