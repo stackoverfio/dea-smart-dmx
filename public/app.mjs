@@ -38,6 +38,7 @@ try {
 let socket,retry,toastTimer,hold,drag,previewTimer,lastPreview=0,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let calibrationRelease=Promise.resolve()
 let holdRequest=Promise.resolve()
+let lastOutputWarning=''
 let swatchPress=null,colorEditor=null
 const blockedSwatches=new WeakSet()
 const padPresses=new Map()
@@ -295,8 +296,14 @@ function updateTelemetry() {
       'Prova attiva · Bianco 50% · '+t.net.sent+' frame inviati':
       t?.net.lastError??'Attivazione del nodo Art-Net…'
   }
-  $('#node-label').textContent=!s.online?'Disconnesso':mode?(t?.net.nodes.length??0)+' nodi rilevati':'Preview locale'
-  $('#connection-led').classList.toggle('lost',!s.online)
+  const outputWarning=s.online&&t?(t.fault?.active?'Errore del motore · blackout di sicurezza, togli il blackout per riprendere':mode?t.net.warning??'':''):''
+  const nodeLabel=$('#node-label')
+  nodeLabel.textContent=!s.online?'Disconnesso':outputWarning||(mode?(t?.net.nodes.length??0)+' nodi rilevati':'Preview locale')
+  nodeLabel.title=outputWarning
+  nodeLabel.classList.toggle('warn',Boolean(outputWarning))
+  if(outputWarning&&outputWarning!==lastOutputWarning)show(outputWarning,true)
+  lastOutputWarning=outputWarning
+  $('#connection-led').classList.toggle('lost',!s.online||Boolean(outputWarning))
   if(t){
     if(document.activeElement!==$('#bpm'))$('#bpm').value=t.clock.bpm.toFixed(1)
     const clockSource=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK'})[t.clock.source]??'MANUALE'
@@ -1554,11 +1561,11 @@ function sendHold(payload,context,owner){
   holdRequest=request
   return request
 }
-function beginHold(node,type=node?.dataset.value,key=null){
+function beginHold(node,type=node?.dataset.value,key=null,pointer=null){
   if(hold||node?.disabled||!s.client)return
   const c={type,value:true,groups:node?.classList.contains('all-flash')?['all']:s.groups,fixture:targetSmoke()}
   const context=commandContext()
-  const current={type,node,key,timer:null,context,renewing:false}
+  const current={type,node,key,pointer,timer:null,context,renewing:false}
   hold=current;node?.classList.add('pressed')
   sendHold(c,context,current).then(()=>{
     if(hold!==current||type==='flash')return
@@ -1649,7 +1656,7 @@ app.addEventListener('pointerdown',ev=>{
   }
   if(ev.target.type==='range')rangePointer=ev.pointerId
   const node=ev.target.closest('[data-act=hold]')
-  if(node){node.setPointerCapture(ev.pointerId);beginHold(node);return}
+  if(node){node.setPointerCapture(ev.pointerId);beginHold(node,undefined,null,ev.pointerId);return}
   const svg=ev.target.closest('#xy')
   const stage=ev.target.closest('[data-stage]')
   if(svg){
@@ -1720,7 +1727,8 @@ app.addEventListener('pointermove',ev=>{
 })
 for(const event of ['pointerup','pointercancel','lostpointercapture'])app.addEventListener(event,ev=>{
   finishPadPress(ev.pointerId)
-  if(!hold?.key)releaseHold()
+  // Solo il dito che tiene premuto il comando lo rilascia: un secondo tocco altrove non spegne fumo o strobo.
+  if(hold&&!hold.key&&(hold.pointer===null||hold.pointer===ev.pointerId))releaseHold()
   if(drag?.id===ev.pointerId){
     if(drag.xy&&event==='pointerup')pointer(ev,true)
     const wasXY=drag.xy,wizard=drag.wizard
@@ -1831,6 +1839,7 @@ window.addEventListener('keyup',ev=>{
 })
 for(const event of ['pointerup','pointercancel'])window.addEventListener(event,ev=>{
   if(ev instanceof PointerEvent)finishPadPress(ev.pointerId)
+  if(ev instanceof PointerEvent&&hold&&!hold.key&&hold.pointer===ev.pointerId)releaseHold()
   if(ev instanceof PointerEvent && ev.pointerId===rangePointer)rangePointer=null
   if(ev instanceof PointerEvent && ev.pointerId===swatchPress?.id)cancelSwatchPress()
 })

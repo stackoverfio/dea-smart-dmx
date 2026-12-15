@@ -56,12 +56,20 @@ export function discoveryNetworks(preferred,interfaces=networkInterfaces()) {
   return preferredNetwork?[preferredNetwork]:[...networks.values()]
 }
 export class ArtNet {
+  // Le porte diverse da 6454 servono solo ai test, per ricevere i frame senza contendere la porta standard.
+  constructor({bindPort=ARTNET_PORT,destinationPort=ARTNET_PORT}={}) {
+    this.bindPort=bindPort
+    this.destinationPort=destinationPort
+  }
   socket=null
   ready=false
   pending=0
   sequence=0
   lastPoll=-Infinity
   nodes=new Map()
+  // Universi già confermati dal nodo in questa sessione di trasmissione: restano attivi anche se l'ArtPoll tace.
+  routed=new Map()
+  silent=[]
   sent=0
   errors=0
   lastError=''
@@ -90,7 +98,7 @@ export class ArtNet {
         if(network)this.scan.nodes.set(key,{...node,broadcast:network.broadcast})
       }
     })
-    socket.bind(ARTNET_PORT,'0.0.0.0',()=>{
+    socket.bind(this.bindPort,'0.0.0.0',()=>{
       if(this.socket!==socket) return
       socket.setBroadcast(true)
       this.ready=true
@@ -103,12 +111,14 @@ export class ArtNet {
     const socket=this.socket
     this.socket=null
     this.ready=false
+    this.routed.clear()
+    this.silent=[]
     if(socket) socket.close()
   }
   send(packet,ip,frame=false,onError=undefined) {
     if(!this.ready || this.pending>=96) return
     this.pending++
-    this.socket.send(packet,ARTNET_PORT,ip,e=>{
+    this.socket.send(packet,this.destinationPort,ip,e=>{
       this.pending--
       if(e){this.error(e);onError?.(e)}
       else if(frame) this.sent++
@@ -147,14 +157,25 @@ export class ArtNet {
     }
     this.sequence=this.sequence%255+1
     const subscribers=new Set([...this.nodes.values()].filter(n=>n.ip===settings.ip).flatMap(n=>n.ports))
+    const silent=[]
     for(const [universe,data] of frames){
-      if(settings.broadcast || settings.manualUnicast || subscribers.has(universe)) {
+      if(subscribers.has(universe))this.routed.set(universe,settings.ip)
+      const known=this.routed.get(universe)===settings.ip
+      if(known&&!subscribers.has(universe)&&!settings.broadcast&&!settings.manualUnicast)silent.push(universe)
+      if(settings.broadcast || settings.manualUnicast || subscribers.has(universe) || known) {
         this.send(artDmx(universe,this.sequence,data),settings.ip,true)
       }
     }
+    this.silent=silent
+  }
+  warning(live,ip=this.output) {
+    if(!live)return ''
+    if(!this.ready)return 'Porta Art-Net UDP 6454 non aperta'+(this.lastError?' · '+this.lastError:'')+' · nuovo tentativo in corso'
+    if(this.silent.length)return 'Il nodo '+ip+' non risponde all’ArtPoll · universi '+this.silent.join(', ')+' ancora trasmessi'
+    return ''
   }
   status(live) {
-    return {mode:live?'live':'simulation',ready:this.ready,output:this.output,sent:this.sent,
+    return {mode:live?'live':'simulation',ready:this.ready,output:this.output,sent:this.sent,warning:this.warning(live),
       errors:this.errors,lastError:this.lastError,nodes:[...this.nodes.values()],
       discovery:this.scan?{running:this.scan.running,error:this.scan.error,
         broadcasts:this.scan.networks.map(n=>n.broadcast),nodes:[...this.scan.nodes.values()]}:null}

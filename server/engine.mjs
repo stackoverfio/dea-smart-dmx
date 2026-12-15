@@ -1,4 +1,4 @@
-import { clamp, isGenericSmoke, isOptical, lookup, requireThat, number, integer, validateLayer, validateSmart } from './model.mjs'
+import { clamp, isGenericSmoke, isOptical, lookup, requireThat, number, integer, validateLayer, validateSmart, SMOKE_UNLIMITED_MAX } from './model.mjs'
 import { BeatClock, colorAt, colorHex, dimmerAt, procedural, blend } from './effects.mjs'
 import { effectPosition, isSpatialOrder, rankFixtures, slew, ease } from './movement.mjs'
 import { renderFixture } from './fixture.mjs'
@@ -143,7 +143,9 @@ export class Engine {
   }
   expireSmoke(now) {
     const smoke=this.smoke
-    if(smoke && (now>=smoke.lease || this.smokeLimitsEnabled && now-smoke.started>=this.project.settings.smokeMax)){
+    const settings=this.project.settings
+    const max=this.smokeLimitsEnabled?settings.smokeMax:settings.smokeUnlimitedMax??SMOKE_UNLIMITED_MAX
+    if(smoke && (now>=smoke.lease || now-smoke.started>=max)){
       this.endSmoke(now)
     }
   }

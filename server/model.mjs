@@ -45,12 +45,14 @@ export const layer = () => ({
 })
 export const smartDefaults = () => ({ enabled:false, profile:'House', energy:.65, movement:.75, color:.7, dimmer:.8,
   complexity:.55, bars:8, zones:['Dancefloor'], palette:['#38e6af','#725dff','#ff6395'], locks:[], excluded:[] })
+// Tetto all'erogazione continua del fumo anche con i limiti disattivati (macchine a erogazione costante).
+export const SMOKE_UNLIMITED_MAX=20000
 export function emptyProject(name) {
   const base=layer()
   base.move.fx='Static'
   return {version:1,name,patch:[],groups:[],zones:zoneDefaults.slice(),presets:[],palettes:[],layouts:[],
     settings:{ip:'2.0.0.10',broadcast:false,discovery:'2.255.255.255',rate:40,
-      smokeLimitsEnabled:true,smokeMax:1800,smokeCooldown:5000,strobeEnabled:false,strobeMax:.25},
+      smokeLimitsEnabled:true,smokeMax:1800,smokeCooldown:5000,smokeUnlimitedMax:SMOKE_UNLIMITED_MAX,strobeEnabled:false,strobeMax:.25},
     base,smart:smartDefaults(),music:{bpm:124,source:'manual'}}
 }
 export function lookup(fixtures, fixture) {
@@ -135,6 +137,7 @@ export function validateLayer(l, zones) {
   requireThat(colors.includes(c.fx) && palette(c.palette) && [c.white,c.amber,c.uv].every(v=>number(v,0,1)), 'Parametri colore non validi')
   requireThat(c.solidIndex===undefined||integer(c.solidIndex,0,c.palette.length-1),'Colore fisso fuori dalla palette')
   requireThat(c.distribution===undefined||distributions.includes(c.distribution),'Ordine colore non valido')
+  requireThat(c.reverse===undefined||boolean(c.reverse),'Direzione colore non valida')
   if(c.effectColors!==undefined){
     requireThat(c.effectColors&&typeof c.effectColors==='object'&&!Array.isArray(c.effectColors),'Colori effetto non validi')
     for(const [fx,indices] of Object.entries(c.effectColors)){
@@ -220,6 +223,7 @@ export function validateProject(p, fixtures) {
     (s.broadcast || !s.ip.endsWith('.255')) && integer(s.rate,10,44)
     && (s.smokeLimitsEnabled===undefined || boolean(s.smokeLimitsEnabled))
     && integer(s.smokeMax,250,5000) && integer(s.smokeCooldown,1000,60000)
+    && (s.smokeUnlimitedMax===undefined || integer(s.smokeUnlimitedMax,5000,120000))
     && boolean(s.strobeEnabled) && number(s.strobeMax,.01,.5), 'Impostazioni Art-Net o sicurezza non valide')
   requireThat(number(p.music.bpm,30,300) && ['manual','simulation'].includes(p.music.source), 'Impostazioni musicali non valide')
   if(p.djLink!==undefined){

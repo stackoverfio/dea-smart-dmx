@@ -101,7 +101,9 @@ export class DjLinkMonitor {
     if(packet.kind==='beat'){
       const gap=now-(device.beat?.at??-Infinity), period=60000/packet.bpm
       if(gap>=period*.45){
-        const repeated=gap<=period*1.65&&gap>=period*.55
+        // Un beat UDP perso produce un intervallo di circa 2, 3 o 4 periodi: resta un beat regolare.
+        const ratio=gap/period, beats=Math.round(ratio)
+        const repeated=ratio>=.55&&ratio<=1.65||beats>=2&&beats<=4&&Math.abs(ratio-beats)<=.2
         device.beat={bpm:packet.bpm,trackBpm:packet.trackBpm,pitch:packet.pitch,at:now,
           beatInBar:packet.beatInBar,intervals:packet.intervals,count:repeated?Math.min(2,device.beat.count+1):1}
       }
@@ -117,7 +119,7 @@ export class DjLinkMonitor {
     if(!player){
       if(levels){
         const decks=devices.filter(device=>device.name==='XDJ-XZ'&&device.player<=2&&
-          freshBeat(device.beat,now)&&device.beat.count>=2)
+          freshBeat(device.beat,now)&&(device.beat.count>=2||device.key===this.selected))
         const source=mixerClockDeck(decks,levels,this.selected)
         if(source){
           this.selected=source.key
@@ -139,7 +141,7 @@ export class DjLinkMonitor {
         return currentTempo(source,now)?.bpm??null
       }
     }
-    const available=devices.filter(device=>freshBeat(device.beat,now)&&device.beat.count>=2)
+    const available=devices.filter(device=>freshBeat(device.beat,now)&&(device.beat.count>=2||device.key===this.selected))
     const source=previous&&available.includes(previous)?previous:available[0]
     this.selected=source?.key??null
     return source?.beat.bpm??null
