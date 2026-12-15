@@ -11,6 +11,14 @@
 - Il secondo dito non rilascia più Fumo, Tutto On o Strobe tenuti dal primo.
 - Un beat Pro DJ Link perso non sposta più il clock sull'altro deck.
 - Corretto l'indice dell'effetto Alternating con fase negativa; `color.reverse` viene validato.
+- Lo stato Live del server segue il worker: un timeout sul cambio di modalità non sblocca più patch e limiti assoluti mentre trasmette.
+- Un client lento non perde più in silenzio i messaggi di desk e configurazione: viene chiuso e si riconnette con lo stato aggiornato.
+- Un avvio di aggiornamento fallito non lascia Live bloccato: il blocco viene rilasciato al controllo successivo e scade comunque dopo 10 minuti.
+- L'interfaccia rileva un collegamento morto senza evento di chiusura (cambio Wi-Fi, risveglio dell'iPad) e si riconnette con attese crescenti.
+- Se il controller non risponde all'apertura, l'app mostra "Controller non raggiungibile" e riprova invece del login.
+- Le chiamate API hanno un timeout (3 s per i comandi): una richiesta bloccata non trattiene i comandi successivi.
+- In Safari il master fader non viene più riscritto dal server mentre lo trascini.
+- Fermando il lettore USB MIDI anche `amidi` viene chiuso e la porta ALSA torna libera.
 
 ## 0.2.7
 

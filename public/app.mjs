@@ -52,11 +52,17 @@ const show=(text,bad=false)=>{
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},3800)
 }
 const safe=fn=>Promise.resolve().then(fn).catch(err=>show(err.message,true))
-async function api(url,method='GET',payload) {
-  const response=await fetch(url,{method,headers:payload===undefined?{}:{'Content-Type':'application/json'},
-    body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store'})
-  const json=await response.json()
-  if(!response.ok){throw Object.assign(new Error(json.error??'Errore del server'),{status:response.status})}
+// Una richiesta bloccata non deve trattenere i comandi successivi: oltre il timeout viene annullata.
+async function api(url,method='GET',payload,timeout=10000) {
+  let response
+  try{
+    response=await fetch(url,{method,headers:payload===undefined?{}:{'Content-Type':'application/json'},
+      body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(timeout)})
+  }catch(error){
+    throw new Error(error?.name==='TimeoutError'?'Il controller non risponde':'Controller non raggiungibile')
+  }
+  const json=await response.json().catch(()=>({}))
+  if(!response.ok){throw Object.assign(new Error(json.error??'Errore del server ('+response.status+')'),{status:response.status})}
   return json
 }
 const isLiveView=()=>s.page==='live'||s.page==='live2'
@@ -64,7 +70,7 @@ const deskLocked=()=>isLiveView()&&s.page!==s.desk.view
 const monitorOnly=()=>deskLocked()||s.page==='livesim'
 const deskName=view=>view==='live2'?'Live':'Manuale'
 const commandContext=()=>({client:s.client,view:isLiveView()?s.page:s.desk.view,deskRevision:s.desk.revision})
-const command=(c,context=commandContext())=>api('/api/command','POST',{command:c,...context})
+const command=(c,context=commandContext())=>api('/api/command','POST',{command:c,...context},3000)
 function applyDesk(value,authoritative=false){
   if(!value||!authoritative&&value.revision<=s.desk.revision)return
   if(s.desk.revision!==value.revision||s.desk.view!==value.view){
@@ -112,14 +118,23 @@ function renderLogin(message='') {
     '<input type="password" name="key" autocomplete="current-password" required></label>'+
     '<button class="primary" type="submit">Accedi '+icon('right',17)+'</button></form><p id="login-error" role="status">'+e(message)+'</p></div></div>'
 }
+let lastSocketMessage=0, reconnects=0
 function connect() {
   clearTimeout(retry)
+  if(socket){
+    const previous=socket
+    previous.onmessage=previous.onclose=null
+    if(previous.readyState<=WebSocket.OPEN)previous.close()
+  }
   socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws')
+  lastSocketMessage=Date.now()
   const current=socket
   socket.onmessage=event=>{
     if(current!==socket)return
+    lastSocketMessage=Date.now()
     const {type,value}=JSON.parse(event.data)
     if(type==='hello'){
+      reconnects=0
       s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
       s.pioneerMidi=value.pioneerMidi
       applyDesk(value.desk,true)
@@ -170,24 +185,40 @@ function connect() {
       if(lastFingerprint && fingerprint!==lastFingerprint){
         clearTimeout(renderTimer)
         renderTimer=setTimeout(()=>{
-          if(!drag&&!hold&&!padPresses.size&&!swatchPress&&!colorEditor&&!s.padEdit&&!rangePointer&&!$(':focus-visible:is(input,select,textarea)')&&!$('details[open]:not(#show-menu)')&&['live','live2','smart','shows'].includes(s.page))render()
+          if(!drag&&!hold&&!padPresses.size&&!swatchPress&&!colorEditor&&!s.padEdit&&rangePointer==null&&!$(':focus-visible:is(input,select,textarea)')&&!$('details[open]:not(#show-menu)')&&['live','live2','smart','shows'].includes(s.page))render()
         },160)
       }
       lastFingerprint=fingerprint
     }
   }
-  socket.onclose=()=>{
-    if(current!==socket)return
-    s.client=null;s.online=false
-    updateHostView(s)
-    releaseCalibration()
-    releaseHold(false);releasePadPresses(false);updateTelemetry()
-    retry=setTimeout(()=>safe(async()=>{
-      try{applyConfig(await api('/api/config'));connect()}
-      catch(err){if(err.status===401){s.config=null;renderLogin('Sessione terminata.');return}retry=setTimeout(connect,1800)}
-    }),1000)
+  socket.onclose=()=>socketLost(current)
+}
+function socketLost(current){
+  if(current!==socket)return
+  current.onmessage=current.onclose=null
+  s.client=null;s.online=false
+  updateHostView(s)
+  releaseCalibration()
+  releaseHold(false);releasePadPresses(false);updateTelemetry()
+  clearTimeout(retry)
+  const delay=Math.min(5000,1000*2**Math.min(reconnects++,3))
+  retry=setTimeout(()=>safe(async()=>{
+    try{applyConfig(await api('/api/config'));connect()}
+    catch(err){if(err.status===401){s.config=null;renderLogin('Sessione terminata.');return}retry=setTimeout(connect,delay)}
+  }),delay)
+}
+// Su iPad un socket può morire senza evento close (cambio Wi-Fi, risveglio): lo stato arriva ogni 90 ms,
+// quindi un silenzio di 4 s, o di 8 s durante la connessione, indica un collegamento perso.
+function checkSocket(){
+  if(!socket||!s.config||document.hidden)return
+  const silence=Date.now()-lastSocketMessage
+  if(socket.readyState===WebSocket.OPEN&&silence>4000||socket.readyState===WebSocket.CONNECTING&&silence>8000){
+    const dead=socket
+    socketLost(dead)
+    try{dead.close()}catch{}
   }
 }
+setInterval(checkSocket,1000)
 function route() {
   cancelSwatchPress()
   colorEditor?.close()
@@ -309,8 +340,10 @@ function updateTelemetry() {
     const clockSource=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK'})[t.clock.source]??'MANUALE'
     const deck=t.clock.source==='djlink'?t.djLink?.devices.find(device=>device.key===t.djLink.selected)?.player:null
     $('#bpm-source').textContent=deck?clockSource+' · '+deck+(t.djLink.selectedByMidi?' MIDI':''):clockSource
-    if(document.activeElement!==$('#master'))$('#master').value=t.master
-    $('#master-value').textContent=Math.round(100*(document.activeElement===$('#master')?Number($('#master').value):t.master))+'%'
+    // Safari non mette a fuoco lo slider al tocco: mentre il dito è sul fader il valore resta quello locale.
+    const masterActive=document.activeElement===$('#master')||rangePointer!=null&&$('#master:active')!==null
+    if(!masterActive)$('#master').value=t.master
+    $('#master-value').textContent=Math.round(100*(masterActive?Number($('#master').value):t.master))+'%'
     const black=$('[data-act=blackout]')
     const blackout=t.blackout&&!t.wizardTest
     black.classList.toggle('on',blackout);black.setAttribute('aria-pressed',String(blackout))
@@ -1844,17 +1877,35 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
   if(ev instanceof PointerEvent && ev.pointerId===swatchPress?.id)cancelSwatchPress()
 })
 window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releaseHold();releasePadPresses();cancelSwatchPress()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest()}})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest()}
+  else{lastSocketMessage=Math.min(lastSocketMessage,Date.now()-3000);checkSocket()}
+})
 window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();stopWizardTest();route()})
+let loadRetry,loadAttempts=0
 async function load(){
+  clearTimeout(loadRetry)
   try{
     const data=await api('/api/config');applyConfig(data)
     s.status=await api('/api/status')
     s.universe=sortedUnique(p().patch.map(v=>v.universe))[0]
+    loadAttempts=0
     route();connect()
   }catch(err){
-    renderLogin(err.status===401?'':err.message)
+    if(err.status===401){renderLogin('');return}
+    if(err.status){renderLogin(err.message);return}
+    // Il controller non risponde (per esempio il Pi si sta ancora avviando): niente login, nuovi tentativi.
+    renderUnreachable()
+    loadRetry=setTimeout(load,Math.min(10000,1500*2**Math.min(loadAttempts++,3)))
   }
 }
+function renderUnreachable(){
+  if(s.config)return
+  app.innerHTML='<div class="login"><div class="login-panel"><div class="brand">'+brandContent+'</div><h1>Controller non raggiungibile</h1>'+
+    '<p role="status">Nuovo tentativo in corso. Controlla che il Raspberry Pi sia acceso e sulla stessa rete.</p>'+
+    '<button type="button" class="primary" id="retry-load">Riprova ora</button></div></div>'
+  $('#retry-load')?.addEventListener('click',()=>{loadAttempts=0;load()})
+}
+window.addEventListener('online',()=>{if(!s.config){loadAttempts=0;load()}})
 load()
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{})

@@ -77,7 +77,11 @@ async function body(req,maxBytes=4*1024*1024) {
 }
 let lastStatus=performance.now(), latest=null, live=false, shutting=false, serial=0, modeChange=false
 let desk={view:'live',revision:0}
-const push=(type,value)=>{const wire=JSON.stringify({type,value}); for(const c of clients.values()) c.socket.send(wire)}
+// Solo status e host si possono perdere: il successivo li sostituisce. Gli altri messaggi chiudono un client troppo lento.
+const push=(type,value)=>{
+  const wire=JSON.stringify({type,value}), droppable=type==='status'||type==='host'
+  for(const c of clients.values()) c.socket.send(wire,droppable)
+}
 function refreshSessions(now=Date.now()) {
   const hash=currentPasswordHash()
   for(const [id,s] of sessions) {
@@ -104,11 +108,17 @@ function pushUpdates(){
   const status=ota.status(), wire=JSON.stringify(status)
   if(otaWire!==wire){otaWire=wire;push('updates',status)}
 }
+let updateLockHeld=false
+async function releaseUpdateLock(){
+  if(!updateLockHeld)return
+  await dispatch({type:'releaseUpdate'})
+  updateLockHeld=false
+}
 async function sampleUpdates(){
-  const pendingUpdate=ota.job?.state==='pending'
   await ota.refresh()
   if(shutting)return
-  if(pendingUpdate&&ota.job?.state==='failed')await dispatch({type:'releaseUpdate'})
+  // Rilascia il blocco di Live se l'aggiornamento è fallito o se un rilascio precedente non è riuscito.
+  if(updateLockHeld&&!otaStarting&&!['pending','installed'].includes(ota.job?.state))await releaseUpdateLock()
   pushUpdates()
 }
 const otaTimer=setInterval(()=>sampleUpdates().catch(error=>log('ota_error',{message:error.message})),5000)
@@ -130,6 +140,8 @@ sampleHost()
 worker.on('message',m=>{
   if(m.type==='status'){
     latest=m.data
+    // Lo stato Live segue il worker: un timeout sul comando di modalità non deve far credere di essere in simulazione.
+    if(!modeChange)live=m.data.net?.mode==='live'
     lastStatus=performance.now()
     push('status',latest)
   } else if(m.type==='fault'){
@@ -183,7 +195,7 @@ function replace(c,expected,restore=false) {
   }
   updateLegacyCatalog(c)
   updatePatchDefaults(c,config)
-  requireThat(!live || !restore && physicalConfig(c)===physicalConfig(config),'Passare in simulazione prima di cambiare il patch, i limiti assoluti o le impostazioni Art-Net')
+  requireThat(!(live||modeChange) || !restore && physicalConfig(c)===physicalConfig(config),'Passare in simulazione prima di cambiare il patch, i limiti assoluti o le impostazioni Art-Net')
   requireThat(storage.save(c,revision),'Revisione del database non più attuale')
   config=c; revision++
   selectMidi()
@@ -244,15 +256,14 @@ async function handle(req,res) {
       requireThat(!otaStarting&&ota.job?.state!=='pending','Aggiornamento già in corso')
       requireThat(!modeChange&&!live,'Spegni Art-Net prima di aggiornare')
       otaStarting=true
-      let prepared=false
       try{
         await dispatch({type:'prepareUpdate'})
-        prepared=true
+        updateLockHeld=true
         await ota.schedule(tag)
         pushUpdates()
         json(res,202,ota.status())
       }catch(error){
-        if(prepared)await dispatch({type:'releaseUpdate'})
+        await releaseUpdateLock().catch(release=>log('ota_release_error',{message:release.message}))
         throw error
       }finally{otaStarting=false}
       return
@@ -355,6 +366,10 @@ async function handle(req,res) {
         const response=await dispatch(input.command,client?input.client:null)
         if(mode){live=input.command.value==='live';log('mode',{live})}
         json(res,200,response)
+      } catch(error) {
+        // Esito incerto: il worker potrebbe aver già acceso Live. Si resta prudenti finché arriva lo stato.
+        if(mode&&input.command.value==='live')live=true
+        throw error
       } finally { if(mode)modeChange=false }
       return
     }
