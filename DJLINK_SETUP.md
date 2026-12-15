@@ -2,7 +2,7 @@
 
 DEA SMART DMX mostra annunci, BPM nominale, pitch e battuta dai pacchetti che arrivano sulla porta Ethernet dedicata. Se abiliti Music Sync, il clock usa il BPM effettivo. La battuta riportata dalla console compare in diagnosi. Fase e inizio misura del clock interno si impostano ancora dal controller.
 
-Il ricevitore non si annuncia come player e non risponde alla console. La preparazione blocca anche i frame in uscita del Raspberry su quella porta. Ripeti la preparazione dopo un riavvio del Pi o se scolleghi l’adattatore USB.
+Il ricevitore non si annuncia come player e non risponde alla console. La preparazione blocca anche i frame in uscita del Raspberry su quella porta. La preparazione resta valida per quell’adattatore (riconosciuto dall’indirizzo MAC) anche dopo un riavvio del Pi o se lo scolleghi e ricolleghi: NetworkManager lo ignora e una regola udev riapplica i filtri prima che l’interfaccia salga. Per annullarla rimuovi `/etc/NetworkManager/conf.d/90-smart-dmx-djlink.conf` e `/etc/udev/rules.d/90-smart-dmx-djlink.rules`. Prima del collaudo dal vivo verifica la ricezione dopo un riavvio.
 
 ## Preparazione
 

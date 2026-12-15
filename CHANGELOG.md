@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+- Installazione e aggiornamento preparano la nuova versione in `/opt/smart-dmx.new` e la sostituiscono con una rinomina: i file rimossi non restano più in `/opt` e, se qualcosa fallisce, si torna alla versione precedente con il servizio riavviato.
+- Configurazione di rete guidata: il controllo dei profili attivi avviene dentro il checkpoint di NetworkManager, così un errore ripristina la rete precedente invece di lasciare il Pi irraggiungibile.
+- La preparazione della porta LINK per Pro DJ Link sopravvive a riavvii e reinserimenti dell'adattatore USB. Messaggio chiaro se manca `tc`.
 - Una richiesta WebSocket rifiutata e interrotta dal client non fa più uscire il server.
 - Uscendo da Live, allo spegnimento e a fine prova wizard il frame di blackout viene ripetuto per 300 ms prima di chiudere il socket.
 - Un errore del motore non termina più il worker: l'uscita passa in blackout di sicurezza, continua a trasmettere e lo segnala. Si riprende togliendo il blackout.

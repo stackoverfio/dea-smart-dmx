@@ -18,15 +18,42 @@ fi
 if ! id smart-dmx > /dev/null 2>&1; then
   useradd --system --gid smart-dmx --home-dir /var/lib/smart-dmx --shell /usr/sbin/nologin smart-dmx
 fi
+# La nuova versione viene preparata a parte e sostituita con una rinomina: niente file vecchi mescolati
+# ai nuovi e, in caso di errore, si torna alla versione precedente e si riavvia il servizio.
+app=/opt/smart-dmx
+stage="$app.new"
+previous="$app.previous"
+swapped=no
+rollback() {
+  local status=$?
+  if [[ "$status" != 0 ]]; then
+    echo 'Installazione non riuscita: ripristino della versione precedente.' >&2
+    if [[ "$swapped" == yes && -d "$previous" ]]; then
+      rm -rf -- "$app"
+      mv -- "$previous" "$app"
+    fi
+    rm -rf -- "$stage"
+    systemctl daemon-reload 2>/dev/null || true
+    systemctl start smart-dmx 2>/dev/null || true
+  fi
+  exit "$status"
+}
+trap rollback EXIT
+# Anche un timeout del servizio di aggiornamento (SIGTERM) deve passare dal ripristino.
+trap 'exit 143' TERM INT HUP
+rm -rf -- "$stage"
+install -d -m 755 "$stage" "$stage/deploy"
+cp -R "$src/server" "$src/public" "$stage/"
+install -m 644 "$src/package.json" "$stage/package.json"
+install -m 644 "$src/deploy/djlink-capture.py" "$src/deploy/ota-install.mjs" "$stage/deploy/"
 systemctl stop smart-dmx 2>/dev/null || true
-install -d -m 755 /opt/smart-dmx
-cp -R "$src/server" "$src/public" /opt/smart-dmx/
-install -m 644 "$src/package.json" /opt/smart-dmx/package.json
+rm -rf -- "$previous"
+if [[ -d "$app" ]]; then mv -- "$app" "$previous"; fi
+swapped=yes
+mv -- "$stage" "$app"
 install -m 755 "$src/deploy/maintenance-update.sh" /usr/local/sbin/smart-dmx-aggiorna
-install -D -m 644 "$src/deploy/djlink-capture.py" /opt/smart-dmx/deploy/djlink-capture.py
 install -m 755 "$src/deploy/djlink-announce.py" /usr/local/sbin/smart-dmx-annuncia-djlink
 install -m 755 "$src/deploy/midi-xz.py" /usr/local/bin/smart-dmx-midi-xz
-install -D -m 644 "$src/deploy/ota-install.mjs" /opt/smart-dmx/deploy/ota-install.mjs
 install -m 644 "$src/deploy/smart-dmx-ota.path" /etc/systemd/system/
 sed "s|@NODE@|$node_bin|g" "$src/deploy/smart-dmx-ota.service" > /etc/systemd/system/smart-dmx-ota.service
 install -m 644 "$src/deploy/smart-dmx-djlink.socket" "$src/deploy/smart-dmx-djlink@.service" /etc/systemd/system/
