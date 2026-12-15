@@ -6,6 +6,7 @@ import { stageBoard } from './stage-board.mjs'
 import { updateDjLinkSettings } from './djlink-settings.mjs'
 import { pioneerSettings, updatePioneerSettings } from './pioneer-settings.mjs'
 import { updateSettings } from './update-settings.mjs'
+import { devicesSettings } from './devices-settings.mjs'
 const title=(name,summary,tools='')=>'<div class="page-title"><div><h1>'+name+'</h1><p>'+summary+'</p></div><div class="title-actions">'+tools+'</div></div>'
 const num=(k,value,min,max,step=1)=>input(k,value,'number','min="'+min+'" max="'+max+'" step="'+step+'"')
 const action=(act,label,value='')=>button(act,label,{value,className:'action'})
@@ -149,7 +150,7 @@ export function settingsView(s) {
   const p=getProject(s), v=s.settingsDraft??p.settings, music=s.musicDraft??p.music
   const section=s.settingsSection??'network'
   const sections=[['network','Rete DMX','link'],['pioneer','Pioneer','link'],['music','Clock','clock'],['show','Show e backup','shows'],
-    ['security','Sicurezza','power'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','power']]
+    ['security','Sicurezza','power'],['devices','Dispositivi','link'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','power']]
   let content
   if(section==='network'){
     content=panel('Art-Net','link','<div class="two">'+field('IP destinazione',input('settings.ip',v.ip))+
@@ -172,6 +173,8 @@ export function settingsView(s) {
         field('Ripristino JSON','<input id="backup-file" type="file" accept=".json,application/json">'))
   }else if(section==='updates'){
     content=updateSettings()
+  }else if(section==='devices'){
+    content=devicesSettings()
   }else{
     content=panel('Sicurezza delle uscite','power',toggle('settings.smokeLimitsEnabled',v.smokeLimitsEnabled!==false,'Limiti fumo')+
       '<p class="empty">Durata massima e pausa tra due erogazioni. Il comando resta a pressione.</p>'+
@@ -192,7 +195,7 @@ export function settingsView(s) {
       '<div class="row wrap"><button type="submit" class="primary">Salva password</button>'+
       action('logout','Esci')+'</div></form>')
   }
-  return title('Impostazioni','',['updates','pioneer'].includes(section)?'':primary('settings-save','Salva impostazioni'))+
+  return title('Impostazioni','',['updates','pioneer','devices'].includes(section)?'':primary('settings-save','Salva impostazioni'))+
     '<div class="settings-tabs" role="group" aria-label="Sezioni impostazioni">'+sections.map(([key,label,mark])=>
       '<button type="button" data-act="settings-section" data-value="'+key+'" aria-pressed="'+(key===section)+'">'+
       icon(mark,18)+' '+label+'</button>').join('')+'</div><div class="settings-grid">'+content+'</div>'

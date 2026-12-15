@@ -18,6 +18,7 @@ import { HostMonitor } from './host-monitor.mjs'
 import { PioneerMidi } from './pioneer-midi.mjs'
 import { OtaController } from './ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
+import { SessionStore, SESSION_DAYS, MAX_SESSIONS, publicId } from './sessions.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../public')
 const data=resolve(process.env.DMX_DATA??'data')
@@ -33,16 +34,34 @@ const storage=openStorage(resolve(data,'controller.sqlite'))
 let {config,revision}=storage.load()
 updatePatchDefaults(config)
 const log=(event,extras={})=>console.log(JSON.stringify({time:new Date().toISOString(),event,...extras}))
-const sessions=new Map(), clients=new Map(), pending=new Map(), limits=new Map()
+const sessions=new SessionStore(storage), clients=new Map(), pending=new Map(), limits=new Map()
 const currentPasswordHash=()=>storage.password()?.hash??null
 let knownPasswordHash=currentPasswordHash()
 const authStatus=()=>({passwordConfigured:currentPasswordHash()!==null})
-const sessionId=req=>req.headers.cookie?.match(/(?:^|;\s*)dmx_session=([\w-]+)/)?.[1]
+const sessionToken=req=>req.headers.cookie?.match(/(?:^|;\s*)dmx_session=([\w-]+)/)?.[1]
+const connectedSessions=()=>new Set([...clients.values()].map(c=>c.session))
+// La sessione scade solo dopo N giorni senza uso e mai finché il dispositivo è collegato.
 const signed=req=>{
-  const token=sessionId(req)
-  const session=sessions.get(token)
-  return session?.expires>Date.now() &&
-    (session.passwordHash===null || session.passwordHash===currentPasswordHash()) ? token : null
+  const session=sessions.find(sessionToken(req))
+  const now=Date.now()
+  if(!session||sessions.expired(session,now,connectedSessions().has(session.id))||
+    session.passwordHash!==null&&session.passwordHash!==currentPasswordHash())return null
+  sessions.touch(session,now,req.socket.remoteAddress)
+  return session.id
+}
+// Il cookie dura quanto consentito dai browser: la scadenza vera la decide il server.
+const sessionCookie=token=>'dmx_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=34560000'+secureCookie
+function disconnectSession(id) {
+  sessions.remove(id)
+  for(const c of clients.values()) if(c.session===id)c.socket.close(1008)
+}
+function devices(current) {
+  const connected=new Map()
+  for(const c of clients.values())connected.set(c.session,(connected.get(c.session)??0)+1)
+  return {sessionDays:sessions.days,sessionDayOptions:SESSION_DAYS,devices:[...sessions.items.values()]
+    .sort((a,b)=>b.lastSeen-a.lastSeen)
+    .map(s=>({id:publicId(s.id),name:s.name,agent:s.agent,ip:s.ip,created:s.created,lastSeen:s.lastSeen,
+      connections:connected.get(s.id)??0,current:s.id===current,password:s.passwordHash!==null}))}
 }
 async function authenticate(candidate,ip,record=storage.password()) {
   if(sameSecret(candidate,accessKey)){
@@ -84,10 +103,12 @@ const push=(type,value)=>{
 }
 function refreshSessions(now=Date.now()) {
   const hash=currentPasswordHash()
-  for(const [id,s] of sessions) {
-    if(s.expires<=now || s.passwordHash!==null && s.passwordHash!==hash)sessions.delete(id)
+  const connected=connectedSessions()
+  for(const s of [...sessions.items.values()]) {
+    if(connected.has(s.id))sessions.touch(s,now)
+    else if(sessions.expired(s,now,false) || s.passwordHash!==null && s.passwordHash!==hash)sessions.remove(s.id)
   }
-  for(const c of clients.values()) if(!sessions.has(c.session)) c.socket.close(1008)
+  for(const c of clients.values()) if(!sessions.get(c.session)) c.socket.close(1008)
   if(hash!==knownPasswordHash){
     knownPasswordHash=hash
     push('auth',{passwordConfigured:hash!==null})
@@ -219,14 +240,14 @@ async function handle(req,res) {
       const identity=await authenticate(key,req.socket.remoteAddress)
       if(!identity){json(res,401,{error:'Password o chiave del server errata'});return}
       refreshSessions()
-      if(sessions.size>=128){
+      if(sessions.size>=MAX_SESSIONS){
         if(identity.passwordHash!==null){json(res,429,{error:'Troppe sessioni attive'});return}
-        sessions.delete(sessions.keys().next().value)
+        const oldest=sessions.oldest()
+        if(oldest)sessions.remove(oldest.id)
         refreshSessions()
       }
-      const token=randomBytes(32).toString('base64url')
-      sessions.set(token,{expires:Date.now()+86400000,passwordHash:identity.passwordHash})
-      json(res,200,{ok:true},{'Set-Cookie':'dmx_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+secureCookie})
+      const {token}=sessions.create({passwordHash:identity.passwordHash,ip:req.socket.remoteAddress,agent:req.headers['user-agent']})
+      json(res,200,{ok:true},{'Set-Cookie':sessionCookie(token)})
       return
     }
     const session=signed(req)
@@ -242,7 +263,7 @@ async function handle(req,res) {
       if(signed(req)!==session){json(res,401,{error:'Sessione terminata'});return}
       requireThat(storage.setPassword(record,previous?.hash??null),'La password è cambiata in un altro client. Riprova.')
       const caller=sessions.get(session)
-      if(caller.passwordHash!==null)caller.passwordHash=record.hash
+      if(caller.passwordHash!==null){caller.passwordHash=record.hash;sessions.update(caller)}
       refreshSessions()
       log('password_updated')
       json(res,200,authStatus())
@@ -318,10 +339,36 @@ async function handle(req,res) {
       json(res,200,desk);return
     }
     if(path==='/api/logout' && method==='POST'){
-      sessions.delete(session)
-      for(const c of clients.values()) if(c.session===session)c.socket.close(1008)
+      disconnectSession(session)
       json(res,200,{ok:true},{'Set-Cookie':'dmx_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+secureCookie})
       return
+    }
+    if(path==='/api/devices' && method==='GET'){json(res,200,devices(session));return}
+    if(path==='/api/devices/settings' && method==='PUT'){
+      const {sessionDays}=await body(req,4096)
+      sessions.setDays(sessionDays)
+      log('session_days',{days:sessionDays})
+      json(res,200,devices(session));return
+    }
+    if(path==='/api/devices/disconnect-others' && method==='POST'){
+      for(const s of [...sessions.items.values()])if(s.id!==session)disconnectSession(s.id)
+      log('devices_disconnected',{scope:'others'})
+      json(res,200,devices(session));return
+    }
+    const deviceMatch=path.match(/^\/api\/devices\/([\w-]{16})$/)
+    if(deviceMatch&&(method==='PUT'||method==='DELETE')){
+      const target=sessions.byPublicId(deviceMatch[1])
+      if(!target){json(res,404,{error:'Dispositivo non trovato'});return}
+      if(method==='DELETE'){
+        disconnectSession(target.id)
+        log('device_disconnected',{device:publicId(target.id)})
+      }else{
+        const {name}=await body(req,4096)
+        requireThat(typeof name==='string'&&name.trim().length<=48,'Nome del dispositivo non valido')
+        target.name=name.trim()
+        sessions.update(target)
+      }
+      json(res,200,devices(session));return
     }
     if(path==='/api/fixture-import' && method==='POST'){
       const input=await body(req)
@@ -427,7 +474,7 @@ function stop(){
   for(const c of clients.values()) c.socket.close()
   server.close()
   worker.postMessage({type:'shutdown'})
-  worker.once('exit',()=>{storage.close();process.exit(0)})
+  worker.once('exit',()=>{sessions.flush();storage.close();process.exit(0)})
   setTimeout(()=>process.exit(1),2500).unref()
 }
 process.on('SIGINT',stop)

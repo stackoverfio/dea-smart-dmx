@@ -762,3 +762,7 @@ dd{margin:0;font-variant-numeric:tabular-nums}
   grid-column: 1 / -1;
 }
 #node-label.warn{color:var(--red)}
+.device-item{align-items:center;gap:12px}
+.device-item>div{flex:1;min-width:0}
+.device-item input{margin-top:6px;width:100%;max-width:320px}
+.device-online{color:var(--status-on)}

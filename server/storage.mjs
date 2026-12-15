@@ -75,7 +75,11 @@ const migrations = [
       validateConfig(config)
       db.prepare('UPDATE configuration SET revision=revision+1, payload=? WHERE id=1').run(JSON.stringify(config))
     }
-  }
+  },
+  // Sessioni dei dispositivi: si salva solo l'hash del token, mai il token del cookie.
+  db=>db.exec(`CREATE TABLE IF NOT EXISTS device_session (id TEXT PRIMARY KEY, password_hash TEXT, created INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL, ip TEXT NOT NULL, agent TEXT NOT NULL, name TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS server_setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)`)
 ]
 export function openStorage(path) {
   if(path!==':memory:') mkdirSync(dirname(path),{recursive:true})
@@ -104,7 +108,21 @@ export function openStorage(path) {
   const passwordInsert=db.prepare('INSERT OR IGNORE INTO account_password VALUES(1,?,?)')
   const passwordUpdate=db.prepare('UPDATE account_password SET salt=?,hash=? WHERE id=1 AND hash=?')
   const passwordDelete=db.prepare('DELETE FROM account_password WHERE id=1')
+  const sessionList=db.prepare('SELECT id,password_hash AS passwordHash,created,last_seen AS lastSeen,ip,agent,name FROM device_session')
+  const sessionInsert=db.prepare('INSERT OR REPLACE INTO device_session VALUES(?,?,?,?,?,?,?)')
+  const sessionTouch=db.prepare('UPDATE device_session SET last_seen=?, ip=? WHERE id=?')
+  const sessionUpdate=db.prepare('UPDATE device_session SET name=?, password_hash=? WHERE id=?')
+  const sessionDelete=db.prepare('DELETE FROM device_session WHERE id=?')
+  const settingRead=db.prepare('SELECT value FROM server_setting WHERE key=?')
+  const settingWrite=db.prepare('INSERT OR REPLACE INTO server_setting VALUES(?,?)')
   return {
+    sessions(){return sessionList.all().map(row=>({...row}))},
+    saveSession(s){sessionInsert.run(s.id,s.passwordHash,s.created,s.lastSeen,s.ip,s.agent,s.name)},
+    touchSession(id,lastSeen,ip){sessionTouch.run(lastSeen,ip,id)},
+    updateSession(s){sessionUpdate.run(s.name,s.passwordHash,s.id)},
+    deleteSession(id){sessionDelete.run(id)},
+    setting(key){return settingRead.get(key)?.value??null},
+    setSetting(key,value){settingWrite.run(key,String(value))},
     password(){
       const record=passwordRead.get()
       if(!record)return null
