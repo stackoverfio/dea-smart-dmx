@@ -1,0 +1,12 @@
+[Unit]
+Description=Installazione della release DEA SMART DMX
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=@NODE@ /opt/smart-dmx/deploy/ota-install.mjs
+TimeoutStartSec=420
+RuntimeDirectory=smart-dmx-ota
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+UMask=0022

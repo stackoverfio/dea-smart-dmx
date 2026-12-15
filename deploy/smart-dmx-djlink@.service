@@ -1,0 +1,17 @@
+[Unit]
+Description=Ricevitore Ethernet passivo DEA SMART DMX
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/smart-dmx/deploy/djlink-capture.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+User=smart-dmx
+Group=smart-dmx
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_PACKET AF_INET

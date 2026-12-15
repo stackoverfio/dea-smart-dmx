@@ -1,0 +1,28 @@
+[Unit]
+Description=DEA SMART DMX
+After=network.target
+
+[Service]
+Type=simple
+User=smart-dmx
+Group=smart-dmx
+WorkingDirectory=/opt/smart-dmx
+Environment=DMX_HOST=0.0.0.0
+Environment=DMX_PORT=8080
+Environment=DMX_DATA=/var/lib/smart-dmx
+ExecStart=@NODE@ /opt/smart-dmx/server/app.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+StateDirectory=smart-dmx
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+# Art-Net discovery reads local interface addresses through Netlink on Linux.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

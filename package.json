@@ -1,0 +1,23 @@
+{
+  "name": "smart-dmx-lighting-controller",
+  "version": "0.2.0",
+  "private": true,
+  "author": "stackoverfio",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/stackoverfio/dea-smart-dmx.git" },
+  "type": "module",
+  "engines": { "node": ">=24.14.0 <25" },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "start": "node server/app.mjs",
+    "dev": "node --watch server/app.mjs",
+    "password:reset": "node server/reset-password.mjs",
+    "test": "node --test",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "node tools/check.mjs",
+    "build": "node tools/check.mjs"
+  }
+}

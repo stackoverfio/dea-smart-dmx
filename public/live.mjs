@@ -1,0 +1,197 @@
+import { icon,escape,slider,select,field,button,panel,chip,toggle,effects,distributions,beatIntervals,getProject,getMode,input } from './ui.mjs'
+import { paletteEffects, effectColorSlots, spatialColorEffects } from './color-palette.mjs'
+const words={Static:'Fermo',Circle:'Cerchio','Figure Eight':'Figura a otto','Horizontal Sweep':'Sweep X','Vertical Sweep':'Sweep Y',
+  Wave:'Onda',Fan:'Ventaglio',Square:'Quadrato',Diamond:'Rombo',Spiral:'Spirale',Bounce:'Rimbalzo',Cross:'Croce',
+  Solid:'Fisso','Two Color':'Due colori',Rainbow:'Arcobaleno','Color Chase':'Sequenza','Color Bounce':'Rimbalzo',
+  'Color Wave':'Onda','Random Palette':'Casuale',Alternating:'Alternato',Fade:'Dissolvenza',Pulse:'Impulso',Chase:'Sequenza',Sparkle:'Scintille'}
+const effectIcons={Static:'target',Circle:'circle','Figure Eight':'eight','Horizontal Sweep':'horizontal','Vertical Sweep':'vertical',
+  Wave:'wave',Fan:'fan',Square:'square',Diamond:'diamond',Spiral:'spiral',Bounce:'bounce','Random Smooth':'shuffle',Cross:'cross',
+  Lissajous:'lissajous',Solid:'solid','Two Color':'split',Rainbow:'rainbow','Color Chase':'chase','Color Bounce':'bounce',
+  'Color Wave':'wave','Random Palette':'shuffle',Alternating:'alternate',Fade:'fade',Off:'off',Pulse:'pulse',Chase:'chase',
+  Sparkle:'sparkle',Random:'shuffle','Beat Pulse':'clock'}
+export function scopedLayer(s,key) {
+  const saved=s.padEdit?.entries[s.padEdit.activeEntry]?.values?.[key]
+  if(saved)return saved
+  const g=s.groups[0]
+  return s.status?.overrides[g]?.[key]?.value??s.status?.overrides.all?.[key]?.value??s.status?.base[key]??getProject(s).base[key]
+}
+const speed=(prefix,value)=>slider(prefix+'.speed',value.speed,'Velocità',.05,4,.05,v=>v.toFixed(2)+'×')
+export const nativeColors=[['white','Bianco LED','#ffffff'],['amber','Ambra LED','#ffaf31'],['uv','UV','#995eff']]
+function musicSync(key,value,v2) {
+  const intervals=beatIntervals.some(([rate])=>rate===value.division)?beatIntervals:
+    [[value.division,(1/value.division).toLocaleString('it-IT',{maximumFractionDigits:2})+' beat'],...beatIntervals]
+  const sync='<button type="button" class="live-sync-toggle" data-act="music-sync" data-value="'+key+
+    '" aria-pressed="'+value.sync+'">'+icon('clock',18)+'<span>Music Sync</span><strong>'+(value.sync?'ON':'OFF')+'</strong></button>'
+  if(v2)return '<section class="v2-sync"><div class="v2-sync-head"><h3>Battuta</h3>'+sync+'</div>'+
+    '<div class="v2-beats" role="group" aria-label="Intervallo in battute a velocità 1×">'+intervals.map(([rate,label])=>
+    '<button type="button" data-act="beat-division" data-value="'+key+'/'+rate+'" aria-label="'+escape(label)+
+    '" aria-pressed="'+(value.division===rate)+'">'+escape(String(label).replace(/ beat$/,''))+'</button>').join('')+'</div></section>'
+  return '<div class="live-sync">'+sync+
+    field('Battuta',select(key+'.division',value.division,intervals,
+      'title="Intervallo a velocità 1×"'+(value.sync?'':' disabled')))+'</div>'
+}
+const fx=(prefix,v)=>'<div class="live-effects">'+effects[prefix].map(n=>
+  '<button type="button" class="live-effect" data-act="fx" data-value="'+escape(prefix+'/'+n)+'" aria-pressed="'+(v.fx===n)+'">'+
+    icon(effectIcons[n],21)+'<span>'+escape(words[n]??n)+'</span></button>').join('')+'</div>'
+const liveDetails=(s,id,label,content)=>'<details data-live-detail="'+id+'"'+(s.liveDetails?.[id]?' open':'')+
+  '><summary>'+label+'</summary>'+content+'</details>'
+const spatialLabels={
+  Sync:'Tutti insieme',Progressive:'Ordine nel patch',Mirrored:'Speculare','Odd Even':'Pari / Dispari',
+  'Left to Right':'Sinistra → destra','Right to Left':'Destra → sinistra','Front to Back':'Fronte → fondo',
+  'Back to Front':'Fondo → fronte','Center Out':'Centro → lati','Outside In':'Lati → centro',Radial:'Radiale',Random:'Casuale'
+}
+const spatialOrders=distributions.map(key=>[key,spatialLabels[key]])
+const colorOrders=spatialOrders.filter(([key])=>!['Mirrored','Odd Even','Random'].includes(key))
+function palette(c,s) {
+  const usesPalette=paletteEffects.includes(c.fx), slots=usesPalette?effectColorSlots(c):[]
+  return '<div class="swatches" role="group" aria-label="Palette">'+c.palette.map((color,i)=>
+  '<button type="button" class="swatch" style="--swatch:'+escape(color)+'" data-act="swatch" data-value="'+i+
+  '" aria-label="Colore '+(i+1)+' '+escape(color)+'" aria-pressed="'+(usesPalette?slots.includes(i):!c.emitter&&c.fx==='Solid'&&(c.solidIndex??0)===i)+
+  '" title="'+(usesPalette?'Tocca per includere o togliere · Tieni premuto per modificare':'Tieni premuto per modificare')+'">'+
+    (usesPalette&&slots.includes(i)?'<span aria-hidden="true">'+(slots.indexOf(i)+1)+'</span>':'')+'</button>').join('')+
+  button('palette-plus',icon('plus',18),{className:'swatch-add',disabled:c.palette.length>=16,title:'Aggiungi colore'})+
+  button('palette-minus','−',{className:'swatch-add',disabled:c.palette.length<2,title:'Rimuovi ultimo colore'})+'</div>'+
+  (getProject(s).palettes.length?field('Palette salvata',select('palette-select','',[['','Scegli palette'],...getProject(s).palettes.map(v=>[v.id,v.name])])):'')
+}
+function effectColors(c) {
+  if(!paletteEffects.includes(c.fx))return ''
+  const slots=effectColorSlots(c)
+  return '<div class="effect-colors" role="group" aria-label="Colori usati dall’effetto">'+slots.map((index,order)=>
+    '<button type="button" class="effect-color" data-act="swatch" data-value="'+index+'" style="--swatch:'+escape(c.palette[index])+
+    '" aria-label="Rimuovi colore '+(order+1)+' dall’effetto"'+(slots.length===1?' disabled':'')+
+    '><span aria-hidden="true">'+(order+1)+'</span><span class="effect-color-remove" aria-hidden="true">×</span></button>').join('')+'</div>'
+}
+export function getGroupColorDraft(s) {
+  const groups=getProject(s).groups
+  const allowed=id=>groups.some(g=>g.id===id)
+  const base=s.groupColorDraft??s.status?.groupColor??{mode:'alternate',beats:4,colorA:'#56e8b3',colorB:'#8c68ff'}
+  const groupA=allowed(base.groupA)?base.groupA:groups.find(g=>g.id==='beam')?.id??groups[0]?.id
+  const groupB=allowed(base.groupB)?base.groupB:groups.find(g=>g.id==='wash'&&g.id!==groupA)?.id??groups.find(g=>g.id!==groupA)?.id
+  return {...base,groupA,groupB}
+}
+export function groupColorView(s,standalone=false) {
+  const groups=getProject(s).groups.map(g=>[g.id,g.name])
+  const active=Boolean(s.status?.groupColor?.enabled), v=getGroupColorDraft(s)
+  const controls=groups.length<2?'<p class="empty">Crea almeno due gruppi nel Patch.</p>':
+    '<div class="group-color-grid">'+
+      field('Gruppo A',select('group-color.groupA',v.groupA,groups))+field('Colore A',input('group-color.colorA',v.colorA,'color'))+
+      field('Gruppo B',select('group-color.groupB',v.groupB,groups))+field('Colore B',input('group-color.colorB',v.colorB,'color'))+
+      field('Gioco',select('group-color.mode',v.mode,[['split','Due colori fissi'],['alternate','Scambio a tempo'],['crossfade','Dissolvenza incrociata']]))+
+      field('Cambio ogni',select('group-color.beats',v.beats,[[1,'1 beat'],[2,'2 beat'],[4,'4 beat'],[8,'8 beat'],[16,'16 beat']],
+        v.mode==='split'?'disabled':''))+'</div>'+
+    '<div class="group-color-bottom"><p class="empty">Lo scambio segue il BPM. Le luci presenti in entrambi i gruppi seguono A.</p><div class="row">'+
+    button('group-color-stop','Ferma',{className:'ghost',disabled:!active})+
+    button('group-color-run','Avvia / aggiorna',{className:'primary'})+'</div></div>'
+  const heading='<span>'+icon('palette',18)+' Giochi colore A/B</span><strong id="group-color-state"'+(active?' class="enabled"':'')+'>'+
+    (active?'ATTIVO':'SPENTO')+'</strong>'
+  return standalone?'<section id="group-color-panel" class="panel group-color-panel"><div class="combo-heading">'+heading+
+    '</div>'+controls+'</section>':
+    '<details id="group-color-panel" class="panel group-color-panel"'+(s.groupColorOpen?' open':'')+'><summary>'+
+    heading+'</summary>'+controls+'</details>'
+}
+export function liveControls(s,v2=false) {
+  const p=getProject(s), t=s.status
+  const movement=scopedLayer(s,'move'), color=scopedLayer(s,'color'), dim=scopedLayer(s,'dim'), optics=scopedLayer(s,'optics')
+  const target=p.patch.filter(f=>s.groups.includes('all')||p.groups.some(g=>s.groups.includes(g.id)&&g.members.includes(f.id)))
+  const channels=target.flatMap(f=>getMode(s,f)?.channels??[])
+  const has=(...k)=>channels.some(c=>k.includes(c.kind))
+  const smoke=p.patch.filter(f=>getMode(s,f)?.channels.some(c=>c.kind==='smoke'))
+  const groups='<section class="live-targets" aria-label="Gruppi da controllare"><div class="live-target-meta"><strong>Gruppi</strong><span>'+
+    target.length+(target.length===1?' apparecchio selezionato':' apparecchi selezionati')+'</span></div>'+
+    '<div class="group-bar"><div class="group-buttons">'+[['all','Tutte le luci'],...p.groups.map(g=>[g.id,g.name])].map(([id,n])=>
+      '<button class="live-group" type="button" data-act="group" data-value="'+escape(id)+'" aria-pressed="'+s.groups.includes(id)+'">'+
+      icon(id==='all'?'grid':'live',17)+'<span>'+escape(n)+'</span></button>').join('')+'</div>'+
+    '<div class="group-dimmer">'+slider('groupLevel',t?.levels[s.groups[0]]??1,'Dimmer gruppo',0,1,.01)+'</div></div></section>'
+  const faderLane=(key,value)=>'<div class="live-fader-lane">'+fx(key,value)+'<div class="live-faders">'+speed(key,value)+'</div></div>'
+  const withSettings=(key,title,body,settings,extra='')=>v2?
+    '<div class="v2-layer-body"><div>'+body+'</div><section class="v2-layer-settings"><div class="v2-section-head"><h3>'+
+    title+'</h3>'+extra+'</div>'+settings+'</section></div>':body+liveDetails(s,key,title,settings)
+  const moveSettings='<div class="two">'+slider('move.x',movement.x,'Ampiezza X')+slider('move.y',movement.y,'Ampiezza Y')+'</div>'+
+    '<div class="two">'+field('Zona',select('move.zone',movement.zone,p.zones))+field('Distribuzione',select('move.distribution',movement.distribution,distributions))+'</div>'+
+    '<div class="two">'+slider('move.phase',movement.phase,'Fase',-1,1,.01)+slider('move.spread',movement.spread,'Distribuzione fase')+
+    slider('move.rotation',movement.rotation,'Rotazione',-180,180,1,v=>v+'°')+slider('move.smooth',movement.smooth,'Smussatura')+
+    slider('move.offsetX',movement.offsetX,'Offset X',-1,1)+slider('move.offsetY',movement.offsetY,'Offset Y',-1,1)+'</div>'+
+    '<div class="row wrap">'+toggle('move.mirror',movement.mirror,'Specchio')+toggle('move.reverse',movement.reverse,'Inverti')+'</div>'
+  const moveEffects=faderLane('move',movement)
+  const moveField=musicSync('move',movement,v2)+withSettings('move','Impostazioni movimento',moveEffects,moveSettings,
+    button('live-default-range','X e Y al 100%',{value:'move',className:'ghost'}))
+  const native=nativeColors.filter(([kind])=>has(kind)).map(([kind,label,swatch])=>
+    '<button type="button" data-act="native-color" data-value="'+kind+'" aria-pressed="'+(color.emitter===kind)+
+    '"><i style="--native-color:'+swatch+'"></i>'+label+'</button>').join('')
+  const dedicated=v2&&native?'<div class="v2-native-colors" role="group" aria-label="Colori LED dedicati">'+native+'</div>':''
+  const colorsInEffect=paletteEffects.includes(color.fx)
+  const palettePanel='<h4>Palette</h4>'+palette(color,s)+dedicated+
+    (colorsInEffect?'<h4>Colori dell’effetto</h4><small class="color-palette-hint">Tocca la palette per scegliere i colori.</small>'+effectColors(color):'')
+  const colorSettings=
+    (spatialColorEffects.includes(color.fx)?field('Ordine dei fari',select('color.distribution',color.distribution??'Progressive',colorOrders)):'')+
+    (native?liveDetails(s,'color-mix','Mix LED',
+      ['white','amber','uv'].filter(k=>has(k)).map(k=>slider('color.'+k,color[k],{white:'Bianco',amber:'Ambra',uv:'UV'}[k])).join('')):'')
+  const colorEffects=faderLane('color',color)
+  const colorField=musicSync('color',color,v2)+(v2?
+    withSettings('color','Impostazioni colore',colorEffects,palettePanel+colorSettings):
+    colorEffects+palettePanel+(colorSettings?liveDetails(s,'color','Impostazioni colore',colorSettings):''))
+  const dimEffects=fx('dim',dim)+'<div class="live-faders dim-faders">'+slider('dim.min',dim.min,'Minimo',0,dim.max)+
+    slider('dim.max',dim.max,'Massimo',dim.min,1)+speed('dim',dim)+'</div>'
+  const dimSettings=field('Ordine dei fari',select('dim.distribution',dim.distribution,spatialOrders))+
+    '<div class="two">'+slider('dim.spread',dim.spread,'Distribuzione fase')+slider('dim.fade',dim.fade,'Forma',.01,1)+'</div>'+
+    '<div class="row">'+toggle('dim.reverse',dim.reverse,'Inverti')+'</div>'
+  const dimField=musicSync('dim',dim,v2)+withSettings('dim','Distribuzione e forma',dimEffects,dimSettings)
+  const optical=['gobo','goboRotation','prism','prismRotation','zoom','focus','frost'].filter(k=>has(k))
+  const opticalControls='<div class="two">'+(optical.length?optical:Object.keys(optics)).map(k=>slider('optics.'+k,optics[k]??0,k)).join('')+'</div>'
+  const tools='<div class="momentaries">'+button('hold',icon('bolt',16)+' Flash gruppo',{value:'flash',className:'action',disabled:t?.blackout})+
+    button('hold',icon('sparkle',16)+' Strobe',{value:'strobe',className:'action',disabled:!p.settings.strobeEnabled||!has('strobe','shutter')||t?.blackout,title:'Tenere premuto'})+'</div>'+
+    (smoke.length>1?field('Macchina del fumo',select('smoke-fixture',s.smokeFixture||smoke[0].id,smoke.map(f=>[f.id,f.name]))):'')+
+    '<small id="momentary-info">Tieni premuto per l’attivazione.</small>'+
+    (optical.length?opticalControls:'')+
+    '<div class="row wrap">'+toggle('smart.enabled',t?.smart.enabled??p.smart.enabled,'Smart Show')+
+    slider('smart.energy',t?.smart.energy??p.smart.energy,'Energia')+'</div>'
+  return {groups, cards:{
+    color:panel('Colore','palette',colorField,'','color-panel'),
+    dim:panel('Dimmer','dim',s.padEdit||has('dimmer','red','green','blue','white','amber','uv','shutter','colorWheel')?dimField:'<p class="empty">Nessun dimmer nei gruppi selezionati.</p>','','dim-panel'),
+    move:panel('Movimento','move',s.padEdit||has('pan','tilt')?moveField:'<p class="empty">Nessun movimento nei gruppi selezionati.</p>','','move-panel'),
+    ...(s.padEdit?{optics:panel('Ottiche','fixture',opticalControls,'','optics-panel')}:{})
+  },extras:'<div class="live-extras">'+(!v2&&s.groups.includes('all')?groupColorView(s):'')+
+    '<section class="panel">'+liveDetails(s,'tools','Altri comandi live',tools)+'</section></div>'}
+}
+export function liveView(s) {
+  const p=getProject(s)
+  const {groups,cards,extras}=liveControls(s)
+  return '<div class="page-title"><div><h1>Manuale</h1><p>'+escape(p.name)+' <span class="sep">/</span> '+p.patch.length+' apparecchi</p></div>'+
+    '<div class="title-actions"><a class="small-link" href="#livesim" target="_blank" rel="noopener" title="Nuova scheda">'+icon('beam',17)+' LiveSim '+icon('external',13)+'</a></div></div>'+
+    groups+'<div class="live-grid">'+
+    Object.values(cards).join('')+
+    panel('Preset','presets','<div class="effects">'+(p.presets.length?p.presets.map(v=>chip('recall',v.name,v.id)).join(''):'<p class="empty">Nessun preset salvato.</p>')+'</div>',
+      '<a class="small-link" href="#presets">Gestisci</a>','preset-panel')+
+    '</div>'+extras
+}
+export function updateLive(s) {
+  const t=s.status
+  if(!t)return
+  const groupOn=Boolean(t.groupColor?.enabled)
+  const state=document.querySelector('#group-color-state')
+  if(state){state.textContent=groupOn?'ATTIVO':'SPENTO';state.classList.toggle('enabled',groupOn)}
+  const stop=document.querySelector('[data-act=group-color-stop]')
+  if(stop instanceof HTMLButtonElement)stop.disabled=!groupOn
+  const momentary=document.querySelector('#momentary-info')
+  const cooldown=Math.ceil(t.cooldown/1000)
+  if(momentary)momentary.textContent=t.smoke?'Fumo attivo':cooldown>0?'Fumo in raffreddamento · '+cooldown+' s':'Tieni premuto per l’attivazione.'
+  const smokeLabel=document.querySelector('#top-smoke-label')
+  if(smokeLabel)smokeLabel.textContent=t.smoke?'Fumo attivo':cooldown>0?'Fumo · '+cooldown+' s':'Fumo'
+  const stro=document.querySelector('[data-act=hold][data-value=strobe]')
+  if(stro instanceof HTMLButtonElement)stro.disabled=t.blackout||!s.client||!getProject(s).settings.strobeEnabled||
+    !getProject(s).patch.filter(f=>s.groups.includes('all')||getProject(s).groups.some(g=>s.groups.includes(g.id)&&g.members.includes(f.id)))
+      .some(f=>getMode(s,f)?.channels.some(c=>c.kind==='strobe'||c.kind==='shutter'&&c.ranges.some(r=>r.role==='strobe')))
+  for(const el of document.querySelectorAll('[data-act=hold][data-value=flash]')){
+    if(el instanceof HTMLButtonElement)el.disabled=t.blackout||!s.client
+  }
+  const patched=getProject(s).patch.some(f=>getMode(s,f)?.channels.some(c=>c.kind==='smoke'))
+  const available=t.smokeFixtures?.length??Number(patched)
+  for(const smokeButton of document.querySelectorAll('[data-act=hold][data-value=smoke]')){
+    if(!(smokeButton instanceof HTMLButtonElement))continue
+    smokeButton.disabled=t.blackout||!s.client||cooldown>0||!available
+    smokeButton.classList.toggle('emitting',Boolean(t.smoke))
+    smokeButton.title=!available?(patched?'Profilo macchina del fumo da verificare':'Nessuna macchina del fumo in patch'):
+      cooldown>0?'Fumo in raffreddamento':t.blackout?'Blackout attivo':'Tieni premuto il pulsante o la barra spaziatrice'
+    smokeButton.setAttribute('aria-keyshortcuts','Space')
+  }
+}

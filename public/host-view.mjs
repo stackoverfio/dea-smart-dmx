@@ -1,0 +1,80 @@
+import { escape, getProject, icon, panel } from './ui.mjs'
+
+export const interfaceLabels={
+  artnet:'Art-Net',hotspot:'Hotspot Wi-Fi',updates:'LAN aggiornamenti',wifi:'Wi-Fi',
+  local:'Loopback',other:'Sistema',configured:'USB già configurata',available:'Disponibile per Pro DJ Link'
+}
+
+const localized=(value,digits=0)=>Number.isFinite(value)?value.toLocaleString('it-IT',{maximumFractionDigits:digits}):'—'
+const percent=value=>Number.isFinite(value)?localized(value)+'%':'—'
+const temp=value=>Number.isFinite(value)?localized(value,1)+' °C':'—'
+const bytes=value=>{
+  if(!Number.isFinite(value))return '—'
+  const index=value>0?Math.min(3,Math.floor(Math.log(value)/Math.log(1024))):0
+  return localized(value/1024**index,index?1:0)+' '+['B','KiB','MiB','GiB'][index]
+}
+const duration=seconds=>{
+  const hours=Math.floor(seconds/3600), minutes=Math.floor((seconds%3600)/60)
+  return (hours>=24?Math.floor(hours/24)+' g ':'')+(hours%24)+' h '+minutes+' min'
+}
+const dataList=entries=>'<dl class="host-data">'+entries.map(([key,value])=>
+  '<dt>'+escape(key)+'</dt><dd>'+escape(value)+'</dd>').join('')+'</dl>'
+const usage=(used,total)=>{
+  const ratio=total>0&&Number.isFinite(used)?Math.max(0,Math.min(100,Math.round(used/total*100))):null
+  return ratio===null?'':'<progress max="100" value="'+ratio+'" aria-label="Utilizzo '+ratio+'%">'+ratio+'%</progress>'
+}
+
+export function hostWidget(){
+  return '<a class="top-health" href="#pi" aria-label="Stato Raspberry Pi" title="Stato Raspberry Pi">'+
+    '<span class="top-health-cpu"><small>CPU</small><strong id="top-cpu">—</strong></span>'+
+    '<span class="top-health-temp">'+icon('temperature',12)+'<strong id="top-temperature">—</strong></span></a>'
+}
+
+export function hostView(){
+  return '<div class="page-title"><div><h1>Raspberry Pi</h1><p>Risorse del controller e stato delle connessioni</p></div></div>'+
+    '<div id="host-dashboard"><p class="empty">Attesa telemetria del controller…</p></div>'
+}
+
+function networkCards(host){
+  return host.interfaces.map(info=>{
+    const state=info.carrier===true?'Link attivo':info.carrier===false?'Link assente':info.state??'—'
+    const ipv4=info.addresses.filter(a=>a.family==='IPv4').map(a=>a.cidr??a.address)
+    const ipv6=info.addresses.filter(a=>a.family==='IPv6').map(a=>a.cidr??a.address)
+    return '<article class="host-interface"><header><strong>'+escape(info.name)+'</strong><span>'+
+      escape(interfaceLabels[info.role]??info.role)+'</span></header>'+
+      dataList([
+        ['Stato',state],['Velocità',info.speed?localized(info.speed)+' Mbit/s':'—'],['IPv4',ipv4.join(', ')||'—'],
+        ['IPv6',ipv6.join(', ')||'—'],['MAC',info.mac??'—'],['Ricevuti / inviati',bytes(info.rx)+' / '+bytes(info.tx)]
+      ])+'</article>'
+  }).join('')
+}
+
+export function updateHostView(s){
+  const host=s.host
+  const cpu=document.querySelector('#top-cpu'), temperature=document.querySelector('#top-temperature')
+  if(cpu)cpu.textContent=percent(s.online?host?.cpu:null)
+  if(temperature)temperature.textContent=temp(s.online?host?.temperature:null)
+  const dashboard=document.querySelector('#host-dashboard')
+  if(!dashboard||!host)return
+  const memoryUsed=host.memory.total-host.memory.available
+  const disk=host.disk, net=s.status?.net
+  const active=getProject(s)
+  dashboard.innerHTML=(!s.online?'<p class="empty">Controller disconnesso. Ultimi dati ricevuti.</p>':'')+
+    '<div class="host-metrics">'+
+    panel('CPU','activity','<strong class="host-value">'+percent(host.cpu)+'</strong>'+usage(host.cpu,100)+
+      dataList([['Core logici',localized(host.cores)],['Carico 1 / 5 / 15 min',host.load?.map(v=>localized(v,2)).join(' / ')??'—']]))+
+    panel('Temperatura','temperature','<strong class="host-value">'+temp(host.temperature)+'</strong>')+
+    panel('RAM','grid','<strong class="host-value">'+bytes(memoryUsed)+'</strong>'+usage(memoryUsed,host.memory.total)+
+      dataList([['Disponibile',bytes(host.memory.available)],['Totale',bytes(host.memory.total)]]))+
+    panel('Disco dati','presets','<strong class="host-value">'+bytes(disk?.available)+'</strong>'+
+      usage(disk?.used,disk?.total)+dataList([['Usato',bytes(disk?.used)],['Capacità',bytes(disk?.total)]]))+'</div>'+
+    '<div class="host-overview">'+panel('Sistema','sim',dataList([
+      ['Nome host',host.hostname],['Modello',host.model||'—'],['Sistema',host.platform+' · '+host.arch],
+      ['Kernel',host.kernel],['Tempo acceso',duration(host.uptime)]]))+
+    panel('Art-Net','link',dataList([
+      ['Destinazione',active.settings.ip],['Modalità',net?.mode==='live'?'Live':'Simulazione'],['Frame inviati',localized(net?.sent)],
+      ['Errori UDP',localized(net?.errors)],['Nodi rilevati',localized(net?.nodes?.length)]
+    ]))+'</div>'+
+    panel('Interfacce di rete','link',host.interfaces.length?'<div class="host-network">'+networkCards(host)+'</div>':
+      '<p class="empty">Nessuna interfaccia disponibile.</p>')
+}

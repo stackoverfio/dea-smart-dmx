@@ -1,0 +1,119 @@
+import { execFile } from 'node:child_process'
+import { readFile, readdir, realpath, statfs } from 'node:fs/promises'
+import { arch, cpus, freemem, hostname, loadavg, networkInterfaces, platform, release, totalmem, uptime } from 'node:os'
+import { promisify } from 'node:util'
+
+const exec=promisify(execFile)
+const read=path=>readFile(path,'utf8').then(value=>value.replace(/\0/g,'').trim(),()=>null)
+const list=path=>readdir(path).catch(()=>[])
+const canonical=path=>realpath(path).catch(()=>null)
+const linux=platform()==='linux'
+const value=text=>text!==null&&/^\d+$/.test(text)?Number(text):null
+const command=(file,args)=>exec(file,args,{timeout:1000,windowsHide:true,maxBuffer:16384}).then(r=>r.stdout.trim(),()=>null)
+
+function cpuTotals(){
+  return cpus().reduce(({idle,total},{times})=>({
+    idle:idle+times.idle,total:total+Object.values(times).reduce((a,b)=>a+b,0)
+  }),{idle:0,total:0})
+}
+
+export function cpuUsage(before,after){
+  const total=after.total-before.total, idle=after.idle-before.idle
+  return total>0&&idle>=0&&idle<=total?Math.round((1-idle/total)*100):null
+}
+
+async function routeDevice(address){
+  if(!address)return null
+  const raw=await command('ip',['-j','-4','route','get',address])
+  try{return JSON.parse(raw)?.[0]?.dev??null}catch{return null}
+}
+
+export function interfaceRole(info,roles){
+  const {name,wifi,usb,kind}=info
+  if(name===roles.hotspot)return {role:'hotspot',eligible:false}
+  if(name===roles.artNet||roles.artNetRoutes.includes(name))return {role:'artnet',eligible:false}
+  if(name==='sdmx-update')return {role:'updates',eligible:false}
+  if(wifi)return {role:'wifi',eligible:false}
+  if(kind==='loopback')return {role:'local',eligible:false}
+  if(!usb||kind!=='ethernet')return {role:'other',eligible:false}
+  if(info.master||info.addresses.length)return {role:'configured',eligible:false}
+  return {role:'available',eligible:true}
+}
+
+async function interfaces(settings){
+  let local={}
+  try{local=networkInterfaces()}catch{}
+  const configured=linux?await Promise.all([
+    command('nmcli',['-g','connection.interface-name','connection','show','id','Smart DMX Hotspot']),
+    command('nmcli',['-g','connection.interface-name','connection','show','id','Smart DMX Art-Net']),
+    routeDevice(settings?.ip),routeDevice(settings?.discovery)
+  ]):[]
+  const [hotspot,artNet,...artNetRoutes]=configured
+  const roles={hotspot,artNet,artNetRoutes:artNetRoutes.filter(Boolean)}
+  const names=linux?await list('/sys/class/net'):Object.keys(local)
+  return Promise.all(names.map(async name=>{
+    const root='/sys/class/net/'+name, addresses=(local[name]??[]).map(({address,family,cidr,scopeid})=>({address,family,cidr,scopeid}))
+    const base={name,addresses,mac:local[name]?.[0]?.mac??null,carrier:null,speed:null,state:null,rx:null,tx:null,
+      wifi:false,usb:false,master:false,kind:local[name]?.[0]?.internal?'loopback':'other'}
+    if(!linux)return {...base,...interfaceRole(base,roles)}
+    const [device,phy,wifiPath,type,mac,carrier,speed,state,rx,tx,master]=await Promise.all([
+      canonical(root+'/device'),canonical(root+'/phy80211'),canonical(root+'/wireless'),read(root+'/type'),read(root+'/address'),
+      read(root+'/carrier'),read(root+'/speed'),read(root+'/operstate'),read(root+'/statistics/rx_bytes'),
+      read(root+'/statistics/tx_bytes'),canonical(root+'/master')
+    ])
+    const info={...base,mac,carrier:carrier===null?null:carrier==='1',speed:value(speed),state,rx:value(rx),tx:value(tx),
+      wifi:Boolean(phy||wifiPath),usb:/\/usb\d+\//.test(device??''),master:Boolean(master),
+      kind:type==='772'?'loopback':type==='1'?'ethernet':'other'}
+    return {...info,...interfaceRole(info,roles)}
+  }))
+}
+
+async function temperature(){
+  if(!linux)return null
+  const zones=(await list('/sys/class/thermal')).filter(name=>name.startsWith('thermal_zone'))
+  for(const name of zones){
+    const base='/sys/class/thermal/'+name
+    const type=await read(base+'/type')
+    if(!/cpu|soc/i.test(type??''))continue
+    const raw=value(await read(base+'/temp'))
+    if(raw!==null&&raw<=150000)return raw/1000
+  }
+  return null
+}
+
+export class HostMonitor {
+  constructor(path){
+    this.path=path
+    this.previous=cpuTotals()
+    this.reading=null
+    this.network=[]
+    this.networkKey=''
+    this.nextNetwork=0
+    this.model=null
+  }
+
+  async sample(settings,now=Date.now()){
+    const after=cpuTotals(), cpu=cpuUsage(this.previous,after)
+    this.previous=after
+    const networkKey=[settings?.ip,settings?.discovery].join('/')
+    if(this.networkKey!==networkKey||now>=this.nextNetwork){
+      this.network=await interfaces(settings)
+      this.networkKey=networkKey
+      this.nextNetwork=now+4000
+    }
+    const [temp,space,mem,model]=await Promise.all([
+      temperature(),statfs(this.path).catch(()=>null),linux?read('/proc/meminfo'):null,
+      this.model===null&&linux?read('/proc/device-tree/model'):this.model
+    ])
+    this.model=model??''
+    const memoryTotal=totalmem(), available=mem?.match(/^MemAvailable:\s+(\d+)\s+kB/m)?.[1]
+    this.reading={
+      at:now,hostname:hostname(),model:this.model,platform:platform(),kernel:release(),arch:arch(),uptime:uptime(),
+      cpu,cores:cpus().length,temperature:temp,load:linux?loadavg():null,
+      memory:{total:memoryTotal,available:available?Number(available)*1024:freemem()},
+      disk:space?{total:space.blocks*space.bsize,used:(space.blocks-space.bfree)*space.bsize,available:space.bavail*space.bsize}:null,
+      interfaces:this.network
+    }
+    return this.reading
+  }
+}

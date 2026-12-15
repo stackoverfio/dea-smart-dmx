@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "amazon-moving-head-9ch",
+  "manufacturer": "Generico",
+  "model": "Amazon Moving Head",
+  "category": "Testa mobile RGBW",
+  "demo": false,
+  "source": {
+    "description": "Foto della tabella DMX fornita dall'utente, intestazione 9 Channel"
+  },
+  "notes": [
+    "Mappatura ricavata dalla tabella a 9 canali. Collaudo fisico da eseguire.",
+    "La tabella non specifica il verso della velocità Pan/Tilt. Smart DMX usa 128 come valore iniziale.",
+    "Il comando di reset a 150–200 è documentato. Smart DMX mantiene il canale 9 a 0."
+  ],
+  "modes": [
+    {
+      "id": "9ch",
+      "name": "9CH",
+      "footprint": 9,
+      "channels": [
+        { "index": 1, "name": "Pan", "kind": "pan", "min": 0, "max": 255, "initial": 0, "ranges": [] },
+        { "index": 2, "name": "Tilt", "kind": "tilt", "min": 0, "max": 255, "initial": 0, "ranges": [] },
+        {
+          "index": 3,
+          "name": "Dimmer e strobo",
+          "kind": "shutter",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            { "min": 0, "max": 7, "name": "Spento", "role": "closed" },
+            { "min": 8, "max": 134, "name": "Master dimmer", "role": "dimmer" },
+            { "min": 135, "max": 239, "name": "Strobo da lento a veloce", "role": "strobe" },
+            { "min": 240, "max": 255, "name": "Apertura fissa", "role": "open" }
+          ]
+        },
+        { "index": 4, "name": "Rosso", "kind": "red", "min": 0, "max": 255, "initial": 0, "ranges": [] },
+        { "index": 5, "name": "Verde", "kind": "green", "min": 0, "max": 255, "initial": 0, "ranges": [] },
+        { "index": 6, "name": "Blu", "kind": "blue", "min": 0, "max": 255, "initial": 0, "ranges": [] },
+        { "index": 7, "name": "Bianco", "kind": "white", "min": 0, "max": 255, "initial": 0, "ranges": [] },
+        { "index": 8, "name": "Velocità Pan/Tilt", "kind": "movementSpeed", "min": 0, "max": 255, "initial": 128, "ranges": [] },
+        {
+          "index": 9,
+          "name": "Reset",
+          "kind": "special",
+          "min": 0,
+          "max": 0,
+          "initial": 0,
+          "ranges": [
+            { "min": 150, "max": 200, "name": "Reset" }
+          ]
+        }
+      ]
+    }
+  ]
+}

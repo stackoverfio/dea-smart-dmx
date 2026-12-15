@@ -1,0 +1,455 @@
+{
+  "version": 1,
+  "id": "beamz-mhl74-8-13",
+  "manufacturer": "BeamZ",
+  "model": "MHL74",
+  "category": "Wash mobile RGBW",
+  "demo": false,
+  "icon": "/fixture-icons/beamz-mhl74.png",
+  "reference": "150.518 / KB1807",
+  "source": {
+    "url": "https://sonomateriel.com/amfile/file/download/file/528/product/80/",
+    "pages": "10–11",
+    "modeDisplay": [
+      "8CH",
+      "13CH"
+    ]
+  },
+  "notes": [
+    "Mappa verificata sul manuale 8CH/13CH e sulle due modalità confermate dal display. Verifica fisica ancora da eseguire.",
+    "Valore iniziale di velocità Pan/Tilt impostato a 128 dal controller. Il manuale indica da veloce a lento in 13CH.",
+    "In 13CH, macro colore e programmi automatici/sound restano a 0 durante il controllo Smart DMX."
+  ],
+  "modes": [
+    {
+      "id": "8ch",
+      "name": "8CH",
+      "footprint": 8,
+      "channels": [
+        {
+          "index": 1,
+          "kind": "pan",
+          "name": "Pan",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 2,
+          "kind": "tilt",
+          "name": "Tilt",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 3,
+          "kind": "shutter",
+          "name": "Dimmer e strobe",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 7,
+              "name": "Spento",
+              "role": "closed"
+            },
+            {
+              "min": 8,
+              "max": 134,
+              "name": "Dimmer",
+              "role": "dimmer"
+            },
+            {
+              "min": 135,
+              "max": 239,
+              "name": "Strobe, 0–40 Hz dichiarati",
+              "role": "strobe"
+            },
+            {
+              "min": 240,
+              "max": 255,
+              "name": "Apertura fissa",
+              "role": "open"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "kind": "red",
+          "name": "Rosso",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 5,
+          "kind": "green",
+          "name": "Verde",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 6,
+          "kind": "blue",
+          "name": "Blu",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 7,
+          "kind": "white",
+          "name": "Bianco",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 8,
+          "kind": "movementSpeed",
+          "name": "Velocità Pan/Tilt",
+          "min": 0,
+          "max": 255,
+          "initial": 128,
+          "ranges": []
+        }
+      ]
+    },
+    {
+      "id": "13ch",
+      "name": "13CH",
+      "footprint": 13,
+      "channels": [
+        {
+          "index": 1,
+          "kind": "pan",
+          "name": "Pan",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 2,
+          "kind": "panFine",
+          "name": "Pan fine",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 3,
+          "kind": "tilt",
+          "name": "Tilt",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 4,
+          "kind": "tiltFine",
+          "name": "Tilt fine",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 5,
+          "kind": "movementSpeed",
+          "name": "Velocità Pan/Tilt (veloce → lento)",
+          "min": 0,
+          "max": 255,
+          "initial": 128,
+          "ranges": []
+        },
+        {
+          "index": 6,
+          "kind": "shutter",
+          "name": "Dimmer e strobe",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 7,
+              "name": "Spento",
+              "role": "closed"
+            },
+            {
+              "min": 8,
+              "max": 134,
+              "name": "Dimmer",
+              "role": "dimmer"
+            },
+            {
+              "min": 135,
+              "max": 239,
+              "name": "Strobe, 0–40 Hz dichiarati",
+              "role": "strobe"
+            },
+            {
+              "min": 240,
+              "max": 255,
+              "name": "Apertura fissa",
+              "role": "open"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "kind": "red",
+          "name": "Rosso",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 8,
+          "kind": "green",
+          "name": "Verde",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 9,
+          "kind": "blue",
+          "name": "Blu",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 10,
+          "kind": "white",
+          "name": "Bianco",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 11,
+          "kind": "special",
+          "name": "Macro colore",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 7,
+              "name": "Nessuna macro"
+            },
+            {
+              "min": 8,
+              "max": 21,
+              "name": "Bianco RGB"
+            },
+            {
+              "min": 22,
+              "max": 34,
+              "name": "Rosso"
+            },
+            {
+              "min": 35,
+              "max": 49,
+              "name": "Verde"
+            },
+            {
+              "min": 50,
+              "max": 63,
+              "name": "Blu"
+            },
+            {
+              "min": 64,
+              "max": 77,
+              "name": "Bianco"
+            },
+            {
+              "min": 78,
+              "max": 91,
+              "name": "Azzurro"
+            },
+            {
+              "min": 92,
+              "max": 105,
+              "name": "Cremisi"
+            },
+            {
+              "min": 106,
+              "max": 119,
+              "name": "Giallo"
+            },
+            {
+              "min": 120,
+              "max": 133,
+              "name": "Viola"
+            },
+            {
+              "min": 134,
+              "max": 147,
+              "name": "Arancione"
+            },
+            {
+              "min": 148,
+              "max": 161,
+              "name": "Verde chiaro"
+            },
+            {
+              "min": 162,
+              "max": 175,
+              "name": "Magenta"
+            },
+            {
+              "min": 176,
+              "max": 189,
+              "name": "Rosa"
+            },
+            {
+              "min": 190,
+              "max": 203,
+              "name": "Beige"
+            },
+            {
+              "min": 204,
+              "max": 217,
+              "name": "Bianco RGB"
+            },
+            {
+              "min": 218,
+              "max": 231,
+              "name": "Viola scuro"
+            },
+            {
+              "min": 232,
+              "max": 255,
+              "name": "Cambio colore"
+            }
+          ]
+        },
+        {
+          "index": 12,
+          "kind": "special",
+          "name": "Velocità cambio colore",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 13,
+          "kind": "special",
+          "name": "Programmi movimento / Sound",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 7,
+              "name": "Controllo DMX"
+            },
+            {
+              "min": 8,
+              "max": 22,
+              "name": "Auto 1"
+            },
+            {
+              "min": 23,
+              "max": 37,
+              "name": "Auto 2"
+            },
+            {
+              "min": 38,
+              "max": 53,
+              "name": "Auto 3"
+            },
+            {
+              "min": 54,
+              "max": 67,
+              "name": "Auto 4"
+            },
+            {
+              "min": 68,
+              "max": 82,
+              "name": "Auto 5"
+            },
+            {
+              "min": 83,
+              "max": 97,
+              "name": "Auto 6"
+            },
+            {
+              "min": 98,
+              "max": 112,
+              "name": "Auto 7"
+            },
+            {
+              "min": 113,
+              "max": 127,
+              "name": "Auto 8"
+            },
+            {
+              "min": 128,
+              "max": 142,
+              "name": "Sound 1"
+            },
+            {
+              "min": 143,
+              "max": 157,
+              "name": "Sound 2"
+            },
+            {
+              "min": 158,
+              "max": 172,
+              "name": "Sound 3"
+            },
+            {
+              "min": 173,
+              "max": 187,
+              "name": "Sound 4"
+            },
+            {
+              "min": 188,
+              "max": 202,
+              "name": "Sound 5"
+            },
+            {
+              "min": 203,
+              "max": 217,
+              "name": "Sound 6"
+            },
+            {
+              "min": 218,
+              "max": 232,
+              "name": "Sound 7"
+            },
+            {
+              "min": 233,
+              "max": 255,
+              "name": "Sound 8"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

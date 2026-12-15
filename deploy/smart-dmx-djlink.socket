@@ -1,0 +1,14 @@
+[Unit]
+Description=DEA SMART DMX Pro DJ Link socket locale
+
+[Socket]
+ListenStream=/run/smart-dmx-djlink.sock
+SocketUser=smart-dmx
+SocketGroup=smart-dmx
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

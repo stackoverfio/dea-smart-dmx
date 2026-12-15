@@ -1,0 +1,155 @@
+# DEA SMART DMX su Raspberry Pi, dalla microSD al primo show
+
+Installa **Raspberry Pi OS Lite (64-bit)** su un Raspberry Pi 4 o 5. Il Pi esegue DEA SMART DMX come servizio. Telefono, iPad o PC aprono il controller dal browser collegandosi al Wi-Fi del Pi. Durante lo show la porta Ethernet collega il nodo Art-Net. Quando serve aggiornare, puoi collegare la stessa porta a un router con DHCP e Internet.
+
+## 1. Prepara la microSD
+
+Servono il Raspberry Pi, il suo alimentatore, una microSD, un PC con lettore di schede, monitor e tastiera per la prima configurazione, un cavo Ethernet e il nodo Art-Net con la sua alimentazione.
+
+1. Sul PC scarica e apri [Raspberry Pi Imager](https://www.raspberrypi.com/software/).
+2. Scegli il modello del Raspberry, **Raspberry Pi OS Lite (64-bit)** e la microSD. Controlla la scheda selezionata prima della scrittura, perché Imager ne cancella il contenuto.
+3. Nelle impostazioni di Imager, imposta un nome host, per esempio `smartdmx`, un utente, per esempio `operatore`, e una password per quell'utente. Imposta paese, fuso orario e tastiera. Abilita **SSH** per copiare l'installatore dal PC. Per la prima connessione usa il cavo Ethernet al router.
+4. Scrivi la scheda, inseriscila nel Raspberry e accendilo con monitor e tastiera collegati. Accedi con l'utente creato in Imager.
+
+[Guida ufficiale a Raspberry Pi Imager](https://www.raspberrypi.com/documentation/computers/imager.html)
+
+## 2. Prepara il Raspberry e copia l'installatore
+
+Con il Pi collegato al router, esegui questi comandi **sul Raspberry**. `uname -m` deve mostrare `aarch64` e NetworkManager deve risultare `active`.
+
+```bash
+uname -m
+systemctl is-active NetworkManager
+sudo apt update
+sudo apt full-upgrade
+sudo apt install -y ca-certificates curl xz-utils nftables
+```
+
+Se il sistema richiede un riavvio, esegui `sudo reboot`, quindi accedi di nuovo. Basta l'installatore autonomo `Installa-Smart-DMX-Raspberry.sh`. Contiene l'app e installa Node.js 24 ARM64 se serve, verificandone il checksum. Con lo ZIP `Smart-DMX-Raspberry.zip` puoi invece estrarre l'intero pacchetto sul Pi ed eseguire il suo `install.sh` con le stesse opzioni.
+
+Scarica sul PC lo script autonomo dagli allegati della release. Dal terminale del PC, nella cartella in cui hai scaricato il file, esegui:
+
+```powershell
+scp .\Installa-Smart-DMX-Raspberry.sh operatore@smartdmx.local:~/
+```
+
+Sostituisci `operatore` e `smartdmx` con i nomi scelti in Imager. Se `smartdmx.local` non risponde, leggi l'IP assegnato dal router con `hostname -I` sul Pi e usa quell'IP nel comando `scp`. Su Linux o macOS usa `./Installa-Smart-DMX-Raspberry.sh` come percorso del file.
+
+Se hai copiato anche lo SHA-256 della release, verifica il file sul Pi dalla stessa cartella:
+
+```bash
+sha256sum -c Installa-Smart-DMX-Raspberry.sh.sha256
+```
+
+## 3. Configura il nodo Art-Net
+
+Per un **Electroconcept Node 1 Univers Art-Net/sACN**, alimenta il nodo, collegalo al PC via USB e apri [DMX Tools](https://dmx-tools.electroconcept.fr/) in Chrome o Edge. In **IP Setting** scegli **Static**, IP `10.20.30.2`, maschera `255.255.255.0` e protocollo **Art-Net**. In **DMX 1 Setting** imposta la porta come **uscita DMX** e l'universo di uscita su `0`. Salva e verifica in **Infos** l'indirizzo in uso. Per un altro nodo usa la sua procedura, mantenendo IP, maschera e universo coerenti con questa guida. [Manuale Electroconcept](https://www.boutique-electroconcept.com/media/Productattachments/n/o/node1.pdf)
+
+Durante l'installazione il Pi usa il router. Durante lo show il collegamento è **Pi → Ethernet → nodo Art-Net → DMX → primo faro**. Tieni il faro spento fino alla prova in simulazione.
+
+## 4. Installa DEA SMART DMX e configura la rete
+
+Esegui il comando dalla console del Raspberry, con il Pi ancora collegato al router:
+
+```bash
+cd ~
+sudo bash Installa-Smart-DMX-Raspberry.sh --rete
+```
+
+Quando compare il wizard di rete, sposta il cavo Ethernet dal router al nodo Art-Net acceso. Attendi che il collegamento Ethernet sia attivo prima di applicare le impostazioni.
+
+| Impostazione del wizard | Valore per questa guida |
+| --- | --- |
+| Interfaccia Wi-Fi | `wlan0`, se corrisponde a quella mostrata |
+| Interfaccia Ethernet | `eth0`, se corrisponde a quella mostrata |
+| Nome hotspot | `SmartDMX` o un nome a scelta |
+| Password hotspot | Una password a scelta, da 8 a 63 caratteri ASCII |
+| IP Wi-Fi del Pi | `192.168.50.1/24` |
+| IP Ethernet del Pi | `10.20.30.1/24` |
+| IP del nodo Art-Net | `10.20.30.2` |
+| Isolamento Art-Net dal Wi-Fi | Sì |
+| Client DHCP separato per gli aggiornamenti | Sì |
+
+Scegli sottoreti diverse per hotspot, Art-Net e router. Per esempio, un router su `192.168.1.0/24` va bene con i valori della tabella. Se cambi la subnet Art-Net, aggiorna anche l'IP e la maschera sul nodo.
+
+Quando NetworkManager attiva i profili, collega il telefono o l'iPad all'hotspot e apri [http://192.168.50.1:8080](http://192.168.50.1:8080). Se il dispositivo segnala che l'hotspot è senza Internet, scegli di restare connesso. Quando vedi la pagina di accesso, conferma dalla console del Pi entro il tempo indicato. Senza conferma, il controllo temporaneo scade dopo 150 secondi e NetworkManager ripristina la rete precedente. L'installatore salva nello show attivo l'IP del nodo e l'indirizzo di discovery, `10.20.30.255` per l'esempio. [Documentazione NetworkManager](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli-examples.html)
+
+## 5. Accedi e prova un faro
+
+1. Leggi la chiave di accesso sul Pi e usala nel browser. In **Impostazioni → Password di accesso** puoi creare la password dell'app. La chiave rimane disponibile per il recupero.
+
+   ```bash
+   sudo cat /var/lib/smart-dmx/access-key
+   ```
+
+2. In **Show** crea uno show vuoto, oppure importa quello del PC da **Impostazioni → Ripristino JSON**. In **Patch** aggiungi un faro reale e seleziona la modalità impostata sul faro. Per la prima prova usa un solo apparecchio. Imposta lo stesso indirizzo sul faro e nel Patch, per esempio `1`. Usa il Port-Address Art-Net `0` del nodo.
+3. In **Impostazioni** controlla IP del nodo e discovery nello show caricato. Le impostazioni Art-Net appartengono allo show, quindi esegui il controllo anche dopo un'importazione. Resta in **Simulazione**, apri **LiveSim** o **Monitor DMX** e prova un colore e il dimmer.
+4. Collega il cavo DMX dal nodo al faro e accendilo. Verifica che il faro sia in modalità DMX. Con il profilo reale convalidato, apri la barra laterale, tocca **Art-Net → Spento** in fondo e conferma. La trasmissione parte in blackout. Quando sei pronto, rilascia il blackout e alza il dimmer a un livello basso. Verifica nel **Monitor DMX** i canali e il nodo rilevato. A fine prova, tocca **Art-Net → Acceso** e conferma il ritorno in simulazione.
+
+Se il faro non risponde, controlla alimentazione del nodo, cavo, universo, indirizzo e modalità DMX del faro. Se il nodo riceve Art-Net ma non risponde al discovery, puoi provare **Unicast manuale senza discovery** nelle impostazioni. [Configurazione Art-Net](ARTNET_SETUP.md)
+
+## 6. Prova il cambio cavo e aggiorna
+
+A show fermo, scollega il cavo dal nodo e collega il Raspberry al router. Attendi l'assegnazione DHCP e controlla che `sdmx-update` abbia un IPv4 e una route predefinita:
+
+```bash
+ip -4 addr show dev sdmx-update
+ip -4 route show default dev sdmx-update
+```
+
+Il profilo Art-Net resta statico sulla porta fisica. `sdmx-update` ha un proprio indirizzo MAC e usa la stessa porta solo per la rete di aggiornamento. Il firewall blocca Art-Net, l'inoltro e le connessioni in ingresso non richieste su quell'interfaccia. Alcune LAN consentono un solo MAC per porta. Se il DHCP virtuale è bloccato, usa l'aggiornamento da file qui sotto.
+
+**Dall’app**. Apri **Impostazioni → Aggiornamenti** e attendi la verifica. Se è disponibile una release stabile più recente, la scheda mostra la versione e il changelog. Spegni Art-Net e chiudi la prova del wizard, quindi premi **Installa aggiornamento**. Il controllo usa `sdmx-update`, verifica lo SHA-256 dell’installer e riavvia l’app. Per attivare questa funzione su un Pi con una versione precedente alla 0.2.0, installa la 0.2.0 una volta da file.
+
+**Da terminale con Internet**. Usa l’URL HTTPS dell’allegato `Installa-Smart-DMX-Raspberry.sh` e i 64 caratteri SHA-256 del file della stessa release.
+
+```bash
+sudo smart-dmx-aggiorna 'URL_HTTPS_DELLA_RELEASE' 'SHA256_DELLA_RELEASE'
+```
+
+L'aggiornatore scarica solo quando l'interfaccia dedicata ha ricevuto un lease DHCP e la route. Controlla lo SHA-256 prima di avviare l'installatore. Il servizio si riavvia durante l'aggiornamento.
+
+**Da un file copiato sul Pi** — avvia il nuovo script autonomo anche senza Internet, se sul Pi è già disponibile il runtime richiesto:
+
+```bash
+sudo bash Installa-Smart-DMX-Raspberry.sh --solo-app
+```
+
+In entrambi i casi l'installatore salva un backup del database prima di reinstallare il servizio. La cartella dati è `/var/lib/smart-dmx`. Ricollega il nodo al termine e rifai la prova di un faro.
+
+Se avevi già installato Smart DMX con il vecchio wizard statico, aggiungi il client DHCP degli aggiornamenti senza riconfigurare hotspot e Art-Net:
+
+```bash
+sudo bash Installa-Smart-DMX-Raspberry.sh --dhcp-update
+```
+
+## Controlli dal terminale
+
+| Comando | Cosa controlla |
+| --- | --- |
+| `sudo systemctl status smart-dmx --no-pager` | Stato del servizio |
+| `sudo journalctl -u smart-dmx -n 40 --no-pager` | Ultime righe del log |
+| `sudo journalctl -u smart-dmx-ota -n 40 --no-pager` | Diagnosi dell’installazione dall’app |
+| `curl --fail http://127.0.0.1:8080/health` | Risposta del server con la configurazione HTTP predefinita |
+| `nmcli device status` | Stato di Wi-Fi, Ethernet e interfaccia DHCP |
+| `ip -4 addr show dev eth0` | Indirizzo Art-Net del Pi, usando il nome Ethernet scelto nel wizard |
+
+Per rifare il wizard usa `--rete` dalla console locale. Se parti dai sorgenti estratti, usa `sudo bash deploy/bootstrap.sh --rete`.
+
+Se **Cerca nodi Art-Net** restituisce `uv_interface_addresses` con errore `97`, controlla l'unità effettiva con `systemctl show smart-dmx -p RestrictAddressFamilies`. La ricerca richiede `AF_NETLINK` per leggere gli indirizzi locali del Pi. Aggiorna il pacchetto con `--solo-app`. Se hai personalizzato `RestrictAddressFamilies` in un override, aggiungi `AF_NETLINK` alla sua lista e riavvia il servizio. [Documentazione systemd](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RestrictAddressFamilies=)
+
+### Uso dal browser su iPad e iPhone
+
+Il browser funziona sull'hotspot anche con il normale indirizzo HTTP. Per usare il service worker e l'installazione PWA serve HTTPS con un certificato che iOS riconosca, emesso per il DNS locale o per l'IP che apri. Metti certificato e chiave in una directory leggibile dal servizio e usa `sudo systemctl edit smart-dmx`:
+
+```ini
+[Service]
+Environment=DMX_TLS_CERT=/etc/smart-dmx/cert.pem
+Environment=DMX_TLS_KEY=/etc/smart-dmx/key.pem
+```
+
+Esegui `sudo systemctl daemon-reload` e `sudo systemctl restart smart-dmx`. Apri l'URL HTTPS in Safari e seleziona **Condividi → Aggiungi alla schermata Home**.
+
+### Allegati da pubblicare nella release GitHub
+
+Esegui `python tools/package-raspberry.py` dalla cartella del progetto. Pubblica una release stabile con un tag `vMAJOR.MINOR.PATCH` uguale alla versione in `package.json` e inserisci il changelog nel corpo della release. Carica insieme `Installa-Smart-DMX-Raspberry.sh`, `Installa-Smart-DMX-Raspberry.sh.sha256` e `Smart-DMX-Raspberry.zip` dalla cartella `dist`. Il nome dello script e lo SHA-256 esposto da GitHub identificano l’asset installabile dall’app.

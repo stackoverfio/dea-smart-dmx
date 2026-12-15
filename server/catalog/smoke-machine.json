@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "smoke",
+  "manufacturer": "Generico",
+  "model": "Macchina del fumo",
+  "category": "Fumo",
+  "demo": false,
+  "modes": [{
+    "id": "standard",
+    "name": "1CH",
+    "footprint": 1,
+    "channels": [{ "index": 1, "name": "Fumo", "kind": "smoke", "min": 1, "max": 255, "initial": 0, "ranges": [] }]
+  }]
+}

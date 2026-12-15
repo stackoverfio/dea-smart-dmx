@@ -1,0 +1,403 @@
+import http from 'node:http'
+import https from 'node:https'
+import { Worker } from 'node:worker_threads'
+import { execFile } from 'node:child_process'
+import { readFile, mkdir, writeFile } from 'node:fs/promises'
+import { resolve, dirname, extname, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { randomBytes } from 'node:crypto'
+import { openStorage } from './storage.mjs'
+import { upgrade } from './socket.mjs'
+import { requireThat, validateConfig, autoAddress, reserveSmokeShortcut } from './model.mjs'
+import { updateLegacyCatalog } from './catalog.mjs'
+import { importers } from './fixture.mjs'
+import { applyShowAction, capturesLive, guidedPatch, makeGuidedShow } from './shows.mjs'
+import { fixturesFromPlan, planPatch } from './patch.mjs'
+import { updatePatchDefaults } from './patch-defaults.mjs'
+import { HostMonitor } from './host-monitor.mjs'
+import { OtaController } from './ota.mjs'
+import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
+
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'../public')
+const data=resolve(process.env.DMX_DATA??'data')
+await mkdir(data,{recursive:true})
+const secretFile=resolve(data,'access-key')
+try{await writeFile(secretFile,randomBytes(18).toString('base64url')+'\n',{flag:'wx',mode:0o600})}
+catch(error){if(error.code!=='EEXIST') throw error}
+const accessKey=(await readFile(secretFile,'utf8')).trim()
+if(accessKey.length<16) throw new Error('Chiave di accesso non valida')
+const secure=Boolean(process.env.DMX_TLS_CERT&&process.env.DMX_TLS_KEY)
+if(Boolean(process.env.DMX_TLS_CERT)!==Boolean(process.env.DMX_TLS_KEY)) throw new Error('Configurare entrambi i file TLS')
+const storage=openStorage(resolve(data,'controller.sqlite'))
+let {config,revision}=storage.load()
+updatePatchDefaults(config)
+const log=(event,extras={})=>console.log(JSON.stringify({time:new Date().toISOString(),event,...extras}))
+const sessions=new Map(), clients=new Map(), pending=new Map(), limits=new Map()
+const currentPasswordHash=()=>storage.password()?.hash??null
+let knownPasswordHash=currentPasswordHash()
+const authStatus=()=>({passwordConfigured:currentPasswordHash()!==null})
+const sessionId=req=>req.headers.cookie?.match(/(?:^|;\s*)dmx_session=([\w-]+)/)?.[1]
+const signed=req=>{
+  const token=sessionId(req)
+  const session=sessions.get(token)
+  return session?.expires>Date.now() &&
+    (session.passwordHash===null || session.passwordHash===currentPasswordHash()) ? token : null
+}
+async function authenticate(candidate,ip,record=storage.password()) {
+  if(sameSecret(candidate,accessKey)){
+    limits.delete(ip)
+    return {passwordHash:null}
+  }
+  const now=Date.now()
+  const prior=limits.get(ip)
+  const attempt=prior?.until>now?prior:{count:0,until:now+60000}
+  if(attempt.count>=8)throw new PasswordBusyError()
+  attempt.count++
+  limits.set(ip,attempt)
+  if(!await matchesPassword(candidate,record) || record.hash!==currentPasswordHash())return null
+  attempt.count--
+  return {passwordHash:record.hash}
+}
+const allowedOrigin=req=>!req.headers.origin || req.headers.origin===(secure?'https://':'http://')+req.headers.host
+const secureCookie=secure?'; Secure':''
+function json(res,code,payload,headers={}) {
+  res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers})
+  res.end(JSON.stringify(payload))
+}
+async function body(req,maxBytes=4*1024*1024) {
+  requireThat(req.headers['content-type']?.split(';')[0]==='application/json','Richiesto application/json')
+  let size=0, parts=[]
+  for await (const chunk of req) {
+    size+=chunk.length
+    if(size>maxBytes) throw new Error('Richiesta troppo grande')
+    parts.push(chunk)
+  }
+  return JSON.parse(Buffer.concat(parts).toString('utf8'))
+}
+let lastStatus=performance.now(), latest=null, live=false, shutting=false, serial=0, modeChange=false
+let desk={view:'live',revision:0}
+const push=(type,value)=>{const wire=JSON.stringify({type,value}); for(const c of clients.values()) c.socket.send(wire)}
+function refreshSessions(now=Date.now()) {
+  const hash=currentPasswordHash()
+  for(const [id,s] of sessions) {
+    if(s.expires<=now || s.passwordHash!==null && s.passwordHash!==hash)sessions.delete(id)
+  }
+  for(const c of clients.values()) if(!sessions.has(c.session)) c.socket.close(1008)
+  if(hash!==knownPasswordHash){
+    knownPasswordHash=hash
+    push('auth',{passwordConfigured:hash!==null})
+  }
+}
+const worker=new Worker(new URL('./worker.mjs',import.meta.url),{workerData:config})
+const hostMonitor=new HostMonitor(data)
+const ota=new OtaController(data,process.platform==='linux'&&data==='/var/lib/smart-dmx')
+let otaStarting=false, otaWire=''
+function pushUpdates(){
+  const status=ota.status(), wire=JSON.stringify(status)
+  if(otaWire!==wire){otaWire=wire;push('updates',status)}
+}
+async function sampleUpdates(){
+  const pendingUpdate=ota.job?.state==='pending'
+  await ota.refresh()
+  if(shutting)return
+  if(pendingUpdate&&ota.job?.state==='failed')await dispatch({type:'releaseUpdate'})
+  pushUpdates()
+}
+const otaTimer=setInterval(()=>sampleUpdates().catch(error=>log('ota_error',{message:error.message})),5000)
+let hostTimer
+async function sampleHost(){
+  try{
+    const reading=await hostMonitor.sample(config.projects[config.active].settings)
+    if(shutting)return
+    push('host',reading)
+    worker.postMessage({type:'hostInterfaces',interfaces:reading.interfaces})
+  }catch(error){
+    if(!shutting)log('host_metrics_error',{message:error.message})
+  }finally{
+    if(!shutting)hostTimer=setTimeout(sampleHost,2200)
+  }
+}
+sampleHost()
+worker.on('message',m=>{
+  if(m.type==='status'){
+    latest=m.data
+    lastStatus=performance.now()
+    push('status',latest)
+  } else if(m.type==='result'){
+    const command=pending.get(m.id)
+    if(command){
+      pending.delete(m.id)
+      clearTimeout(command.timer)
+      if(m.error) command.reject(new Error(m.error))
+      else command.resolve(m.result)
+    }
+  }
+})
+worker.on('error',error=>log('engine_error',{message:error.message}))
+worker.on('exit',code=>{if(!shutting){log('engine_exit',{code});process.exit(1)}})
+const watchdog=setInterval(()=>{
+  if(!shutting && performance.now()-lastStatus>4500){
+    log('watchdog_timeout');process.exit(1)
+  }
+  const now=Date.now()
+  refreshSessions(now)
+  for(const [ip,l] of limits) if(l.until<now)limits.delete(ip)
+},1000)
+function dispatch(command,client) {
+  return new Promise((resolve,reject)=>{
+    const id=++serial
+    const timer=setTimeout(()=>{pending.delete(id);reject(new Error('Motore senza risposta'))},2000)
+    pending.set(id,{resolve,reject,timer})
+    worker.postMessage({type:'command',id,command,client})
+  })
+}
+function physicalConfig(c) {
+  const p=c.projects[c.active]
+  const {smokeLimitsEnabled,...lockedSettings}=p.settings
+  return JSON.stringify([c.active,c.fixtures,lockedSettings,p.patch.map(f=>[
+    f.id,f.universe,f.address,f.profile,f.mode,f.calibration.limits
+  ]).sort((a,b)=>a[0].localeCompare(b[0]))])
+}
+const snapshot=()=>({config,revision,auth:authStatus(),desk})
+function replace(c,expected,restore=false) {
+  requireThat(!modeChange,'Attendere il cambio della modalità')
+  requireThat(expected===revision,'Configurazione modificata in un altro client. Ricaricare prima di salvare.')
+  validateConfig(c)
+  reserveSmokeShortcut(c)
+  const selected=c.projects[c.active].djLink?.interface
+  const previous=config.projects[config.active].djLink?.interface
+  if(selected&&selected!==previous){
+    const adapter=hostMonitor.reading?.interfaces.find(item=>item.name===selected)
+    requireThat(!adapter||adapter.eligible,'Seleziona un adattatore Ethernet USB dedicato a Pro DJ Link.')
+  }
+  updateLegacyCatalog(c)
+  updatePatchDefaults(c,config)
+  requireThat(!live || !restore && physicalConfig(c)===physicalConfig(config),'Passare in simulazione prima di cambiare il patch, i limiti assoluti o le impostazioni Art-Net')
+  requireThat(storage.save(c,revision),'Revisione del database non più attuale')
+  config=c; revision++
+  worker.postMessage({type:'config',config,restore})
+  push('config',snapshot())
+  return snapshot()
+}
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
+  '.mjs':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'}
+async function handle(req,res) {
+  const path=new URL(req.url,'http://local').pathname
+  const method=req.method
+  res.setHeader('X-Content-Type-Options','nosniff')
+  res.setHeader('Referrer-Policy','no-referrer')
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+  if(path==='/health' && method==='GET'){json(res,latest?200:503,{ok:Boolean(latest)});return}
+  if(path.startsWith('/api/')){
+    if(!allowedOrigin(req)){json(res,403,{error:'Origine non autorizzata'});return}
+    if(path==='/api/login' && method==='POST'){
+      const {key}=await body(req,4096)
+      const identity=await authenticate(key,req.socket.remoteAddress)
+      if(!identity){json(res,401,{error:'Password o chiave del server errata'});return}
+      refreshSessions()
+      if(sessions.size>=128){
+        if(identity.passwordHash!==null){json(res,429,{error:'Troppe sessioni attive'});return}
+        sessions.delete(sessions.keys().next().value)
+        refreshSessions()
+      }
+      const token=randomBytes(32).toString('base64url')
+      sessions.set(token,{expires:Date.now()+86400000,passwordHash:identity.passwordHash})
+      json(res,200,{ok:true},{'Set-Cookie':'dmx_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+secureCookie})
+      return
+    }
+    const session=signed(req)
+    if(!session){json(res,401,{error:'Accesso richiesto'});return}
+    if(path==='/api/auth/password' && method==='PUT'){
+      const {current,password}=await body(req,4096)
+      requireThat(validPassword(password),'Usa una password da 12 a 128 caratteri')
+      requireThat(!sameSecret(password,accessKey),'Scegli una password diversa dalla chiave del server')
+      const previous=storage.password()
+      const identity=await authenticate(current,req.socket.remoteAddress,previous)
+      if(!identity){json(res,401,{error:'Password attuale o chiave del server errata'});return}
+      const record=await makePassword(password)
+      if(signed(req)!==session){json(res,401,{error:'Sessione terminata'});return}
+      requireThat(storage.setPassword(record,previous?.hash??null),'La password è cambiata in un altro client. Riprova.')
+      const caller=sessions.get(session)
+      if(caller.passwordHash!==null)caller.passwordHash=record.hash
+      refreshSessions()
+      log('password_updated')
+      json(res,200,authStatus())
+      return
+    }
+    if(path==='/api/config' && method==='GET'){json(res,200,snapshot());return}
+    if(path==='/api/host' && method==='GET'){json(res,200,hostMonitor.reading);return}
+    if(path==='/api/updates' && method==='GET'){json(res,200,ota.status());return}
+    if(path==='/api/updates' && method==='POST'){
+      const {tag}=await body(req,4096)
+      requireThat(!otaStarting&&ota.job?.state!=='pending','Aggiornamento già in corso')
+      requireThat(!modeChange&&!live,'Spegni Art-Net prima di aggiornare')
+      otaStarting=true
+      let prepared=false
+      try{
+        await dispatch({type:'prepareUpdate'})
+        prepared=true
+        await ota.schedule(tag)
+        pushUpdates()
+        json(res,202,ota.status())
+      }catch(error){
+        if(prepared)await dispatch({type:'releaseUpdate'})
+        throw error
+      }finally{otaStarting=false}
+      return
+    }
+    if(path==='/api/config' && method==='PUT'){
+      const input=await body(req)
+      json(res,200,replace(input.config,input.revision));return
+    }
+    if(path==='/api/shows' && method==='POST'){
+      const input=await body(req)
+      requireThat(input.revision===revision,'Configurazione modificata in un altro client. Ricaricare prima di salvare.')
+      if(input.action==='guided'){
+        const result=makeGuidedShow(config,input)
+        if(input.preview===true){json(res,200,result);return}
+        const showId=result.active, activate=!live
+        if(!activate)result.active=config.active
+        json(res,200,{...replace(result,input.revision,activate),showId});return
+      }
+      const captured=capturesLive(input.action)?await dispatch({type:'captureShow'},null):null
+      const next=applyShowAction(config,input.action,input,captured)
+      json(res,200,replace(next,input.revision,input.action==='load'));return
+    }
+    if(path==='/api/shows/test' && method==='POST'){
+      const input=await body(req)
+      requireThat(clients.get(input.client)?.session===session,'Connessione del client non valida')
+      requireThat(['start','update','renew','stop'].includes(input.action),'Azione di prova non valida')
+      if(input.action==='stop'){
+        json(res,200,await dispatch({type:'wizardTest',action:'stop'},input.client));return
+      }
+      requireThat(input.revision===revision,'Il patch è cambiato. Aggiorna il wizard.')
+      requireThat(!otaStarting&&ota.job?.state!=='pending','Aggiornamento in corso')
+      requireThat(!modeChange&&!live,'Spegni Art-Net dello show corrente prima di avviare la prova')
+      if(input.action==='renew'){
+        json(res,200,await dispatch({type:'wizardTest',action:'renew'},input.client));return
+      }
+      const project=guidedPatch(config,input.items,input.calibrations,true)
+      const profiles=config.fixtures.filter(p=>project.patch.some(f=>f.profile===p.id)).map(({id,demo,modes})=>({id,demo,modes}))
+      json(res,200,await dispatch({type:'wizardTest',action:input.action,project,profiles,point:input.point},input.client));return
+    }
+    if(path==='/api/status' && method==='GET'){json(res,200,latest);return}
+    if(path==='/api/live-desk' && method==='PUT'){
+      const input=await body(req,4096)
+      requireThat(clients.get(input.client)?.session===session,'Connessione del client non valida')
+      requireThat(input.view==='live'||input.view==='live2','Vista Live non valida')
+      requireThat(!modeChange,'Attendere il cambio della modalità')
+      if(input.view!==desk.view){
+        if(input.revision!==desk.revision){json(res,409,{error:'La vista di controllo è già cambiata'});return}
+        desk={view:input.view,revision:desk.revision+1}
+        worker.postMessage({type:'deskChange',view:desk.view})
+        push('desk',desk)
+      }
+      json(res,200,desk);return
+    }
+    if(path==='/api/logout' && method==='POST'){
+      sessions.delete(session)
+      for(const c of clients.values()) if(c.session===session)c.socket.close(1008)
+      json(res,200,{ok:true},{'Set-Cookie':'dmx_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+secureCookie})
+      return
+    }
+    if(path==='/api/fixture-import' && method==='POST'){
+      const input=await body(req)
+      requireThat(Object.hasOwn(importers,input.format),'Formato non supportato')
+      json(res,200,importers[input.format](input.value,input.manufacturer));return
+    }
+    if(path==='/api/patch-batch' && method==='POST'){
+      const input=await body(req)
+      requireThat(input.revision===revision,'Il patch è cambiato. Aggiorna l’anteprima degli indirizzi.')
+      requireThat(typeof input.commit==='boolean','Operazione Patch non valida')
+      const project=config.projects[config.active]
+      const placements=planPatch(project,config.fixtures,input.universe,input.items)
+      if(!input.commit){json(res,200,{placements,revision});return}
+      const next=structuredClone(config)
+      const active=next.projects[next.active]
+      active.patch.push(...fixturesFromPlan(project,placements))
+      json(res,200,{...replace(next,input.revision),placements})
+      return
+    }
+    if(path==='/api/auto-address' && method==='POST'){
+      const {fixture}=await body(req)
+      json(res,200,{address:autoAddress(config.projects[config.active],config.fixtures,fixture)});return
+    }
+    if(path==='/api/command' && method==='POST'){
+      const input=await body(req)
+      requireThat(!['wizardTest','prepareUpdate','releaseUpdate'].includes(input.command?.type),'Comando riservato')
+      const client=clients.get(input.client)
+      requireThat(!input.client || client?.session===session,'Connessione del client non valida')
+      const view=input.view??'live'
+      const deskMatches=view===desk.view && (input.deskRevision===desk.revision ||
+        input.deskRevision===undefined && view==='live')
+      if(!deskMatches || (['livePad','cancelLivePad','releaseLayer'].includes(input.command?.type) && (view!=='live2'||!client))){
+        json(res,409,{error:'Comando rifiutato. Il controllo è su '+(desk.view==='live2'?'Live':'Manuale')+'.'});return
+      }
+      const mode=input.command?.type==='mode'
+      if(mode) {
+        requireThat(input.command.value!=='live'||!otaStarting&&ota.job?.state!=='pending','Aggiornamento in corso')
+        requireThat(!modeChange,'Cambio modalità già in corso')
+        modeChange=true
+      }
+      try {
+        const response=await dispatch(input.command,client?input.client:null)
+        if(mode){live=input.command.value==='live';log('mode',{live})}
+        json(res,200,response)
+      } finally { if(mode)modeChange=false }
+      return
+    }
+    json(res,404,{error:'Endpoint sconosciuto'});return
+  }
+  if(method!=='GET'&&method!=='HEAD'){json(res,405,{error:'Metodo non disponibile'});return}
+  const dest=resolve(root,'.'+(path==='/'?'/index.html':decodeURIComponent(path)))
+  if(!dest.startsWith(root+sep)||!Object.hasOwn(types,extname(dest))){json(res,404,{error:'Risorsa sconosciuta'});return}
+  try{
+    const content=await readFile(dest)
+    res.writeHead(200,{'Content-Type':types[extname(dest)],'Cache-Control':'no-cache','Content-Length':content.length})
+    res.end(method==='HEAD'?undefined:content)
+  }catch(error){if(error.code!=='ENOENT')throw error;json(res,404,{error:'Risorsa sconosciuta'})}
+}
+const handler=(req,res)=>handle(req,res).catch(error=>{
+  if(!res.headersSent) json(res,error instanceof PasswordBusyError?429:400,{error:error.message})
+  else res.destroy()
+})
+const server=secure?https.createServer({cert:await readFile(process.env.DMX_TLS_CERT),key:await readFile(process.env.DMX_TLS_KEY)},handler):http.createServer(handler)
+server.on('upgrade',(req,socket,head)=>{
+  const session=signed(req)
+  if(req.url!=='/ws'||!session||!allowedOrigin(req)||clients.size>=32){
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return
+  }
+  const id=randomBytes(18).toString('base64url')
+  const ws=upgrade(req,socket,head,()=>{
+    clients.delete(id)
+    if(!shutting) worker.postMessage({type:'release',client:id})
+  })
+  if(!ws)return
+  clients.set(id,{session,socket:ws})
+  ws.send(JSON.stringify({type:'hello',value:{id,...snapshot(),status:latest,host:hostMonitor.reading,updates:ota.status()}}))
+})
+const port=Number(process.env.DMX_PORT??8080), host=process.env.DMX_HOST??'127.0.0.1'
+server.listen(port,host,()=>{
+  const protocol=secure?'https://':'http://'
+  const address=server.address()
+  const boundPort=typeof address==='object' && address!==null ? address.port : port
+  log('listening',{url:protocol+host+':'+boundPort,keyFile:secretFile})
+  if(process.platform==='win32' && process.env.DMX_OPEN_BROWSER==='1'){
+    execFile('rundll32.exe',['url.dll,FileProtocolHandler',protocol+'127.0.0.1:'+boundPort],
+      {windowsHide:true},error=>{if(error)log('open_browser_error',{message:error.message})})
+  }
+})
+function stop(){
+  if(shutting)return
+  shutting=true
+  clearInterval(watchdog)
+  clearTimeout(hostTimer)
+  clearInterval(otaTimer)
+  for(const c of clients.values()) c.socket.close()
+  server.close()
+  worker.postMessage({type:'shutdown'})
+  worker.once('exit',()=>{storage.close();process.exit(0)})
+  setTimeout(()=>process.exit(1),2500).unref()
+}
+process.on('SIGINT',stop)
+process.on('SIGTERM',stop)

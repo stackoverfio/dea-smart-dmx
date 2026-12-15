@@ -1,0 +1,40 @@
+# Stato e roadmap
+
+## Implementato e verificabile in locale
+
+Aggiornamenti Raspberry da release GitHub, con controllo su `sdmx-update`, changelog, conferma manuale e verifica SHA-256. Il collaudo richiede due release e una LAN DHCP con Internet collegata al Pi.
+
+Worker DMX, simulatore, frame ArtDmx, discovery ArtPollReply, catalogo di fari reali e macchina del fumo, editor XY con zone e limiti, mapping per capacità, effetti procedurali a layer, clock, Smart Show, preset parziali, palette, location, stage 2D, backup, autenticazione, più client e servizio Raspberry.
+
+La calibrazione può prendere il controllo di una testa con uscita DMX dedicata mentre il resto dello show continua.
+L'editor mantiene il centro al centro della zona salvo scelta esplicita di un punto di mira indipendente. Il salvataggio di gruppo adatta posizione e dimensione della zona alla corsa di ogni testa.
+
+In Live un tap richiama un campione nel colore fisso o modifica la selezione del singolo effetto. Una pressione prolungata apre la modifica del campione. Colore e dimmer possono seguire l’ordine fisico dei fari salvato nello Stage.
+Il dimmer Live include Off per i gruppi selezionati.
+La regia Live ha navigazione richiudibile, tre schede di controllo touch e una barra con comandi globali.
+Il Reset master porta tutti i dimmer su Off, richiama la posizione fissa della zona dello show e cancella i comandi momentanei e i pad in attesa.
+Live offre pad per show, richiamo quantizzato e riepilogo In onda. Live e Manuale si alternano alla regia. Il menu Show in fondo alla navigazione consente di cambiare impianto e apre la gestione degli show.
+Il patch genera i gruppi Teste mobili e Fari fissi e i relativi preset dimmer. Modificare un predefinito dal pad salva una copia riutilizzabile.
+Live offre Colori rapidi per gruppo e una scheda dedicata alle combo A/B. Il wizard Nuovo show propone patch e Stage e assegna i preset selezionati ai primi pad.
+I pad possono richiamare insieme o separatamente colore, dimmer e movimento, con dissolvenza sui soli layer selezionati.
+I pad supportano richiamo a due tap o Flash momentaneo, con ritorno agli effetti sottostanti.
+Le scorciatoie da tastiera si salvano per pad e funzionano anche dal banco secondario in Live.
+L'editor dei pad evidenzia gruppi e parametri e consente ritocchi locali al pad.
+In Live il sync usa tasti per battuta e il movimento mostra le impostazioni direttamente nella scheda. Sono disponibili una palette RGB predefinita e richiami dei canali LED dedicati presenti nella selezione.
+Dimmer mostra Distribuzione e forma con la stessa disposizione del Movimento. I giochi colore A/B si configurano con Tutte le luci selezionato.
+
+## Parziale
+
+- Art-Net usa una destinazione IPv4 comune a tutti gli universi. Le Impostazioni cercano i nodi anche in simulazione. In Live il polling periodico aggiorna le sottoscrizioni ai singoli universi. L’instradamento verso destinazioni diverse per universo è da aggiungere.
+- Mapping DMX 16 bit per Pan/Tilt. Le altre capacità analogiche passano da un canale a 8 bit. Importazione OFL lineare con revisione manuale. I canali multifunzione complessi e le matrici vanno mappati a mano.
+- Clock simulato e interno. Parametri Smart Show procedurali, con variazioni quantizzate e override. Nessuna analisi audio o riconoscimento automatico di sezioni musicali.
+- Preset di layer e palette, layout salvabili, calibrazioni e location nel backup. Formati di preset autonomi per zone e configurazioni Smart Show da aggiungere.
+- Il touch è implementato con Pointer Events. La prova su iPad, iPhone e Apple Pencil e l'installazione PWA reale restano da eseguire.
+- L'anteprima isolata del prossimo look e il crossfade manuale fra due look sono da aggiungere.
+
+## Successivi collaudi
+
+1. Validare su Raspberry Pi 4/5 ARM64 e gateway reale. Misurare frequenza, deriva, latenza touch, comportamento dopo riavvio e perdita rete. Verificare timeout, blackout e shutter con le fixture reali.
+2. Analizzare i file Sunlite forniti. Preparare campioni e golden tests prima di autorizzare l'importazione SSL/SSL2.
+3. Collaudare sulla XDJ-XZ standalone il ricevitore Pro DJ Link passivo, la disponibilità dei BPM dei singoli deck e dello stato master. La fase resta al clock interno. [Guida al collaudo](DJLINK_SETUP.md) · [Analisi Pro DJ Link di Deep Symmetry](https://djl-analysis.deepsymmetry.org/djl-analysis/beats.html)
+4. Valutare geometria Advanced da punti di riferimento, simulazione 3D e analisi audio locale.

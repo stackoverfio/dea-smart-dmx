@@ -1,0 +1,376 @@
+{
+  "version": 1,
+  "id": "mac-mah-flat-par-7x12w-6in1",
+  "manufacturer": "Mac Mah",
+  "model": "FLAT PAR 7x12W 6in1",
+  "category": "PAR fisso RGBWA+UV",
+  "demo": false,
+  "icon": "/fixture-icons/mac-mah-flat-par-7x12w.png",
+  "source": {
+    "url": "https://www.musicalstore2005.com/strumenti_accessori/9350_flat-par-7x12w-6in1.pdf",
+    "pages": "1, 8-10"
+  },
+  "notes": [
+    "4CH: macro colore e strobo. Intensità acceso/spento, senza dimmer analogico.",
+    "Il manuale riporta 240-259 per la penultima macro, sovrapposta a 250-255. La fixture usa 240-249.",
+    "Le macro UV sono documentate e restano fuori dalla scelta per approssimazione RGB. I programmi automatici e musicali restano disattivati.",
+    "Collaudo fisico da eseguire."
+  ],
+  "modes": [
+    {
+      "id": "4ch",
+      "name": "4CH",
+      "footprint": 4,
+      "channels": [
+        {
+          "index": 1,
+          "name": "Macro colore",
+          "kind": "colorWheel",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 9,
+              "name": "Spento",
+              "role": "closed"
+            },
+            {
+              "min": 10,
+              "max": 19,
+              "name": "Rosso",
+              "color": "#ff0000"
+            },
+            {
+              "min": 20,
+              "max": 29,
+              "name": "Verde",
+              "color": "#00ff00"
+            },
+            {
+              "min": 30,
+              "max": 39,
+              "name": "Blu",
+              "color": "#0000ff"
+            },
+            {
+              "min": 40,
+              "max": 49,
+              "name": "Bianco",
+              "color": "#ffffff"
+            },
+            {
+              "min": 50,
+              "max": 59,
+              "name": "Ambra",
+              "color": "#ffbf00"
+            },
+            {
+              "min": 60,
+              "max": 69,
+              "name": "UV"
+            },
+            {
+              "min": 70,
+              "max": 79,
+              "name": "Rosso + verde",
+              "color": "#ffff00"
+            },
+            {
+              "min": 80,
+              "max": 89,
+              "name": "Rosso + blu",
+              "color": "#ff00ff"
+            },
+            {
+              "min": 90,
+              "max": 99,
+              "name": "Rosso + bianco",
+              "color": "#ff8080"
+            },
+            {
+              "min": 100,
+              "max": 109,
+              "name": "Rosso + ambra",
+              "color": "#ff6000"
+            },
+            {
+              "min": 110,
+              "max": 119,
+              "name": "Rosso + UV"
+            },
+            {
+              "min": 120,
+              "max": 129,
+              "name": "Verde + blu",
+              "color": "#00ffff"
+            },
+            {
+              "min": 130,
+              "max": 139,
+              "name": "Verde + bianco",
+              "color": "#80ff80"
+            },
+            {
+              "min": 140,
+              "max": 149,
+              "name": "Verde + ambra",
+              "color": "#80ff00"
+            },
+            {
+              "min": 150,
+              "max": 159,
+              "name": "Verde + UV"
+            },
+            {
+              "min": 160,
+              "max": 169,
+              "name": "Blu + bianco",
+              "color": "#8080ff"
+            },
+            {
+              "min": 170,
+              "max": 179,
+              "name": "Blu + ambra",
+              "color": "#a860a0"
+            },
+            {
+              "min": 180,
+              "max": 189,
+              "name": "Blu + UV"
+            },
+            {
+              "min": 190,
+              "max": 199,
+              "name": "Bianco + ambra",
+              "color": "#ffdf80"
+            },
+            {
+              "min": 200,
+              "max": 209,
+              "name": "Bianco + UV"
+            },
+            {
+              "min": 210,
+              "max": 219,
+              "name": "Ambra + UV"
+            },
+            {
+              "min": 220,
+              "max": 229,
+              "name": "Rosso + verde + blu",
+              "color": "#f0f0f0"
+            },
+            {
+              "min": 230,
+              "max": 239,
+              "name": "Rosso + blu + ambra",
+              "color": "#ff609f"
+            },
+            {
+              "min": 240,
+              "max": 249,
+              "name": "Verde + bianco + UV"
+            },
+            {
+              "min": 250,
+              "max": 255,
+              "name": "RGBWA + UV"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "name": "Strobo",
+          "kind": "strobe",
+          "min": 10,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 9,
+              "name": "Strobo disattivato"
+            },
+            {
+              "min": 10,
+              "max": 255,
+              "name": "Strobo da lento a veloce"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "name": "Programma interno",
+          "kind": "special",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 9,
+              "name": "Controllo DMX"
+            },
+            {
+              "min": 10,
+              "max": 199,
+              "name": "Automatico"
+            },
+            {
+              "min": 200,
+              "max": 255,
+              "name": "Musica"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Velocità programma",
+          "kind": "special",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 255,
+              "name": "Da lento a veloce"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "10ch",
+      "name": "10CH",
+      "footprint": 10,
+      "channels": [
+        {
+          "index": 1,
+          "name": "Rosso",
+          "kind": "red",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 2,
+          "name": "Verde",
+          "kind": "green",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 3,
+          "name": "Blu",
+          "kind": "blue",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 4,
+          "name": "Bianco",
+          "kind": "white",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 5,
+          "name": "Ambra",
+          "kind": "amber",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 6,
+          "name": "UV",
+          "kind": "uv",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 7,
+          "name": "Dimmer",
+          "kind": "dimmer",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 8,
+          "name": "Strobo",
+          "kind": "strobe",
+          "min": 10,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 9,
+              "name": "Strobo disattivato"
+            },
+            {
+              "min": 10,
+              "max": 255,
+              "name": "Strobo da lento a veloce"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "name": "Programma interno",
+          "kind": "special",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 9,
+              "name": "Controllo DMX"
+            },
+            {
+              "min": 10,
+              "max": 199,
+              "name": "Automatico"
+            },
+            {
+              "min": 200,
+              "max": 255,
+              "name": "Musica"
+            }
+          ]
+        },
+        {
+          "index": 10,
+          "name": "Velocità programma",
+          "kind": "special",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 255,
+              "name": "Da lento a veloce"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

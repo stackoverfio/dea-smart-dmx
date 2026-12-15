@@ -1,0 +1,901 @@
+{
+  "version": 1,
+  "id": "beamz-bt410-par-151347",
+  "manufacturer": "BeamZ",
+  "model": "BT410 PAR",
+  "category": "PAR fisso RGBW",
+  "demo": false,
+  "icon": "/fixture-icons/beamz-bt410-par.png",
+  "reference": "151.347",
+  "source": {
+    "file": "151.347-BT410-PAR-19x10W_manual_V1.2.pdf",
+    "pages": "32–35 (PDF 33–36)"
+  },
+  "notes": [
+    "PAR fisso RGBW, 19 × 10 W. Mappa DMX verificata nel manuale V1.2; collaudo fisico da eseguire.",
+    "Il canale 2 usa 32 come luce fissa durante il controllo normale. Il comando strobo usa solo il range 64–95.",
+    "In 22CH il colore live viene inviato ai canali RGBW globali e ai tre anelli. Le macro colore, temperatura e programmi interni restano a 0 durante il controllo normale."
+  ],
+  "modes": [
+    {
+      "id": "10ch",
+      "name": "10CH",
+      "footprint": 10,
+      "channels": [
+        {
+          "index": 1,
+          "kind": "dimmer",
+          "name": "Dimmer master",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 2,
+          "kind": "strobe",
+          "name": "Strobo",
+          "min": 64,
+          "max": 95,
+          "initial": 32,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 31,
+              "name": "Nessuna funzione"
+            },
+            {
+              "min": 32,
+              "max": 63,
+              "name": "Luce fissa",
+              "role": "open"
+            },
+            {
+              "min": 64,
+              "max": 95,
+              "name": "Strobo lento → veloce",
+              "role": "strobe"
+            },
+            {
+              "min": 96,
+              "max": 127,
+              "name": "Luce fissa",
+              "role": "open"
+            },
+            {
+              "min": 128,
+              "max": 144,
+              "name": "Impulsi lento → veloce"
+            },
+            {
+              "min": 145,
+              "max": 159,
+              "name": "Impulsi veloce → lento"
+            },
+            {
+              "min": 160,
+              "max": 191,
+              "name": "Luce fissa",
+              "role": "open"
+            },
+            {
+              "min": 192,
+              "max": 223,
+              "name": "Strobo casuale lento → veloce"
+            },
+            {
+              "min": 224,
+              "max": 255,
+              "name": "Luce fissa",
+              "role": "open"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "kind": "red",
+          "name": "Rosso",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 4,
+          "kind": "green",
+          "name": "Verde",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 5,
+          "kind": "blue",
+          "name": "Blu",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 6,
+          "kind": "white",
+          "name": "Bianco",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 7,
+          "kind": "special",
+          "name": "Macro colore",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 15,
+              "name": "Nessuna funzione"
+            },
+            {
+              "min": 16,
+              "max": 31,
+              "name": "Rosso"
+            },
+            {
+              "min": 32,
+              "max": 47,
+              "name": "Verde"
+            },
+            {
+              "min": 48,
+              "max": 63,
+              "name": "Blu"
+            },
+            {
+              "min": 64,
+              "max": 79,
+              "name": "Bianco"
+            },
+            {
+              "min": 80,
+              "max": 95,
+              "name": "Rosso + verde"
+            },
+            {
+              "min": 96,
+              "max": 111,
+              "name": "Rosso + blu"
+            },
+            {
+              "min": 112,
+              "max": 127,
+              "name": "Rosso + bianco"
+            },
+            {
+              "min": 128,
+              "max": 143,
+              "name": "Verde + blu"
+            },
+            {
+              "min": 144,
+              "max": 159,
+              "name": "Verde + bianco"
+            },
+            {
+              "min": 160,
+              "max": 175,
+              "name": "Blu + bianco"
+            },
+            {
+              "min": 176,
+              "max": 191,
+              "name": "Rosso + verde + blu"
+            },
+            {
+              "min": 192,
+              "max": 207,
+              "name": "Rosso + verde + blu + bianco"
+            },
+            {
+              "min": 208,
+              "max": 212,
+              "name": "2700 K"
+            },
+            {
+              "min": 213,
+              "max": 217,
+              "name": "3200 K"
+            },
+            {
+              "min": 218,
+              "max": 222,
+              "name": "3500 K"
+            },
+            {
+              "min": 223,
+              "max": 227,
+              "name": "5000 K"
+            },
+            {
+              "min": 228,
+              "max": 232,
+              "name": "5500 K"
+            },
+            {
+              "min": 233,
+              "max": 237,
+              "name": "6000 K"
+            },
+            {
+              "min": 238,
+              "max": 242,
+              "name": "6500 K"
+            },
+            {
+              "min": 243,
+              "max": 247,
+              "name": "7000 K"
+            },
+            {
+              "min": 248,
+              "max": 255,
+              "name": "8000 K"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "kind": "special",
+          "name": "Temperatura colore",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 15,
+              "name": "Nessuna funzione"
+            },
+            {
+              "min": 16,
+              "max": 45,
+              "name": "Sotto 3200 K"
+            },
+            {
+              "min": 46,
+              "max": 75,
+              "name": "3200–3500 K"
+            },
+            {
+              "min": 76,
+              "max": 105,
+              "name": "3500–5000 K"
+            },
+            {
+              "min": 106,
+              "max": 135,
+              "name": "5000–5500 K"
+            },
+            {
+              "min": 136,
+              "max": 165,
+              "name": "5500–6000 K"
+            },
+            {
+              "min": 166,
+              "max": 195,
+              "name": "6000–6500 K"
+            },
+            {
+              "min": 196,
+              "max": 225,
+              "name": "6500–7000 K"
+            },
+            {
+              "min": 226,
+              "max": 255,
+              "name": "7000–8000 K"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "kind": "special",
+          "name": "Programmi automatici / Sound",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 15,
+              "name": "Nessuna funzione"
+            },
+            {
+              "min": 16,
+              "max": 31,
+              "name": "Macro automatica 1"
+            },
+            {
+              "min": 32,
+              "max": 47,
+              "name": "Macro automatica 2"
+            },
+            {
+              "min": 48,
+              "max": 63,
+              "name": "Macro automatica 3"
+            },
+            {
+              "min": 64,
+              "max": 79,
+              "name": "Macro automatica 4"
+            },
+            {
+              "min": 80,
+              "max": 95,
+              "name": "Macro automatica 5"
+            },
+            {
+              "min": 96,
+              "max": 111,
+              "name": "Macro automatica 6"
+            },
+            {
+              "min": 112,
+              "max": 127,
+              "name": "Macro automatica 7"
+            },
+            {
+              "min": 128,
+              "max": 143,
+              "name": "Macro automatica 8"
+            },
+            {
+              "min": 144,
+              "max": 159,
+              "name": "Macro Sound 1"
+            },
+            {
+              "min": 160,
+              "max": 175,
+              "name": "Macro Sound 2"
+            },
+            {
+              "min": 176,
+              "max": 191,
+              "name": "Macro Sound 3"
+            },
+            {
+              "min": 192,
+              "max": 207,
+              "name": "Macro Sound 4"
+            },
+            {
+              "min": 208,
+              "max": 223,
+              "name": "Macro Sound 5"
+            },
+            {
+              "min": 224,
+              "max": 239,
+              "name": "Macro Sound 6"
+            },
+            {
+              "min": 240,
+              "max": 255,
+              "name": "Macro Sound 7"
+            }
+          ]
+        },
+        {
+          "index": 10,
+          "kind": "special",
+          "name": "Velocità programmi (lento → veloce)",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        }
+      ]
+    },
+    {
+      "id": "22ch",
+      "name": "22CH",
+      "footprint": 22,
+      "channels": [
+        {
+          "index": 1,
+          "kind": "dimmer",
+          "name": "Dimmer master",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 2,
+          "kind": "strobe",
+          "name": "Strobo",
+          "min": 64,
+          "max": 95,
+          "initial": 32,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 31,
+              "name": "Nessuna funzione"
+            },
+            {
+              "min": 32,
+              "max": 63,
+              "name": "Luce fissa",
+              "role": "open"
+            },
+            {
+              "min": 64,
+              "max": 95,
+              "name": "Strobo lento → veloce",
+              "role": "strobe"
+            },
+            {
+              "min": 96,
+              "max": 127,
+              "name": "Luce fissa",
+              "role": "open"
+            },
+            {
+              "min": 128,
+              "max": 144,
+              "name": "Impulsi lento → veloce"
+            },
+            {
+              "min": 145,
+              "max": 159,
+              "name": "Impulsi veloce → lento"
+            },
+            {
+              "min": 160,
+              "max": 191,
+              "name": "Luce fissa",
+              "role": "open"
+            },
+            {
+              "min": 192,
+              "max": 223,
+              "name": "Strobo casuale lento → veloce"
+            },
+            {
+              "min": 224,
+              "max": 255,
+              "name": "Luce fissa",
+              "role": "open"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "kind": "red",
+          "name": "Rosso",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 4,
+          "kind": "green",
+          "name": "Verde",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 5,
+          "kind": "blue",
+          "name": "Blu",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 6,
+          "kind": "white",
+          "name": "Bianco",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 7,
+          "kind": "red",
+          "name": "Anello 1 · Rosso",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 8,
+          "kind": "green",
+          "name": "Anello 1 · Verde",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 9,
+          "kind": "blue",
+          "name": "Anello 1 · Blu",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 10,
+          "kind": "white",
+          "name": "Anello 1 · Bianco",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 11,
+          "kind": "red",
+          "name": "Anello 2 · Rosso",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 12,
+          "kind": "green",
+          "name": "Anello 2 · Verde",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 13,
+          "kind": "blue",
+          "name": "Anello 2 · Blu",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 14,
+          "kind": "white",
+          "name": "Anello 2 · Bianco",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 15,
+          "kind": "red",
+          "name": "Anello 3 · Rosso",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 16,
+          "kind": "green",
+          "name": "Anello 3 · Verde",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 17,
+          "kind": "blue",
+          "name": "Anello 3 · Blu",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 18,
+          "kind": "white",
+          "name": "Anello 3 · Bianco",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        },
+        {
+          "index": 19,
+          "kind": "special",
+          "name": "Macro colore",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 15,
+              "name": "Nessuna funzione"
+            },
+            {
+              "min": 16,
+              "max": 31,
+              "name": "Rosso"
+            },
+            {
+              "min": 32,
+              "max": 47,
+              "name": "Verde"
+            },
+            {
+              "min": 48,
+              "max": 63,
+              "name": "Blu"
+            },
+            {
+              "min": 64,
+              "max": 79,
+              "name": "Bianco"
+            },
+            {
+              "min": 80,
+              "max": 95,
+              "name": "Rosso + verde"
+            },
+            {
+              "min": 96,
+              "max": 111,
+              "name": "Rosso + blu"
+            },
+            {
+              "min": 112,
+              "max": 127,
+              "name": "Rosso + bianco"
+            },
+            {
+              "min": 128,
+              "max": 143,
+              "name": "Verde + blu"
+            },
+            {
+              "min": 144,
+              "max": 159,
+              "name": "Verde + bianco"
+            },
+            {
+              "min": 160,
+              "max": 175,
+              "name": "Blu + bianco"
+            },
+            {
+              "min": 176,
+              "max": 191,
+              "name": "Rosso + verde + blu"
+            },
+            {
+              "min": 192,
+              "max": 207,
+              "name": "Rosso + verde + blu + bianco"
+            },
+            {
+              "min": 208,
+              "max": 212,
+              "name": "2700 K"
+            },
+            {
+              "min": 213,
+              "max": 217,
+              "name": "3200 K"
+            },
+            {
+              "min": 218,
+              "max": 222,
+              "name": "3500 K"
+            },
+            {
+              "min": 223,
+              "max": 227,
+              "name": "5000 K"
+            },
+            {
+              "min": 228,
+              "max": 232,
+              "name": "5500 K"
+            },
+            {
+              "min": 233,
+              "max": 237,
+              "name": "6000 K"
+            },
+            {
+              "min": 238,
+              "max": 242,
+              "name": "6500 K"
+            },
+            {
+              "min": 243,
+              "max": 247,
+              "name": "7000 K"
+            },
+            {
+              "min": 248,
+              "max": 255,
+              "name": "8000 K"
+            }
+          ]
+        },
+        {
+          "index": 20,
+          "kind": "special",
+          "name": "Temperatura colore",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 15,
+              "name": "Nessuna funzione"
+            },
+            {
+              "min": 16,
+              "max": 45,
+              "name": "Sotto 3200 K"
+            },
+            {
+              "min": 46,
+              "max": 75,
+              "name": "3200–3500 K"
+            },
+            {
+              "min": 76,
+              "max": 105,
+              "name": "3500–5000 K"
+            },
+            {
+              "min": 106,
+              "max": 135,
+              "name": "5000–5500 K"
+            },
+            {
+              "min": 136,
+              "max": 165,
+              "name": "5500–6000 K"
+            },
+            {
+              "min": 166,
+              "max": 195,
+              "name": "6000–6500 K"
+            },
+            {
+              "min": 196,
+              "max": 225,
+              "name": "6500–7000 K"
+            },
+            {
+              "min": 226,
+              "max": 255,
+              "name": "7000–8000 K"
+            }
+          ]
+        },
+        {
+          "index": 21,
+          "kind": "special",
+          "name": "Programmi automatici / Sound",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": [
+            {
+              "min": 0,
+              "max": 15,
+              "name": "Nessuna funzione"
+            },
+            {
+              "min": 16,
+              "max": 31,
+              "name": "Macro automatica 1"
+            },
+            {
+              "min": 32,
+              "max": 47,
+              "name": "Macro automatica 2"
+            },
+            {
+              "min": 48,
+              "max": 63,
+              "name": "Macro automatica 3"
+            },
+            {
+              "min": 64,
+              "max": 79,
+              "name": "Macro automatica 4"
+            },
+            {
+              "min": 80,
+              "max": 95,
+              "name": "Macro automatica 5"
+            },
+            {
+              "min": 96,
+              "max": 111,
+              "name": "Macro automatica 6"
+            },
+            {
+              "min": 112,
+              "max": 127,
+              "name": "Macro automatica 7"
+            },
+            {
+              "min": 128,
+              "max": 143,
+              "name": "Macro automatica 8"
+            },
+            {
+              "min": 144,
+              "max": 159,
+              "name": "Macro Sound 1"
+            },
+            {
+              "min": 160,
+              "max": 175,
+              "name": "Macro Sound 2"
+            },
+            {
+              "min": 176,
+              "max": 191,
+              "name": "Macro Sound 3"
+            },
+            {
+              "min": 192,
+              "max": 207,
+              "name": "Macro Sound 4"
+            },
+            {
+              "min": 208,
+              "max": 223,
+              "name": "Macro Sound 5"
+            },
+            {
+              "min": 224,
+              "max": 239,
+              "name": "Macro Sound 6"
+            },
+            {
+              "min": 240,
+              "max": 255,
+              "name": "Macro Sound 7"
+            }
+          ]
+        },
+        {
+          "index": 22,
+          "kind": "special",
+          "name": "Velocità programmi (lento → veloce)",
+          "min": 0,
+          "max": 255,
+          "initial": 0,
+          "ranges": []
+        }
+      ]
+    }
+  ]
+}

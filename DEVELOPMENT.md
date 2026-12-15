@@ -1,0 +1,103 @@
+# Sviluppo e API
+
+Su Windows usa `npm.cmd` se PowerShell blocca `npm.ps1`. Su macOS/Linux sostituiscilo con `npm`.
+
+```powershell
+npm.cmd run dev
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run typecheck
+npm.cmd test
+```
+
+`lint` e `build` verificano JavaScript, import relativi e asset PWA. La distribuzione serve i moduli ES direttamente. TypeScript e i tipi Node sono dipendenze di solo sviluppo usate da `npm run typecheck` per controllare i sorgenti JavaScript. L'avvio e i test Node non richiedono l'installazione di pacchetti. I test HTTP/WS richiedono loopback TCP locale. Il test Art-Net di rete richiede UDP locale e la porta 6454 libera. La frequenza e i tick in ritardo compaiono nel Monitor DMX.
+
+## Dipendenze e licenze
+
+Node.js 24 LTS include SQLite, worker, TCP, TLS e UDP. L'applicazione non installa pacchetti npm a runtime. Node.js è distribuito con [licenza MIT e avvisi per i componenti inclusi](https://github.com/nodejs/node/blob/v24.x/LICENSE). [SQLite è di pubblico dominio](https://sqlite.org/copyright.html). La specifica [Art-Net 4 di Artistic Licence](https://art-net.org.uk/downloads/art-net.pdf) guida la serializzazione. Per lo stack preferito sono stati considerati [Axum MIT](https://docs.rs/crate/axum/latest/source/Cargo.toml), [Vue MIT](https://github.com/vuejs/core/blob/main/packages/vue/LICENSE) e la [compatibilità di Vite con Node](https://vite.dev/guide/). Lo stack consegnato è quello verificato nell’ambiente di sviluppo.
+
+## Variabili d'ambiente
+
+| Variabile | Default |
+| --- | --- |
+| `DMX_HOST` | `127.0.0.1` |
+| `DMX_PORT` | `8080` |
+| `DMX_DATA` | `data` rispetto alla directory corrente |
+| `DMX_TLS_CERT` | Percorso PEM del certificato HTTPS, facoltativo |
+| `DMX_TLS_KEY` | Percorso PEM della chiave HTTPS, facoltativo |
+
+## HTTP e WebSocket
+
+Il login restituisce un cookie di sessione. WebSocket e richieste mutanti del browser verificano la stessa origine. Le sessioni durano 24 ore e terminano al riavvio del server. Per le richieste JSON impostare `Content-Type: application/json`.
+
+| Metodo e percorso | Contratto |
+| --- | --- |
+| GET /health | Stato minimale del worker |
+| POST /api/login | `{key}` contiene la chiave del server o la password personale. |
+| PUT /api/auth/password | `{current, password}`, con sessione attiva e riconferma di una credenziale. Restituisce solo `passwordConfigured`. |
+| POST /api/logout | Termina la sessione e le sue connessioni |
+| POST /api/shows | `{action, revision, name?, id?}`. Le azioni `new`, `copy`, `save` e `load` creano, salvano o caricano uno show per revisione. |
+| POST /api/shows, guided | `{action:"guided", revision, name, items:[{profile,mode,count,universe}], preview?, positions?:[{id,x,y}], pads?:[presetId]}`. Con `preview:true` restituisce patch, gruppi e preset proposti. Il salvataggio valida di nuovo l’assegnazione DMX, applica le coordinate e assegna i preset scelti a partire dal primo slot. Restituisce lo snapshot con `showId`. In simulazione attiva il nuovo show in blackout. Con Art-Net acceso lo salva come show inattivo. |
+| POST /api/shows/test | `{action:"start" | "update" | "renew" | "stop", client, revision, items?, calibrations?, point?:{id,x,y}}`. Il patch viene calcolato sul server. La prova temporanea richiede lo show corrente in simulazione, usa il suo nodo Art-Net e si spegne alla disconnessione o se il client smette di aggiornarla. La creazione guidata accetta `calibrations`, indicizzate dagli ID del patch proposto. |
+| GET /api/config | `{config, revision, desk, auth}` |
+| PUT /api/config | Sostituzione atomica con `{config, revision}`; rifiuta una revisione obsoleta |
+| POST /api/patch-batch | `{revision, universe, items:[{profile, mode, count}], commit}`. Con `commit:false` restituisce l’anteprima. Con `commit:true` ricalcola e salva l’intero batch sulla stessa revisione. |
+| POST /api/auto-address | `{fixture}`, restituisce `{address}` |
+| POST /api/fixture-import | `{format, value, manufacturer?}`, restituisce profilo e avvisi |
+| GET /api/status | Ultimo frame di telemetria. `djLink` espone interfacce USB Ethernet, stato del ricevitore, link, contatori UDP per porta e sorgenti osservate. `clock.source` è `djlink` mentre il motore usa il BPM esterno. |
+| GET /api/updates | Versione installata, rete di aggiornamento, release stabile rilevata e stato dell’installazione. |
+| POST /api/updates | Accoda l’installazione con il corpo JSON `{"tag":"v0.2.1"}`. Richiede una release rilevata, Art-Net spento e wizard senza prova attiva. Risponde con HTTP 202. |
+| GET /api/host | Ultimo campione di CPU, temperatura, RAM, disco dati, uptime e rete. Il campione arriva anche nei messaggi WebSocket `hello.host` e `host`, separatamente dai frame DMX. Le interfacce espongono `role` e `eligible` per il selettore Pro DJ Link. |
+| PUT /api/live-desk | `{client, view, revision}` trasferisce il controllo a `live` o `live2`. Restituisce la vista e la revisione correnti. Una revisione obsoleta durante il trasferimento restituisce 409. |
+| POST /api/command | `{client?, view?, deskRevision?, command:{type,...}}`. La vista e la revisione devono corrispondere al controllo attivo. La UI chiama **Manuale** la vista `live` e **Live** la vista `live2`. Le richieste dei client precedenti senza questi campi sono interpretate come Manuale. |
+| GET /ws | Upgrade autenticato. Riceve `hello` con ID, configurazione e stato, poi `status`, `config` e `desk`. |
+
+Il WebSocket invia lo stato OTA in `hello.updates` e nelle successive notifiche `updates`. Il server pubblica una richiesta atomica nella cartella dati. L’unità systemd verifica di nuovo la release pubblica, scarica tramite `sdmx-update` e passa lo SHA-256 all’aggiornatore Raspberry.
+
+Esempi dei campi di `command` con cookie e origine appropriati.
+
+```json
+{"type":"blackout","value":true}
+{"type":"master","value":0.65}
+{"type":"bpm","value":124}
+{"type":"tap"}
+{"type":"discoverArtNet","broadcast":"10.20.30.255"}
+{"type":"calibration","action":"start","fixture":"fixture-id","x":0.5,"y":0.5,"identify":false}
+{"type":"groupColor","value":{"enabled":true,"groupA":"beam","groupB":"wash","mode":"alternate","beats":4,"colorA":"#56e8b3","colorB":"#8c68ff"}}
+{"type":"groupColor","value":null}
+{"type":"preset","id":"preset-id","groups":["beam","spot"]}
+{"type":"livePad","slot":0,"project":"show-id"}
+{"type":"cancelLivePad"}
+{"type":"releaseLayer","key":"color","groups":["beam"]}
+```
+
+I tre comandi Live V2 richiedono un client WebSocket e la vista `live2` attiva. Ogni show può avere `livePads` con fino a 32 elementi `{slot,name,timing,entries:[{preset,group,keys?}]}`. Gli slot da 0 a 7 e da 16 a 23 compongono il banco 1, quelli da 8 a 15 e da 24 a 31 il banco 2. Il valore di `timing` è 0 per il richiamo immediato, 1 per il beat successivo e 4 per la misura successiva. `keys` seleziona un sottoinsieme dei layer del preset fra `color`, `dim`, `move` e `optics`. I pad salvati senza `keys` richiamano tutti i layer del preset. La dissolvenza si applica ai layer richiamati nei gruppi assegnati. Le due assegnazioni di uno stesso pad vengono eseguite nello stesso tick, nell’ordine salvato. La telemetria indica `queuedPad` e `livePad`. Cambiare vista rilascia i momentanei e cancella un pad in attesa.
+
+Il comando `discoverArtNet` avvia una ricerca locale di tre secondi e risponde con `{ok:true}` quando la accetta. `net.discovery` nella telemetria espone `running`, `error`, `broadcasts` e `nodes`. I nodi riportano nome, indirizzo IPv4, universi, indice di binding e broadcast da configurare. In simulazione il socket si chiude al termine della ricerca.
+
+Il campo facoltativo `mode` sul pad vale `toggle` o `flash`. Un pad senza campo usa `toggle`. Un secondo `livePad` sullo stesso slot disattiva il pad o annulla il richiamo in attesa. I pad Flash usano `livePad` con `phase` pari a `press`, `renew` o `release` e lo stesso `pressId` per tutta la pressione. Partono subito e si rilasciano al termine del lease di 700 ms se il client smette di rinnovarlo. La telemetria `activePads` elenca i pad attivi. Il richiamo mantiene i layer precedenti disponibili per il ripristino al rilascio. `Salva show attivo` acquisisce il contributo dei pad toggle, lasciando fuori le pressioni Flash.
+
+Il campo facoltativo `shortcut` è una lettera maiuscola da A a Z o una cifra da 0 a 9. È unico nello show. La barra spaziatrice è riservata al fumo e il server elimina le precedenti assegnazioni `Space` dei pad. La PWA usa gli stessi comandi `smoke` e `renew` per tastiera e touch. `Delete` è riservato al Reset master. `Escape` e il pulsante Blackout usano `{type:"blackout", action:"toggle"}` per invertire lo stato nel motore. I client possono anche impostarlo direttamente con `value` booleano.
+
+Ogni assegnazione del pad può avere un campo facoltativo `layer` con i controlli locali. Questi valori hanno precedenza sui layer del preset associato e possono aggiungere un layer alla selezione `keys`. La modifica ha effetto dal prossimo richiamo. Il preset di libreria resta disponibile come sorgente per gli altri pad.
+
+Il comando `calibration` richiede un client WebSocket e l'ID del faro. `start` prende il controllo esclusivo di una testa. `move` aggiorna posizione e Identify, `renew` rinnova il controllo per 2,6 secondi e `release` fa rientrare il faro nello show. Il motore mantiene il blackout e i limiti di movimento anche durante la calibrazione.
+
+Le zone di calibrazione accettano il campo facoltativo `manualCenter`. L'editor usa il centro geometrico durante il ridimensionamento e il salvataggio. Con `manualCenter: true` mantiene l'ancora `x,y` entro il rettangolo. Il motore continua a usare le coordinate `x,y` salvate anche negli show precedenti.
+
+Il layer colore supporta `solidIndex`, indice facoltativo a base zero del campione da usare con `fx: "Solid"`. Il valore predefinito è il primo campione. Il campo facoltativo `effectColors` associa ciascun effetto compatibile a una lista ordinata e senza duplicati di indici a base zero nella palette. Le liste contengono almeno un indice. `Two Color` ne accetta al massimo due. Se manca una lista, l’effetto usa i campioni nell’ordine della palette. `Two Color` usa i primi due.
+
+Il campo facoltativo `color.distribution` usa gli stessi valori di `dim.distribution`, compresi `Front to Back` e `Back to Front`. Gli effetti spaziali seguono le coordinate Stage dei fari nel gruppo a cui è assegnato il layer. I nuovi show iniziano con `Left to Right` per colore e dimmer. Un layer colore salvato senza distribuzione mantiene `Progressive`, pari all’ordine nel patch.
+
+Il layer colore supporta anche `emitter` facoltativo con i valori `white`, `amber` e `uv`. Il motore usa il solo canale dedicato sulle fixture compatibili, insieme al dimmer corrente. Le fixture prive di quel canale continuano a usare la palette e l'effetto. I giochi A/B mantengono la precedenza.
+
+Il server rigenera i gruppi con `automatic: "moving" | "fixed"` dalle modalità attive nel patch di ogni show. Le fixture con soli canali `smoke` o `special` restano fuori dai gruppi automatici. Per ogni gruppo non vuoto rigenera tre preset con `automatic: true`, `group` e `keys: ["dim"]`. Un preset può avere `group` come destinazione predefinita. Il salvataggio di un pad può aggiungere una copia personalizzata senza il campo `automatic`.
+
+Ogni show può salvare `djLink: {interface, player, follow}`. Il nome interfaccia vuoto chiude la ricezione. Il valore `player: 0` seleziona un deck stabile e privilegia l’eventuale tempo master confermato. Con `follow: false` il ricevitore raccoglie soltanto la diagnosi. Sul Pi, systemd attiva il lettore Python quando il worker apre il socket Unix privato. Il processo di cattura riceve i frame dell’adattatore USB con `AF_PACKET` e inoltra solo datagrammi IPv4 ricevuti sulle porte 50000–50002 al worker. Il motore aggiorna il BPM mantenendo continua la fase e ripristina il clock interno quando i beat smettono di arrivare.
+
+Il layer dimmer accetta `fx: "Off"`. La normale intensità dei fari interessati va subito a zero, conservando minimo e massimo per gli altri effetti.
+
+`resetLive` agisce sull'intero impianto. Eventuali `groups` dei client precedenti vengono ignorati. Ripristina la base dello show, rimuove override, livelli di gruppo e raw, più comandi momentanei e pad in attesa. Imposta Dimmer Off e Movimento Static con offset X/Y a zero, raggiungendo il centro calibrato della zona dello show entro i limiti e la velocità di ogni faro. Il comando conserva master, blackout e stato Art-Net.
+
+I documenti JSON sono versionati. Il database SQLite è l’autorità per la configurazione. Il worker possiede lo stato live e il rendering. **Salva show attivo** acquisisce uno snapshot dei controlli live dal worker e lo associa al progetto con la stessa transazione della configurazione. Il caricamento ripristina lo snapshot in blackout. I comandi momentanei e l'armamento Live restano effimeri. La password è salvata come hash scrypt con sale casuale in una tabella SQLite dedicata. L’export degli show contiene la configurazione e lascia fuori le credenziali.
