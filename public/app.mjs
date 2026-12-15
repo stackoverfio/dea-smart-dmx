@@ -16,6 +16,7 @@ import { calibrationView, startCalibration, moving, calibrationGroups, calibrati
 import { transferGroupZone } from './group-zone.mjs'
 import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
 import { renderUpdateStatus } from './update-settings.mjs'
+import { renderDevices } from './devices-settings.mjs'
 
 const navigation=[
   ['live2','Live','grid'],['live','Manuale','live'],['livesim','LiveSim','beam'],['patch','Patch','patch'],
@@ -219,6 +220,12 @@ function checkSocket(){
   }
 }
 setInterval(checkSocket,1000)
+// La scheda Dispositivi si aggiorna da sola finché è aperta.
+async function loadDevices(){
+  if(s.page!=='settings'||s.settingsSection!=='devices'||!s.online)return
+  try{s.devices=await api('/api/devices');renderDevices(s)}catch{}
+}
+setInterval(loadDevices,3000)
 function route() {
   cancelSwatchPress()
   colorEditor?.close()
@@ -290,6 +297,7 @@ function render() {
 }
 function updateTelemetry() {
   renderUpdateStatus(s)
+  renderDevices(s)
   if(!s.config||!$('#mode-label'))return
   const t=s.status
   const mode=t?.net.mode==='live'
@@ -1153,6 +1161,7 @@ const actions={
     s.settingsSection=section
     render()
     $('[data-act=settings-section][aria-pressed=true]')?.focus({preventScroll:true})
+    if(section==='devices')void loadDevices()
   },
   'pioneer-section':section=>{
     s.pioneerSection=section
@@ -1224,6 +1233,14 @@ const actions={
   })},
   backup:()=>download('smart-dmx-backup.json',s.config),
   logout:async()=>{await api('/api/logout','POST',{});s.config=null;s.status=null;renderLogin()},
+  'device-disconnect':async id=>{
+    if(!confirm('Disconnettere questo dispositivo? Per rientrare servirà di nuovo la password.'))return
+    s.devices=await api('/api/devices/'+id,'DELETE');renderDevices(s);show('Dispositivo disconnesso')
+  },
+  'devices-disconnect-others':async()=>{
+    if(!confirm('Disconnettere tutti gli altri dispositivi?'))return
+    s.devices=await api('/api/devices/disconnect-others','POST',{});renderDevices(s);show('Altri dispositivi disconnessi')
+  },
   'raw-clear':id=>command({type:'raw',fixture:id,index:null}),
   'show-save':()=>showAction('save'),
   'wizard-open':()=>{
@@ -1553,6 +1570,12 @@ app.addEventListener('change',ev=>safe(async()=>{
     const {profile,warnings}=await api('/api/fixture-import','POST',{format:s.importFormat??'native',value})
     s.fixtureDraft=profile; s.modeDraft=profile.modes[0].id;draft();render()
     show(warnings.join(' ')||'Profilo caricato nella bozza');return
+  }
+  if(el.id==='session-days'){
+    s.devices=await api('/api/devices/settings','PUT',{sessionDays:Number(el.value)});renderDevices(s);show('Durata delle sessioni salvata');return
+  }
+  if(el instanceof HTMLInputElement&&el.dataset.deviceName){
+    s.devices=await api('/api/devices/'+el.dataset.deviceName,'PUT',{name:el.value});el.blur();renderDevices(s);show('Nome salvato');return
   }
   if(el.id==='backup-file'&&el.files[0]){
     if(!confirm('Sostituire configurazione e libreria con il backup selezionato?'))return

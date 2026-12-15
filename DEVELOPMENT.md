@@ -37,6 +37,11 @@ Il login restituisce un cookie di sessione. WebSocket e richieste mutanti del br
 | POST /api/login | `{key}` contiene la chiave del server o la password personale. |
 | PUT /api/auth/password | `{current, password}`, con sessione attiva e riconferma di una credenziale. Restituisce solo `passwordConfigured`. |
 | POST /api/logout | Termina la sessione e le sue connessioni |
+| GET /api/devices | `{sessionDays,sessionDayOptions,devices}`. Ogni dispositivo ha `id` pubblico, `name`, `agent`, `ip`, `created`, `lastSeen`, `connections`, `current` e `password` (falso se entrato con la chiave del server). |
+| PUT /api/devices/settings | `{sessionDays}` fra 1, 3, 7, 14 e 30. Le sessioni scadono dopo quei giorni senza uso e mai mentre il dispositivo è collegato. |
+| PUT /api/devices/:id | `{name}` fino a 48 caratteri. |
+| DELETE /api/devices/:id | Annulla la sessione e chiude le sue connessioni. |
+| POST /api/devices/disconnect-others | Annulla tutte le sessioni tranne quella della richiesta. |
 | POST /api/shows | `{action, revision, name?, id?}`. Le azioni `new`, `copy`, `save` e `load` creano, salvano o caricano uno show per revisione. |
 | POST /api/shows, guided | `{action:"guided", revision, name, items:[{profile,mode,count,universe}], preview?, positions?:[{id,x,y}], pads?:[presetId]}`. Con `preview:true` restituisce patch, gruppi e preset proposti. Il salvataggio valida di nuovo l’assegnazione DMX, applica le coordinate e assegna i preset scelti a partire dal primo slot. Restituisce lo snapshot con `showId`. In simulazione attiva il nuovo show in blackout. Con Art-Net acceso lo salva come show inattivo. |
 | POST /api/shows/test | `{action:"start" | "update" | "renew" | "stop", client, revision, items?, calibrations?, point?:{id,x,y}}`. Il patch viene calcolato sul server. La prova temporanea richiede lo show corrente in simulazione, usa il suo nodo Art-Net e si spegne alla disconnessione o se il client smette di aggiornarla. La creazione guidata accetta `calibrations`, indicizzate dagli ID del patch proposto. |

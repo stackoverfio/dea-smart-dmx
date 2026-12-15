@@ -175,6 +175,7 @@ Mentre trasmetti, patch, profili, limiti e rete sono bloccati per sicurezza. Per
 | Clock | Sorgente del tempo, BPM iniziale e fase |
 | Show e backup | Show attivo, nome della location, duplicazione, esporta e ripristina backup |
 | Sicurezza | Limiti del fumo (durata e pausa), strobo manuale e relativo limite, password di accesso |
+| Dispositivi | Chi è collegato (tipo di dispositivo, IP, ultimo uso), nome di ogni dispositivo, pulsanti **Disconnetti** e **Disconnetti tutti gli altri**, durata delle sessioni senza uso (1, 3, 7, 14 o 30 giorni, predefinito 7). Un dispositivo collegato non viene mai disconnesso per inattività. |
 | Aggiornamenti | Solo sul Raspberry: nuove versioni da GitHub con changelog |
 
 ## 14. Backup e aggiornamenti
