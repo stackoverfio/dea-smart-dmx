@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Con l'app in background (altra scheda o app, iPad bloccato) la connessione con il controller si chiude e si riapre da sola al ritorno, senza nuovo accesso: niente più copie dimenticate dell'app che consumano Wi-Fi.
 - L'hotspot creato dal wizard di rete disattiva il risparmio energetico del Wi-Fi: sul Pi il chip in modalità access point con power save poteva bloccarsi e riavviare la rete.
 - Wi-Fi lento: l'app si riconnette dopo 10 s di silenzio (non più 4) e il controller non accoda più lo stato verso un client che non lo smaltisce, evitando riconnessioni a catena che saturavano la rete.
 - Su iPad i pulsanti rispondono anche al tocco di un secondo dito mentre il primo tiene premuto Fumo o Strobe.
