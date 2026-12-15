@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Guida all’uso
+    url: https://github.com/stackoverfio/dea-smart-dmx/blob/main/GUIDA_UTENTE.md
+    about: Leggi la guida e la sezione Risoluzione dei problemi prima di aprire una segnalazione.

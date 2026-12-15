@@ -1,6 +1,18 @@
 # DEA SMART DMX
 
+[![Controlli](https://github.com/stackoverfio/dea-smart-dmx/actions/workflows/ci.yml/badge.svg)](https://github.com/stackoverfio/dea-smart-dmx/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/stackoverfio/dea-smart-dmx)](https://github.com/stackoverfio/dea-smart-dmx/releases/latest)
+[![Licenza MIT](https://img.shields.io/badge/licenza-MIT-green)](LICENSE)
+
 Controller locale Art-Net per DJ set, con dashboard live, simulatore DMX e calibrazione Pan/Tilt indipendente dalla fixture. Il processo sul computer o sul Raspberry Pi continua a generare lo show quando il browser viene chiuso.
+
+![Controllo live](docs/img/live.png)
+
+| LiveSim | Patch DMX |
+| --- | --- |
+| ![LiveSim](docs/img/livesim.png) | ![Patch DMX](docs/img/patch-dmx.png) |
+
+**Nuovo utente?** Parti dalla [Guida all’uso](GUIDA_UTENTE.md): primo avvio, creazione dello show, patch, Live, checklist per la serata e risoluzione dei problemi.
 
 Per un **Raspberry Pi 4 o 5**, installa **Raspberry Pi OS Lite (64-bit)** e segui la [guida dalla microSD al primo show](RASPBERRY_INSTALL.md).
 
@@ -69,4 +81,11 @@ Collega il dispositivo alla stessa LAN, avvia il server con `DMX_HOST=0.0.0.0` e
 
 ## Guide
 
-[Architettura e precedenze](ARCHITECTURE.md) · [Sviluppo e API](DEVELOPMENT.md) · [Installazione Raspberry](RASPBERRY_INSTALL.md) · [Art-Net](ARTNET_SETUP.md) · [Formato fixture](FIXTURE_FORMAT.md) · [Sicurezza](SAFETY.md) · [Roadmap e limiti](ROADMAP.md)
+| Per chi usa il controller | Per chi lo sviluppa |
+| --- | --- |
+| [Guida all’uso](GUIDA_UTENTE.md) | [Architettura e precedenze](ARCHITECTURE.md) |
+| [Installazione Raspberry](RASPBERRY_INSTALL.md) | [Sviluppo e API](DEVELOPMENT.md) |
+| [Configurazione Art-Net](ARTNET_SETUP.md) | [Formato fixture](FIXTURE_FORMAT.md) |
+| [Pioneer XDJ-XZ e Pro DJ Link](DJLINK_SETUP.md) | [Contribuire](CONTRIBUTING.md) |
+| [Sicurezza operativa](SAFETY.md) | [Pubblicare una release](RELEASE.md) |
+| [Roadmap e limiti](ROADMAP.md) · [Changelog](CHANGELOG.md) | [Segnalare una vulnerabilità](SECURITY.md) |

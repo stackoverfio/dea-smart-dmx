@@ -1,0 +1,32 @@
+name: Nuovo profilo di faro
+description: Chiedi o proponi un profilo per un apparecchio
+labels: [fixture]
+body:
+  - type: input
+    id: modello
+    attributes:
+      label: Produttore e modello
+    validations:
+      required: true
+  - type: input
+    id: modalita
+    attributes:
+      label: Modalità DMX
+      placeholder: 8CH, 13CH…
+    validations:
+      required: true
+  - type: input
+    id: manuale
+    attributes:
+      label: Link al manuale con la tabella dei canali
+  - type: textarea
+    id: profilo
+    attributes:
+      label: Profilo JSON, se già pronto
+      render: json
+  - type: checkboxes
+    id: prova
+    attributes:
+      label: Collaudo
+      options:
+        - label: Il profilo è stato provato su un apparecchio reale

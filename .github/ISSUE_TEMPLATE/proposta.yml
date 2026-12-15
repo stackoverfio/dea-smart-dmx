@@ -1,0 +1,19 @@
+name: Proponi una funzione
+description: Un’idea per migliorare DEA SMART DMX
+labels: [enhancement]
+body:
+  - type: textarea
+    id: bisogno
+    attributes:
+      label: Cosa vorresti fare durante lo show
+      description: Descrivi la situazione, non solo la soluzione.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Come immagini la funzione
+  - type: textarea
+    id: alternative
+    attributes:
+      label: Come fai oggi

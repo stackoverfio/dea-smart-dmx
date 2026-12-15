@@ -1,0 +1,55 @@
+name: Segnala un problema
+description: Qualcosa non funziona come previsto
+labels: [bug]
+body:
+  - type: input
+    id: versione
+    attributes:
+      label: Versione
+      description: Impostazioni → Aggiornamenti, oppure package.json
+      placeholder: 0.2.7
+    validations:
+      required: true
+  - type: dropdown
+    id: piattaforma
+    attributes:
+      label: Dove gira il server
+      options:
+        - Raspberry Pi 5
+        - Raspberry Pi 4
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: dispositivo
+    attributes:
+      label: Dispositivo e browser usati per il controllo
+      placeholder: iPad Safari, PC Chrome…
+  - type: textarea
+    id: impianto
+    attributes:
+      label: Impianto
+      description: Nodo Art-Net, fari con modalità DMX, console DJ se coinvolta
+  - type: textarea
+    id: passi
+    attributes:
+      label: Passi per riprodurre
+      placeholder: |
+        1. Apri Live
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: risultato
+    attributes:
+      label: Risultato atteso e risultato ottenuto
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Sul Pi, `sudo journalctl -u smart-dmx -n 40 --no-pager`. Non incollare chiavi o password.
+      render: text

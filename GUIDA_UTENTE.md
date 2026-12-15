@@ -1,0 +1,254 @@
+# Guida all’uso di DEA SMART DMX
+
+Questa guida accompagna l’operatore dal primo avvio alla serata. Per l’installazione sul Raspberry Pi segui [RASPBERRY_INSTALL.md](RASPBERRY_INSTALL.md). Per i dettagli tecnici e le API leggi [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Indice
+
+1. [Concetti di base](#1-concetti-di-base)
+2. [Primo avvio su PC](#2-primo-avvio-su-pc)
+3. [L’interfaccia](#3-linterfaccia)
+4. [Creare uno show](#4-creare-uno-show)
+5. [Patch: aggiungere i fari](#5-patch-aggiungere-i-fari)
+6. [Calibrazione delle teste mobili](#6-calibrazione-delle-teste-mobili)
+7. [Stage: disporre i fari](#7-stage-disporre-i-fari)
+8. [Live: suonare le luci con i pad](#8-live-suonare-le-luci-con-i-pad)
+9. [Manuale: controllo diretto](#9-manuale-controllo-diretto)
+10. [Preset, palette e Smart Show](#10-preset-palette-e-smart-show)
+11. [Clock e musica](#11-clock-e-musica)
+12. [Passare dalla simulazione all’impianto reale](#12-passare-dalla-simulazione-allimpianto-reale)
+13. [Impostazioni](#13-impostazioni)
+14. [Backup e aggiornamenti](#14-backup-e-aggiornamenti)
+15. [Scorciatoie da tastiera](#15-scorciatoie-da-tastiera)
+16. [Checklist per la serata](#16-checklist-per-la-serata)
+17. [Risoluzione dei problemi](#17-risoluzione-dei-problemi)
+18. [Glossario](#18-glossario)
+
+## 1. Concetti di base
+
+- **Server e browser.** DEA SMART DMX è un programma che gira sul PC o sul Raspberry Pi. L’interfaccia si apre nel browser di qualunque dispositivo sulla stessa rete. Se chiudi il browser lo show continua, perché le luci sono calcolate dal server.
+- **Simulazione e Art-Net.** All’avvio il controller è sempre in **simulazione** e in **blackout**: calcola lo show ma non trasmette nulla ai fari. La trasmissione Art-Net verso il nodo DMX si accende solo con una conferma esplicita.
+- **Show.** Uno show raccoglie l’intero impianto di una location: patch, gruppi, calibrazioni, posizioni sullo Stage, preset, pad di Live e impostazioni di rete. Puoi avere più show e passare dall’uno all’altro.
+- **Profili fixture.** Descrivono i canali DMX di un modello di faro. Sono comuni a tutti gli show.
+- **Layer.** Ogni gruppo di fari ha tre livelli principali indipendenti: **Colore**, **Dimmer** e **Movimento**, più le **Ottiche** dove presenti. Preset e pad possono richiamarli insieme o separatamente.
+
+## 2. Primo avvio su PC
+
+1. Installa [Node.js 24 LTS](https://nodejs.org/) (versione 24.14 o successiva).
+2. Scarica `Smart-DMX-<versione>.zip` dalle [release](https://github.com/stackoverfio/dea-smart-dmx/releases) ed estrailo.
+3. Fai doppio clic su `start-windows.cmd` nella cartella `smart-dmx`. In alternativa apri PowerShell nella cartella ed esegui `node server/app.mjs`.
+4. Il browser si apre su [http://127.0.0.1:8080](http://127.0.0.1:8080). Lascia aperta la finestra del terminale finché usi il controller.
+5. Al primo avvio il server crea la **chiave di accesso** nel file `data\access-key`. Aprila con il Blocco note, oppure da PowerShell:
+
+   ```powershell
+   Get-Content .\data\access-key
+   ```
+
+6. Incolla la chiave nella pagina di accesso. Da **Impostazioni → Sicurezza** puoi poi creare una password personale più comoda (da 12 a 128 caratteri). La chiave resta valida come recupero.
+
+Per controllare il PC da un iPad o da un telefono sulla stessa rete, avvia il server con `$env:DMX_HOST='0.0.0.0'` prima di `node server/app.mjs` e apri l’indirizzo IP del PC alla porta 8080.
+
+## 3. L’interfaccia
+
+**Barra laterale.** Contiene le pagine: Live, Manuale, LiveSim, Patch, Calibrazione, Stage, Smart Show, Preset, Fixture, Impostazioni, Monitor DMX e Raspberry Pi. In fondo trovi il **menu Show** e l’interruttore **Art-Net**. Il pulsante in alto a sinistra chiude la barra per avere più spazio.
+
+**Barra superiore.**
+
+| Elemento | Funzione |
+| --- | --- |
+| Stato | **SIMULAZIONE** o trasmissione attiva, con il nodo collegato |
+| CPU e temperatura | Solo sul Raspberry. Un tocco apre la diagnostica |
+| BPM, TAP, reset fase | Tempo musicale. TAP calcola il BPM dai tocchi |
+| MASTER | Livello generale di tutte le luci |
+| Fumo, Tutto On | In Live e Manuale, comandi a pressione: agiscono solo finché tieni premuto |
+| Reset | Spegne tutti i dimmer, porta le teste in posizione di riposo e annulla i comandi in attesa |
+| BLACKOUT | Spegne tutte le uscite luminose. Ha sempre la precedenza |
+
+**LiveSim** apre in una nuova scheda il palco virtuale con i fasci in movimento. **Monitor DMX** mostra i 512 canali di ogni universo, la frequenza di invio e la diagnostica di rete.
+
+## 4. Creare uno show
+
+Apri il **menu Show** in fondo alla barra laterale e scegli **Gestisci show**. Hai tre strade:
+
+- **Show vuoto.** Parte senza fari, da completare in Patch.
+- **Copia dell’impianto attivo.** Utile per una location simile.
+- **Nuovo show guidato.** Scegli **Avvia wizard** e segui i passi:
+  1. Aggiungi i modelli di faro, la modalità DMX, la quantità e l’universo.
+  2. Controlla il patch proposto.
+  3. Calibra le teste mobili, se ci sono.
+  4. Disponi i fari sullo Stage.
+  5. Scegli i preset automatici da assegnare ai primi pad di Live.
+
+  Con **Attiva prova Art-Net** i fari del wizard si accendono in bianco al 50% sul nodo dello show corrente, così controlli subito indirizzi e cablaggio. La prova si spegne alla fine del wizard.
+
+**Salva show attivo** memorizza anche effetti, BPM, livelli e giochi colore correnti. Il caricamento di uno show parte sempre in blackout ed è possibile solo in simulazione.
+
+## 5. Patch: aggiungere i fari
+
+1. Imposta sul faro la modalità DMX (per esempio 13CH) e annota l’indirizzo di partenza.
+2. In **Patch** premi **Aggiungi fari**, cerca il modello per nome o foto, scegli la stessa modalità e la quantità.
+3. L’anteprima mostra i blocchi DMX liberi. Conferma, e il controller assegna gli indirizzi contigui disponibili.
+4. Nella vista **DMX** puoi trascinare un blocco su canali liberi o selezionarlo per cambiare indirizzo. Nella vista **Lista** rimuovi un faro dalla sua riga.
+5. Imposta sui fari reali gli stessi indirizzi del patch.
+
+Il patch genera da solo due gruppi: **Teste mobili** (fari con Pan/Tilt) e **Fari fissi** (PAR, wash e simili), con i relativi preset dimmer **On**, **Strobo** e **Gioco dimmer**.
+
+**Fari non presenti nel catalogo.** In **Fixture** puoi creare un profilo, importarne uno in formato JSON nativo oppure da Open Fixture Library (OFL). I profili importati da OFL entrano come “da verificare”: controllali sul manuale prima dell’uso. Il formato è descritto in [FIXTURE_FORMAT.md](FIXTURE_FORMAT.md).
+
+Catalogo incluso: BeamZ MHL74 (8CH/13CH), BeamZ BT410 PAR (10CH/22CH), Mac Mah Flat PAR 7×12W, una testa mobile generica 9CH e una macchina del fumo 1CH.
+
+## 6. Calibrazione delle teste mobili
+
+La calibrazione dice al controller dove possono puntare le teste, così gli effetti di movimento restano dentro la pista e non finiscono sul pubblico o sul soffitto.
+
+1. In **Calibrazione** tocca uno o più fari o gruppi.
+2. Isola il **faro guida**: si accende in bianco al 50% mentre il resto dello show continua.
+3. Trascina i bordi della **zona creativa** (dove si muovono gli effetti) e, in simulazione, dei **limiti massimi** (oltre i quali la testa non va mai).
+4. Avvia il loop **Cerchio** o **Quadrato** per verificare la zona dal vivo.
+5. Con un faro selezionato usa **Salva singolo**. Con più fari il salvataggio adatta la zona alla corsa di ciascuna testa, mantenendo limiti e orientamento individuali.
+
+Il centro segue la zona. Per mirare a un punto diverso attiva **Centro indipendente** in **Orientamento, movimento e zone**.
+
+## 7. Stage: disporre i fari
+
+In **Stage** trascina i fari nella posizione reale e premi **Salva posizioni**. Puoi ruotare un faro, identificarlo (si accende al 14%) e salvare più layout con nome.
+
+Le posizioni servono agli effetti spaziali: in **Ordine dei fari** scegli se colore e dimmer scorrono da sinistra a destra, dal fondo al fronte e così via. **Ordine nel patch** usa invece la sequenza del patch. LiveSim usa le stesse posizioni.
+
+## 8. Live: suonare le luci con i pad
+
+Live è la pagina per la serata: due banchi da 16 pad, con l’area **In onda** che mostra cosa sta andando.
+
+- **Prendere il controllo.** Live e Manuale non possono comandare insieme. Premi **Usa Live** per trasferire il controllo: il look in corso resta, i comandi momentanei si rilasciano. Dopo un riavvio del server il controllo torna a Manuale.
+- **Creare un pad.** Tocca un pad libero o usa **Modifica pad**. Scegli un gruppo, poi **Controlli correnti** per catturare quello che vedi, oppure un preset esistente. Seleziona i layer da includere (Colore, Dimmer, Movimento, Ottiche). Un pad con il solo Dimmer lascia correre colore e movimento.
+- **Partenza.** Immediata, al beat successivo o alla misura successiva.
+- **Modalità.** **Attiva / Disattiva** si accende e si spegne a ogni tocco. **Flash** è attivo solo finché tieni premuto e poi torna al look sottostante.
+- **Tasto rapido.** In **Modifica pad** premi **Assegna tasto** e poi una lettera (A–Z) o una cifra (0–9).
+- **Modifica rapida.** I valori locali del pad hanno precedenza sul preset e valgono dal richiamo successivo. Se modifichi un preset predefinito, il pad ne salva una copia “(modificato)”.
+
+Sotto i pad:
+
+- **Controlli** apre i pannelli completi di Colore, Dimmer e Movimento.
+- **Colori rapidi** applica subito un colore fisso a un gruppo lasciando correre dimmer e movimento.
+- **Combo A/B** fa giocare i colori fra due gruppi: due colori fissi, scambio a tempo o dissolvenza incrociata. Si configura con **Tutte le luci** selezionato. **Ferma** ripristina i colori precedenti.
+
+**Colori dell’effetto.** Scegli un effetto (per esempio **Sequenza**) e tocca i campioni della palette per includerli o toglierli. Tieni premuto un campione per modificarlo. **Bianco LED**, **Ambra LED** e **UV** compaiono se il gruppo ha quei canali.
+
+**Music Sync.** Scegli la battuta dai tasti in riga e attiva **Music Sync** per legare gli effetti al tempo.
+
+## 9. Manuale: controllo diretto
+
+Manuale dà accesso immediato a Colore, Dimmer, Movimento e Ottiche dei gruppi selezionati, senza pad. È utile per programmare, per le prove e come riserva. **Rilascia override** restituisce i gruppi allo Smart Show.
+
+## 10. Preset, palette e Smart Show
+
+- **Preset.** Fotografano i controlli correnti con una transizione in millisecondi. Scegli quali componenti salvare: Movimento, Colore, Dimmer, Ottiche. Si richiamano dalla pagina Preset o dai pad.
+- **Palette.** Salva i colori correnti con un nome, da riutilizzare negli effetti e nello Smart Show.
+- **Smart Show.** Il controller varia da solo colore, movimento e dimmer a tempo di musica. Imposta profilo (da Ambient a Peak Time), energia, complessità, intervallo in battute (4–32), zone consentite, componenti bloccate ed effetti esclusi. Si accende con **SMART** nella barra superiore. Un comando manuale su un gruppo prevale sullo Smart Show finché non premi **Rilascia override**.
+
+## 11. Clock e musica
+
+Il BPM può venire da:
+
+- **Interno / Tap.** Inserisci il valore o batti **TAP** a tempo. Il pulsante accanto riallinea la fase sul beat.
+- **Simulazione musicale.** Per le prove senza musica.
+- **Pioneer XDJ-XZ.** Con un adattatore Ethernet USB il controller legge BPM e fase dalla console via Pro DJ Link, in sola ricezione. Con il cavo USB legge anche i fader, per seguire il deck che sta suonando. Configurazione e collaudo in [DJLINK_SETUP.md](DJLINK_SETUP.md).
+
+Il controller non analizza l’audio: senza console il tempo è quello impostato a mano.
+
+## 12. Passare dalla simulazione all’impianto reale
+
+1. Configura il nodo Art-Net e la rete come in [ARTNET_SETUP.md](ARTNET_SETUP.md).
+2. In **Impostazioni → Rete DMX** premi **Cerca nodi Art-Net**, scegli **Usa indirizzo** sul nodo trovato e salva.
+3. Prova tutto in simulazione con **LiveSim** e **Monitor DMX**.
+4. Accendi i fari in modalità DMX con gli indirizzi del patch.
+5. Tocca l’interruttore **Art-Net** in fondo alla barra laterale e conferma. La trasmissione parte in **blackout**.
+6. Rilascia il blackout e alza il master gradualmente, controllando ogni gruppo.
+
+Mentre trasmetti, patch, profili, limiti e rete sono bloccati per sicurezza. Per modificarli torna in simulazione con lo stesso interruttore.
+
+## 13. Impostazioni
+
+| Scheda | Contenuto |
+| --- | --- |
+| Rete DMX | IP del nodo, broadcast di discovery, frequenza di refresh (default 40 Hz), opzioni per nodi datati |
+| Pioneer | Pro DJ Link, ingresso USB MIDI dei fader e stato della console |
+| Clock | Sorgente del tempo, BPM iniziale e fase |
+| Show e backup | Show attivo, nome della location, duplicazione, esporta e ripristina backup |
+| Sicurezza | Limiti del fumo (durata e pausa), strobo manuale e relativo limite, password di accesso |
+| Aggiornamenti | Solo sul Raspberry: nuove versioni da GitHub con changelog |
+
+## 14. Backup e aggiornamenti
+
+**Backup.** In **Impostazioni → Show e backup** premi **Esporta backup** per scaricare un file JSON con tutti gli show. Il file non contiene chiave né password. Per ripristinarlo, o per portare gli show dal PC al Raspberry, usa **Ripristino JSON**. Fai un backup prima di ogni serata e dopo ogni modifica importante.
+
+**Aggiornare sul Raspberry.** A show fermo collega la porta Ethernet del Pi a un router con Internet. In **Impostazioni → Aggiornamenti** compare la nuova versione con il changelog. Spegni Art-Net e premi **Installa aggiornamento**: il controller verifica l’installer e riavvia l’app. Le alternative da terminale e da file sono in [RASPBERRY_INSTALL.md](RASPBERRY_INSTALL.md#6-prova-il-cambio-cavo-e-aggiorna).
+
+**Aggiornare sul PC.** Chiudi il server, estrai la nuova versione in una cartella nuova e copia la cartella `data` dalla vecchia installazione.
+
+## 15. Scorciatoie da tastiera
+
+| Tasto | Azione |
+| --- | --- |
+| Esc | Blackout acceso / spento (annulla l’assegnazione di un tasto in corso) |
+| Canc | Reset master |
+| Spazio (tenuto) | Fumo, con i limiti di sicurezza attivi |
+| A–Z, 0–9 | Pad a cui il tasto è assegnato, in Live |
+| Invio (tenuto) | Pad Flash selezionato |
+
+## 16. Checklist per la serata
+
+**Prima**
+
+- [ ] Backup aggiornato degli show.
+- [ ] Show corretto caricato, in simulazione.
+- [ ] Nodo Art-Net acceso e trovato da **Cerca nodi Art-Net**.
+- [ ] Fari in modalità DMX con gli indirizzi del patch.
+- [ ] Prova in LiveSim e Monitor DMX.
+- [ ] Art-Net acceso, blackout rilasciato, ogni gruppo controllato a basso livello.
+- [ ] Teste mobili verificate con il loop Cerchio entro la zona.
+- [ ] Fumo e strobo provati con i limiti attivi.
+- [ ] Clock collegato (Tap o XDJ-XZ) e Music Sync verificato.
+
+**Durante**
+
+- Live per i pad, Blackout ed Esc sempre a portata.
+- Se perdi la connessione dal tablet, lo show continua: riapri la pagina.
+
+**Dopo**
+
+- Spegni Art-Net, poi i fari.
+- **Salva show attivo** se hai creato nuovi look da tenere.
+
+## 17. Risoluzione dei problemi
+
+| Problema | Cosa controllare |
+| --- | --- |
+| La pagina non si apre | Il server è in esecuzione? Sul Raspberry: `sudo systemctl status smart-dmx`. Indirizzo e porta corretti? |
+| Non ricordo la password | Accedi con la chiave del server (`data\access-key` sul PC, `/var/lib/smart-dmx/access-key` sul Pi) oppure esegui `npm.cmd run password:reset` |
+| Il nodo non viene trovato | Cavo, alimentazione e IP del nodo nella stessa sottorete del Pi. Prova **Unicast manuale senza discovery** |
+| Il nodo è trovato ma i fari non reagiscono | Art-Net acceso? Blackout rilasciato? Master alzato? Universo, indirizzo e modalità DMX del faro uguali al patch? |
+| I canali sono sfasati | La modalità impostata sul faro è diversa da quella del patch |
+| Una testa punta nel posto sbagliato | Rifai la calibrazione e controlla i limiti massimi |
+| Il fumo si ferma da solo | È il limite di durata. Si regola in **Impostazioni → Sicurezza** |
+| Errore porta 6454 | Un altro programma DMX usa la stessa porta: chiudilo |
+| Il BPM della console non arriva | Segui [DJLINK_SETUP.md](DJLINK_SETUP.md) e la diagnosi in **Impostazioni → Pioneer** |
+| Comandi in grigio | Il controllo è sull’altra vista: premi **Usa Live** o passa a Manuale |
+
+Per altri problemi apri una [segnalazione](https://github.com/stackoverfio/dea-smart-dmx/issues) indicando versione, dispositivo e passi per riprodurre.
+
+## 18. Glossario
+
+| Termine | Significato |
+| --- | --- |
+| DMX | Protocollo che comanda i fari. Un universo ha 512 canali |
+| Art-Net | DMX trasportato sulla rete Ethernet |
+| Nodo | Apparecchio che converte Art-Net in DMX per i fari |
+| Universo | Gruppo di 512 canali DMX. Port-Address in Art-Net |
+| Modalità / footprint | Configurazione di canali del faro e numero di canali occupati |
+| Patch | Assegnazione dei fari agli indirizzi DMX |
+| Pan / Tilt | Rotazione orizzontale e verticale delle teste mobili |
+| Layer | Componente indipendente di un look: colore, dimmer, movimento, ottiche |
+| Preset | Look salvato e richiamabile, con transizione |
+| Pad | Pulsante di Live che richiama uno o più preset |
+| Override | Comando manuale che prevale sullo Smart Show |
+| Pro DJ Link | Rete delle console Pioneer DJ che trasmette tempo e stato dei deck |
