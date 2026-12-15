@@ -209,11 +209,12 @@ function socketLost(current){
   }),delay)
 }
 // Su iPad un socket può morire senza evento close (cambio Wi-Fi, risveglio): lo stato arriva ogni 90 ms,
-// quindi un silenzio di 4 s, o di 8 s durante la connessione, indica un collegamento perso.
+// quindi un silenzio di 10 s, o di 15 s durante la connessione, indica un collegamento perso. Soglie più
+// basse su un Wi-Fi lento provocano riconnessioni a catena.
 function checkSocket(){
   if(!socket||!s.config||document.hidden)return
   const silence=Date.now()-lastSocketMessage
-  if(socket.readyState===WebSocket.OPEN&&silence>4000||socket.readyState===WebSocket.CONNECTING&&silence>8000){
+  if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000){
     const dead=socket
     socketLost(dead)
     try{dead.close()}catch{}
@@ -1923,7 +1924,7 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
 window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releaseHold();releasePadPresses();cancelSwatchPress()})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest()}
-  else{lastSocketMessage=Math.min(lastSocketMessage,Date.now()-3000);checkSocket()}
+  else{lastSocketMessage=Math.min(lastSocketMessage,Date.now()-9000);checkSocket()}
 })
 window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();stopWizardTest();route()})
 let loadRetry,loadAttempts=0
