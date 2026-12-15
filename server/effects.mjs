@@ -21,7 +21,7 @@ export function colorAt(c,p,rank,index) {
     case 'Color Bounce': return palette[Math.min(n-1,Math.floor(wave(p+rank)*n))]
     case 'Color Wave': return continuous(p+rank)
     case 'Random Palette': return palette[Math.floor(hash(Math.floor(p)+index*73)*n)]
-    case 'Alternating': return palette[(index+Math.floor(p+1000000*n))%n]
+    case 'Alternating': return palette[((index+Math.floor(p))%n+n)%n]
     case 'Fade': return continuous(p)
     default: return decodeColor(c.palette[c.solidIndex??0]??c.palette[0])
   }

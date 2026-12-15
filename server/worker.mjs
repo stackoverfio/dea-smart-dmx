@@ -6,7 +6,8 @@ import { mixerLevels } from './pioneer-clock.mjs'
 import { WizardTest } from './wizard-output.mjs'
 import { requireThat } from './model.mjs'
 const engine=new Engine(workerData,performance.now())
-const transport=new ArtNet()
+const testPort=name=>{const port=Number(process.env[name]);return Number.isInteger(port)&&port>0?port:undefined}
+const transport=new ArtNet({bindPort:testPort('DMX_ARTNET_TEST_BIND_PORT'),destinationPort:testPort('DMX_ARTNET_TEST_DEST_PORT')})
 const djLink=new DjLinkReceiver()
 let hostInterfaces=[]
 let midi=null
@@ -19,53 +20,116 @@ configureDjLink()
 let next=performance.now(), lastStatus=0, timer, ticks=0, measuredAt=next, hz=0, late=0
 let interval=1000/engine.project.settings.rate
 let closeAfter=0
+// Il frame sicuro viaggia su UDP: lo si ripete per questa finestra prima di chiudere il socket.
+const SAFE_REPEAT_MS=300
+let safeOutput=null
+let restartAt=0
+let fault=null
+let lastTelemetry=null
+const copyFrames=frames=>new Map([...frames].map(([universe,data])=>[universe,Uint8Array.from(data)]))
+function holdSafeOutput(frames,settings,now) {
+  safeOutput={frames:copyFrames(frames),settings,until:now+SAFE_REPEAT_MS}
+  closeAfter=safeOutput.until
+  if(transport.ready)transport.frames(safeOutput.frames,settings,now)
+}
+function reportFault(error,now) {
+  const message=error instanceof Error?error.message:String(error)
+  const report=!fault||now-fault.reportedAt>=1000
+  fault={message,at:Date.now(),count:(fault?.count??0)+1,reportedAt:report?now:fault.reportedAt}
+  if(report)parentPort.postMessage({type:'fault',message,stack:error instanceof Error?error.stack:undefined,count:fault.count})
+}
 let wizardTest=null
 let updateLocked=false
 let wizardPositions={}
 function stopWizardTest(now) {
   if(!wizardTest)return
-  if(transport.ready)transport.frames(wizardTest.render(now,true).frames,wizardTest.project.settings,now)
+  holdSafeOutput(wizardTest.render(now,true).frames,wizardTest.project.settings,now)
   wizardTest=null
   wizardPositions={}
-  closeAfter=now+150
 }
-const safeStop = transmit => {
+function blackoutFrames(now) {
   engine.blackout=true
   engine.flash=engine.smoke=engine.preview=engine.strobe=engine.calibration=null
-  engine.render(performance.now())
-  if(transmit && transport.ready) transport.frames(engine.frames,engine.project.settings,performance.now())
+  try{
+    engine.render(now)
+    return engine.frames
+  }catch(error){
+    // Ultima difesa se anche il rendering del blackout fallisce: tutti i canali a zero.
+    reportFault(error,now)
+    return new Map([...engine.frames.keys()].map(universe=>[universe,new Uint8Array(512)]))
+  }
+}
+const safeStop = transmit => {
+  const now=performance.now()
+  const frames=blackoutFrames(now)
+  if(transmit)holdSafeOutput(frames,engine.project.settings,now)
 }
 function tick() {
   const now=performance.now()
   if(now-next>interval*2){late++; next=now}
+  try{
+    step(now)
+  }catch(error){
+    reportFault(error,now)
+    try{stopWizardTest(now)}catch(inner){reportFault(inner,now);wizardTest=null;wizardPositions={}}
+    try{
+      // In Live il blackout resta agganciato finché l'operatore non lo toglie.
+      if(engine.live){safeStop(true);safeOutput.until=Infinity}
+      else safeStop(false)
+    }catch(inner){reportFault(inner,now)}
+  }
+  ticks++
+  if(now-measuredAt>1000){hz=ticks*1000/(now-measuredAt); ticks=0; measuredAt=now}
+  if(now-lastStatus>=90&&lastTelemetry){
+    lastStatus=now
+    try{
+      parentPort.postMessage({type:'status',data:{...lastTelemetry,djLink:djLink.status(now),net:transport.status(engine.live),hz,late,
+        wizardTest:wizardTest?{active:true,positions:wizardPositions}:null,
+        fault:fault?{message:fault.message,at:fault.at,count:fault.count,active:safeOutput?.until===Infinity}:null,
+        frames:Object.fromEntries([...engine.frames].map(([u,b])=>[u,Array.from(b)]))}})
+    }catch(error){reportFault(error,now)}
+  }
+  next+=interval
+  timer=setTimeout(tick,Math.max(0,next-performance.now()))
+}
+function step(now) {
   djLink.update(now)
   const link=engine.project.djLink
   const levels=link?.follow&&link.midiClock&&midi?.state==='listening'&&midi.name===link.midiInput?
     mixerLevels(midi.values):null
   const receivedBpm=djLink.monitor.clock(now,link?.player,levels)
   engine.useDjLinkTempo(now,link?.follow?receivedBpm:null,djLink.monitor.midiBeat??null)
-  const telemetry=engine.render(now)
+  if((engine.live||wizardTest)&&!transport.socket&&now>=restartAt){
+    // Porta UDP non aperta (per esempio EADDRINUSE o rete non pronta): nuovo tentativo ogni 2 s.
+    restartAt=now+2000
+    transport.start()
+  }
+  if(safeOutput?.until===Infinity){
+    // Dopo un errore del motore si resta in blackout e si continua a trasmettere il frame sicuro.
+    try{lastTelemetry=engine.render(now)}catch{}
+    if(transport.ready)transport.frames(safeOutput.frames,safeOutput.settings,now)
+    return
+  }
+  lastTelemetry=engine.render(now)
   if(wizardTest&&now>=wizardTest.lease)stopWizardTest(now)
-  if(engine.live) transport.frames(engine.frames,engine.project.settings,now)
+  if(engine.live){
+    safeOutput=null
+    transport.frames(engine.frames,engine.project.settings,now)
+  }
   else if(wizardTest){
+    safeOutput=null
     const output=wizardTest.render(now)
     wizardPositions=output.positions
     transport.frames(output.frames,wizardTest.project.settings,now)
   }
+  else if(safeOutput&&now<safeOutput.until){
+    if(transport.ready)transport.frames(safeOutput.frames,safeOutput.settings,now)
+  }
   else {
+    safeOutput=null
     transport.tick(now)
     if(transport.socket && !transport.discovering && now>=closeAfter)transport.stop()
   }
-  ticks++
-  if(now-measuredAt>1000){hz=ticks*1000/(now-measuredAt); ticks=0; measuredAt=now}
-  if(now-lastStatus>=90){
-    lastStatus=now
-    parentPort.postMessage({type:'status',data:{...telemetry,djLink:djLink.status(now),net:transport.status(engine.live),hz,late,
-      wizardTest:wizardTest?{active:true,positions:wizardPositions}:null,
-      frames:Object.fromEntries([...engine.frames].map(([u,b])=>[u,Array.from(b)]))}})
-  }
-  next+=interval
-  timer=setTimeout(tick,Math.max(0,next-performance.now()))
 }
 parentPort.on('message',message=>{
   const now=performance.now()
@@ -82,7 +146,10 @@ parentPort.on('message',message=>{
       djLink.stop()
       stopWizardTest(now)
       safeStop(engine.live)
-      setTimeout(()=>{transport.stop();parentPort.close()},180)
+      const repeat=setInterval(()=>{
+        if(safeOutput&&transport.ready)transport.frames(safeOutput.frames,safeOutput.settings,performance.now())
+      },25)
+      setTimeout(()=>{clearInterval(repeat);transport.stop();parentPort.close()},SAFE_REPEAT_MS)
       return
     }
     if(message.type==='config'){
@@ -148,15 +215,20 @@ parentPort.on('message',message=>{
       }
       const wasLive=engine.live
       const result=engine.command(message.command,now,message.client)
+      if(safeOutput?.until===Infinity&&message.command?.type==='blackout'&&message.command.value===false)safeOutput=null
       if(engine.live!==wasLive){
         if(engine.live) transport.start()
-        else {safeStop(true); closeAfter=now+150}
+        else safeStop(true)
       }
       parentPort.postMessage({type:'result',id:message.id,result})
     }
   }catch(error){
     if(message.id) parentPort.postMessage({type:'result',id:message.id,error:error.message})
-    else throw error
+    else {
+      // Un errore su un messaggio interno non deve terminare il worker: blackout sicuro e segnalazione.
+      reportFault(error,now)
+      try{safeStop(engine.live)}catch(inner){reportFault(inner,now)}
+    }
   }
 })
 tick()

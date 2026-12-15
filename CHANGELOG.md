@@ -1,5 +1,17 @@
 # Changelog
 
+## Non rilasciato
+
+- Una richiesta WebSocket rifiutata e interrotta dal client non fa più uscire il server.
+- Uscendo da Live, allo spegnimento e a fine prova wizard il frame di blackout viene ripetuto per 300 ms prima di chiudere il socket.
+- Un errore del motore non termina più il worker: l'uscita passa in blackout di sicurezza, continua a trasmettere e lo segnala. Si riprende togliendo il blackout.
+- Se la porta UDP 6454 non si apre in Live il worker ritenta ogni 2 secondi e l'interfaccia mostra l'avviso.
+- In unicast un universo già confermato dal nodo continua a uscire anche se l'ArtPoll tace, con avviso "il nodo non risponde".
+- Con i limiti fumo disattivati resta un tetto all'erogazione continua: 20 s di default, da 5 a 120 s in Impostazioni.
+- Il secondo dito non rilascia più Fumo, Tutto On o Strobe tenuti dal primo.
+- Un beat Pro DJ Link perso non sposta più il clock sull'altro deck.
+- Corretto l'indice dell'effetto Alternating con fase negativa; `color.reverse` viene validato.
+
 ## 0.2.7
 
 - Clock Pioneer combinato. I fader MIDI scelgono il deck e i beat Pro DJ Link forniscono BPM e fase.

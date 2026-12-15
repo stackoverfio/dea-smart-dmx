@@ -10,6 +10,7 @@ function frame(op,payload) {
   return Buffer.concat([head,payload])
 }
 export function upgrade(req,socket,head,onClose) {
+  if(!socket.listenerCount('error'))socket.on('error',()=>socket.destroy())
   const key=req.headers['sec-websocket-key']
   if(req.method!=='GET'||req.headers['sec-websocket-version']!=='13'||req.headers.upgrade?.toLowerCase()!=='websocket'||
       typeof key!=='string'||!(/^[a-zA-Z0-9+/]{22}==$/.test(key))){

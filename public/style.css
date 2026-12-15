@@ -761,3 +761,4 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .settings-grid > .panel:has(#update-status) {
   grid-column: 1 / -1;
 }
+#node-label.warn{color:var(--red)}

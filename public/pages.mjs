@@ -178,6 +178,8 @@ export function settingsView(s) {
       '<fieldset id="smoke-limit-values" class="smoke-limit-values" aria-label="Tempi del fumo"'+(v.smokeLimitsEnabled===false?' disabled':'')+'>'+
       field('Durata massima fumo (ms)',num('settings.smokeMax',v.smokeMax,250,5000,50))+
       field('Pausa minima tra erogazioni (ms)',num('settings.smokeCooldown',v.smokeCooldown,1000,60000,100))+'</fieldset>'+
+      field('Durata massima con limiti disattivati (ms)',num('settings.smokeUnlimitedMax',v.smokeUnlimitedMax??20000,5000,120000,1000))+
+      '<p class="empty">Vale anche con i limiti spenti: dopo questo tempo il fumo si ferma. Rilascia e ripremi per ripartire.</p>'+
       toggle('settings.strobeEnabled',v.strobeEnabled,'Abilita comando strobe manuale')+
       slider('settings.strobeMax',v.strobeMax,'Limite strobe',.01,.5,.01))+
     panel('Password di accesso','link','<p class="empty" id="password-state" role="status">'+

@@ -132,6 +132,8 @@ worker.on('message',m=>{
     latest=m.data
     lastStatus=performance.now()
     push('status',latest)
+  } else if(m.type==='fault'){
+    log('engine_fault',{message:m.message,count:m.count,stack:m.stack})
   } else if(m.type==='result'){
     const command=pending.get(m.id)
     if(command){
@@ -373,6 +375,8 @@ const handler=(req,res)=>handle(req,res).catch(error=>{
 })
 const server=secure?https.createServer({cert:await readFile(process.env.DMX_TLS_CERT),key:await readFile(process.env.DMX_TLS_KEY)},handler):http.createServer(handler)
 server.on('upgrade',(req,socket,head)=>{
+  // Node rimuove il gestore errori del server dal socket in upgrade: senza questo un reset del client fa uscire il processo.
+  socket.on('error',()=>socket.destroy())
   const session=signed(req)
   if(req.url!=='/ws'||!session||!allowedOrigin(req)||clients.size>=32){
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return
