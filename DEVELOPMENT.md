@@ -45,7 +45,7 @@ Il login restituisce un cookie di sessione. WebSocket e richieste mutanti del br
 | POST /api/patch-batch | `{revision, universe, items:[{profile, mode, count}], commit}`. Con `commit:false` restituisce l’anteprima. Con `commit:true` ricalcola e salva l’intero batch sulla stessa revisione. |
 | POST /api/auto-address | `{fixture}`, restituisce `{address}` |
 | POST /api/fixture-import | `{format, value, manufacturer?}`, restituisce profilo e avvisi |
-| GET /api/status | Ultimo frame di telemetria. `djLink` espone interfacce USB Ethernet, stato del ricevitore, link, contatori UDP per porta e sorgenti osservate. `clock.source` è `djlink` mentre il motore usa il BPM esterno. |
+| GET /api/status | Ultimo frame di telemetria. `djLink` espone interfacce USB Ethernet, stato del ricevitore, link, contatori UDP per porta e sorgenti osservate. Le sorgenti espongono `playing`, `sync`, `onAir`, origine e validità del BPM, contatori per deck e intervalli corretti per il pitch. `mixerOnAir` elenca i canali segnalati dal mixer o vale `null` quando il dato è assente. `clock.source` è `djlink` mentre il motore usa il BPM esterno. |
 | GET /api/updates | Versione installata, rete di aggiornamento, release stabile rilevata e stato dell’installazione. |
 | POST /api/updates | Accoda l’installazione con il corpo JSON `{"tag":"v0.2.1"}`. Richiede una release rilevata, Art-Net spento e wizard senza prova attiva. Risponde con HTTP 202. |
 | GET /api/host | Ultimo campione di CPU, temperatura, RAM, disco dati, uptime e rete. Il campione arriva anche nei messaggi WebSocket `hello.host` e `host`, separatamente dai frame DMX. Le interfacce espongono `role` e `eligible` per il selettore Pro DJ Link. |
@@ -54,6 +54,10 @@ Il login restituisce un cookie di sessione. WebSocket e richieste mutanti del br
 | GET /ws | Upgrade autenticato. Riceve `hello` con ID, configurazione e stato, poi `status`, `config` e `desk`. |
 
 Il WebSocket invia lo stato OTA in `hello.updates` e nelle successive notifiche `updates`. Il server pubblica una richiesta atomica nella cartella dati. L’unità systemd verifica di nuovo la release pubblica, scarica tramite `sdmx-update` e passa lo SHA-256 all’aggiornatore Raspberry.
+
+Il WebSocket invia l’ingresso e i valori MIDI in `hello.pioneerMidi` e nelle notifiche `pioneerMidi`. Il campo facoltativo `projects[id].djLink.midiInput` conserva la porta selezionata tramite il nome ALSA. `projects[id].djLink.midiClock` abilita la selezione tramite fader con Music Sync e dispositivo Automatico. `djLink.selectedByMidi` indica quando il MIDI ha scelto la sorgente corrente. Il campione `host.pioneerActive` riporta l’annuncio attivo avviato da terminale, con interfaccia, ID e scadenza.
+
+Il logo Pioneer DJ identifica la console nel pannello Impostazioni. [Fonte del logo](https://commons.wikimedia.org/wiki/File:Pioneer_DJ_logo.svg)
 
 Esempi dei campi di `command` con cookie e origine appropriati.
 

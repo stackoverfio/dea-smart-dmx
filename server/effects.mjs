@@ -47,14 +47,27 @@ export function dimmerAt(d,p,index) {
 export class BeatClock {
   constructor(now,bpm,source='manual') {
     this.now=now; this.beats=0; this.bpm=bpm; this.source=source; this.taps=[]
+    this.slew=0
   }
-  at(now) { return this.beats+(now-this.now)*this.bpm/60000 }
+  at(now) {
+    const elapsed=(now-this.now)*this.bpm/60000
+    return this.beats+elapsed+this.slew*clamp(elapsed)
+  }
   set(now,bpm,source) {
     this.beats=this.at(now); this.now=now; this.bpm=bpm; this.source=source
+    this.slew=0
   }
   reset(now,phase=0) {
     this.beats=Math.floor(this.at(now))+phase
     this.now=now
+    this.slew=0
+  }
+  followBeat(now,beatAt){
+    const phase=(now-beatAt)*this.bpm/60000
+    const correction=unit(phase-this.at(now)+.5)-.5
+    // Apply the correction over a beat so queued cues keep a forward clock.
+    this.set(now,this.bpm,this.source)
+    this.slew=clamp(correction,-.12,.12)
   }
   tap(now) {
     const gap=now-this.taps.at(-1)

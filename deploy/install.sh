@@ -24,6 +24,8 @@ cp -R "$src/server" "$src/public" /opt/smart-dmx/
 install -m 644 "$src/package.json" /opt/smart-dmx/package.json
 install -m 755 "$src/deploy/maintenance-update.sh" /usr/local/sbin/smart-dmx-aggiorna
 install -D -m 644 "$src/deploy/djlink-capture.py" /opt/smart-dmx/deploy/djlink-capture.py
+install -m 755 "$src/deploy/djlink-announce.py" /usr/local/sbin/smart-dmx-annuncia-djlink
+install -m 755 "$src/deploy/midi-xz.py" /usr/local/bin/smart-dmx-midi-xz
 install -D -m 644 "$src/deploy/ota-install.mjs" /opt/smart-dmx/deploy/ota-install.mjs
 install -m 644 "$src/deploy/smart-dmx-ota.path" /etc/systemd/system/
 sed "s|@NODE@|$node_bin|g" "$src/deploy/smart-dmx-ota.service" > /etc/systemd/system/smart-dmx-ota.service

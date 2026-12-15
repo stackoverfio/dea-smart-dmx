@@ -3,7 +3,8 @@ import { batchPatchView } from './patch-batch.mjs'
 import { dmxPatchView } from './patch-dmx.mjs'
 import { scopedLayer } from './live.mjs'
 import { stageBoard } from './stage-board.mjs'
-import { djLinkSettings, updateDjLinkSettings } from './djlink-settings.mjs'
+import { updateDjLinkSettings } from './djlink-settings.mjs'
+import { pioneerSettings, updatePioneerSettings } from './pioneer-settings.mjs'
 import { updateSettings } from './update-settings.mjs'
 const title=(name,summary,tools='')=>'<div class="page-title"><div><h1>'+name+'</h1><p>'+summary+'</p></div><div class="title-actions">'+tools+'</div></div>'
 const num=(k,value,min,max,step=1)=>input(k,value,'number','min="'+min+'" max="'+max+'" step="'+step+'"')
@@ -147,7 +148,7 @@ export function presetView(s) {
 export function settingsView(s) {
   const p=getProject(s), v=s.settingsDraft??p.settings, music=s.musicDraft??p.music
   const section=s.settingsSection??'network'
-  const sections=[['network','Rete DMX e DJ Link','link'],['music','Clock','clock'],['show','Show e backup','shows'],
+  const sections=[['network','Rete DMX','link'],['pioneer','Pioneer','link'],['music','Clock','clock'],['show','Show e backup','shows'],
     ['security','Sicurezza','power'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','power']]
   let content
   if(section==='network'){
@@ -155,8 +156,9 @@ export function settingsView(s) {
       field('Broadcast discovery',input('settings.discovery',v.discovery))+field('Refresh (Hz)',num('settings.rate',v.rate,10,44))+
       toggle('settings.broadcast',v.broadcast,'Broadcast legacy')+toggle('settings.manualUnicast',v.manualUnicast??false,'Unicast manuale senza discovery')+'</div>'+
       row(action('artnet-discover','Cerca nodi Art-Net'))+
-      '<p class="empty" id="discovery-status" role="status"></p><div id="net-detail"></div>')+
-      djLinkSettings(s)
+      '<p class="empty" id="discovery-status" role="status"></p><div id="net-detail"></div>')
+  }else if(section==='pioneer'){
+    content=pioneerSettings(s)
   }else if(section==='music'){
     content=panel('Clock musicale','clock','<div class="two">'+
       field('Sorgente interna',select('music.source',music.source,[['manual','Interna / Tap'],['simulation','Simulazione musicale']]))+
@@ -188,7 +190,7 @@ export function settingsView(s) {
       '<div class="row wrap"><button type="submit" class="primary">Salva password</button>'+
       action('logout','Esci')+'</div></form>')
   }
-  return title('Impostazioni','',section==='updates'?'':primary('settings-save','Salva impostazioni'))+
+  return title('Impostazioni','',['updates','pioneer'].includes(section)?'':primary('settings-save','Salva impostazioni'))+
     '<div class="settings-tabs" role="group" aria-label="Sezioni impostazioni">'+sections.map(([key,label,mark])=>
       '<button type="button" data-act="settings-section" data-value="'+key+'" aria-pressed="'+(key===section)+'">'+
       icon(mark,18)+' '+label+'</button>').join('')+'</div><div class="settings-grid">'+content+'</div>'
@@ -241,6 +243,7 @@ export function updatePages(s) {
       (t.net.lastError?'<p class="empty">'+e(t.net.lastError)+'</p>':'')
   }
   if(s.page==='settings'){
+    updatePioneerSettings(s)
     updateDjLinkSettings(s)
     const n=document.querySelector('#net-detail')
     const scan=t.net.discovery, busy=s.discoveryPending||scan?.running===true, live=t.net.mode==='live'

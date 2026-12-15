@@ -6,6 +6,7 @@ import { beamPreviewView, updateBeamPreview } from './beam-preview.mjs'
 import { showMenu, showsView } from './shows.mjs'
 import { blankWizardItem, wizardHeads } from './show-wizard.mjs'
 import { djLinkDefaults } from './djlink-settings.mjs'
+import { updatePioneerSettings } from './pioneer-settings.mjs'
 import { hostView, hostWidget, updateHostView } from './host-view.mjs'
 import { filterPatchCatalog } from './patch-batch.mjs'
 import { bindDmxDrag, dmxDestination, dmxFixtures, patchUniverse } from './patch-dmx.mjs'
@@ -119,6 +120,7 @@ function connect() {
     const {type,value}=JSON.parse(event.data)
     if(type==='hello'){
       s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
+      s.pioneerMidi=value.pioneerMidi
       applyDesk(value.desk,true)
       applyConfig(value); render()
     }
@@ -129,6 +131,10 @@ function connect() {
     }
     if(type==='config'){applyConfig(value); if(draftRevision===undefined)render();else updateTelemetry()}
     if(type==='auth')updateAuth(value)
+    if(type==='pioneerMidi'){
+      s.pioneerMidi=value
+      if(s.page==='settings')updatePioneerSettings(s)
+    }
     if(type==='updates'){
       const previous=s.updates?.release?.tag
       s.updates=value
@@ -293,7 +299,9 @@ function updateTelemetry() {
   $('#connection-led').classList.toggle('lost',!s.online)
   if(t){
     if(document.activeElement!==$('#bpm'))$('#bpm').value=t.clock.bpm.toFixed(1)
-    $('#bpm-source').textContent=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK'})[t.clock.source]??'MANUALE'
+    const clockSource=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK'})[t.clock.source]??'MANUALE'
+    const deck=t.clock.source==='djlink'?t.djLink?.devices.find(device=>device.key===t.djLink.selected)?.player:null
+    $('#bpm-source').textContent=deck?clockSource+' · '+deck+(t.djLink.selectedByMidi?' MIDI':''):clockSource
     if(document.activeElement!==$('#master'))$('#master').value=t.master
     $('#master-value').textContent=Math.round(100*(document.activeElement===$('#master')?Number($('#master').value):t.master))+'%'
     const black=$('[data-act=blackout]')
@@ -1106,17 +1114,36 @@ const actions={
     render()
     $('[data-act=settings-section][aria-pressed=true]')?.focus({preventScroll:true})
   },
+  'pioneer-section':section=>{
+    s.pioneerSection=section
+    render()
+    $('[data-act=pioneer-section][aria-pressed=true]')?.focus({preventScroll:true})
+  },
+  'pioneer-copy':async()=>{
+    const node=$('#pioneer-command')
+    if(!node)return
+    if(navigator.clipboard){
+      try{await navigator.clipboard.writeText(node.textContent);show('Comando copiato');return}catch{}
+    }
+    const selection=window.getSelection(), range=document.createRange()
+    if(!selection)return
+    range.selectNodeContents(node)
+    selection.removeAllRanges()
+    selection.addRange(range)
+    show(document.execCommand('copy')?'Comando copiato':'Comando selezionato. Usa Copia.')
+  },
   'install-update':async()=>{
     const tag=s.updates?.release?.tag
     if(!tag||!confirm('Installa la release '+tag+'? L’app si riavvierà.'))return
     s.updates=await api('/api/updates','POST',{tag})
     renderUpdateStatus(s)
   },
-  'djlink-save':()=>cfgUpdate('Ricevitore Pro DJ Link salvato',(_,p)=>{
+  'djlink-save':()=>cfgUpdate('Impostazioni Pioneer salvate',(_,p)=>{
     p.djLink=clone(s.djLinkDraft??p.djLink??djLinkDefaults)
   }),
   'djlink-report':()=>download('diagnosi-pro-dj-link.json',{
-    date:new Date().toISOString(),settings:p().djLink??djLinkDefaults,clock:s.status?.clock,receiver:s.status?.djLink
+    date:new Date().toISOString(),settings:p().djLink??djLinkDefaults,clock:s.status?.clock,
+    receiver:s.status?.djLink,active:s.host?.pioneerActive,midi:s.pioneerMidi
   }),
   'artnet-discover':async()=>{
     const broadcast=$('[data-field="settings.discovery"]').value.trim()

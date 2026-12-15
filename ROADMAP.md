@@ -2,6 +2,12 @@
 
 ## Implementato e verificabile in locale
 
+La diagnosi Pro DJ Link mostra i valori per deck e separa l’ultimo dato ricevuto dal tempo valido per il clock. La verifica con la XDJ-XZ resta distinta dai test con pacchetti simulati.
+
+La prova Pro DJ Link attiva aggiunge solo l’annuncio e la risoluzione ARP su un adattatore dedicato. Il collaudo con console deve verificare se gli stati unicast arrivano durante la prova.
+
+La scheda Pioneer riunisce i modi Pro DJ Link e il monitor USB MIDI dei fader. Il clock combinato segue BPM e fase del deck scelto dai fader. La commutazione durante un mix fisico resta da collaudare.
+
 Aggiornamenti Raspberry da release GitHub, con controllo su `sdmx-update`, changelog, conferma manuale e verifica SHA-256. Il collaudo richiede due release e una LAN DHCP con Internet collegata al Pi.
 
 Worker DMX, simulatore, frame ArtDmx, discovery ArtPollReply, catalogo di fari reali e macchina del fumo, editor XY con zone e limiti, mapping per capacità, effetti procedurali a layer, clock, Smart Show, preset parziali, palette, location, stage 2D, backup, autenticazione, più client e servizio Raspberry.

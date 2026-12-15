@@ -13,7 +13,7 @@ linux_files=('.sh','.service','.path','.socket')
 
 def contents(path):
     payload=path.read_bytes()
-    return payload.replace(b'\r\n',b'\n') if path.suffix in linux_files else payload
+    return payload.replace(b'\r\n',b'\n') if path.suffix in (*linux_files,'.py') else payload
 
 bootstrap=contents(app/'deploy/bootstrap.sh').rstrip(b'\n')+b'\n'
 runtime_paths=[app/'package.json',app/'LICENSE',*sorted(app.glob('*.md'))]

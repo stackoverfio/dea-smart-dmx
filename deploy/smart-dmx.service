@@ -6,6 +6,7 @@ After=network.target
 Type=simple
 User=smart-dmx
 Group=smart-dmx
+SupplementaryGroups=audio
 WorkingDirectory=/opt/smart-dmx
 Environment=DMX_HOST=0.0.0.0
 Environment=DMX_PORT=8080

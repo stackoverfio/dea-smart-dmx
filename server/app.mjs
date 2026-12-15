@@ -15,6 +15,7 @@ import { applyShowAction, capturesLive, guidedPatch, makeGuidedShow } from './sh
 import { fixturesFromPlan, planPatch } from './patch.mjs'
 import { updatePatchDefaults } from './patch-defaults.mjs'
 import { HostMonitor } from './host-monitor.mjs'
+import { PioneerMidi } from './pioneer-midi.mjs'
 import { OtaController } from './ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
 
@@ -90,6 +91,13 @@ function refreshSessions(now=Date.now()) {
 }
 const worker=new Worker(new URL('./worker.mjs',import.meta.url),{workerData:config})
 const hostMonitor=new HostMonitor(data)
+const midi=new PioneerMidi(status=>{
+  if(shutting)return
+  push('pioneerMidi',status)
+  worker.postMessage({type:'pioneerMidi',value:status})
+},process.platform==='linux')
+const selectMidi=()=>midi.select(config.projects[config.active].djLink?.midiInput??'')
+selectMidi()
 const ota=new OtaController(data,process.platform==='linux'&&data==='/var/lib/smart-dmx')
 let otaStarting=false, otaWire=''
 function pushUpdates(){
@@ -106,6 +114,7 @@ async function sampleUpdates(){
 const otaTimer=setInterval(()=>sampleUpdates().catch(error=>log('ota_error',{message:error.message})),5000)
 let hostTimer
 async function sampleHost(){
+  void midi.sample()
   try{
     const reading=await hostMonitor.sample(config.projects[config.active].settings)
     if(shutting)return
@@ -175,6 +184,7 @@ function replace(c,expected,restore=false) {
   requireThat(!live || !restore && physicalConfig(c)===physicalConfig(config),'Passare in simulazione prima di cambiare il patch, i limiti assoluti o le impostazioni Art-Net')
   requireThat(storage.save(c,revision),'Revisione del database non più attuale')
   config=c; revision++
+  selectMidi()
   worker.postMessage({type:'config',config,restore})
   push('config',snapshot())
   return snapshot()
@@ -374,7 +384,8 @@ server.on('upgrade',(req,socket,head)=>{
   })
   if(!ws)return
   clients.set(id,{session,socket:ws})
-  ws.send(JSON.stringify({type:'hello',value:{id,...snapshot(),status:latest,host:hostMonitor.reading,updates:ota.status()}}))
+  ws.send(JSON.stringify({type:'hello',value:{id,...snapshot(),status:latest,host:hostMonitor.reading,
+    pioneerMidi:midi.snapshot(),updates:ota.status()}}))
 })
 const port=Number(process.env.DMX_PORT??8080), host=process.env.DMX_HOST??'127.0.0.1'
 server.listen(port,host,()=>{
@@ -392,6 +403,7 @@ function stop(){
   shutting=true
   clearInterval(watchdog)
   clearTimeout(hostTimer)
+  midi.stop()
   clearInterval(otaTimer)
   for(const c of clients.values()) c.socket.close()
   server.close()

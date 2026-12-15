@@ -3,3 +3,4 @@
 *.service text eol=lf
 *.path text eol=lf
 *.socket text eol=lf
+*.py text eol=lf

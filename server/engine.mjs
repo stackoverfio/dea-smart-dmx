@@ -60,6 +60,7 @@ export class Engine {
       const clock=saved?.clock??this.project.music
       this.clock=new BeatClock(now,clock.bpm,clock.source)
       this.djLinkFallback=null
+      this.lastDjLinkBeat=null
       this.musicSimulationAt=now; this.musicSimulationStep=0
       this.epoch=undefined
       const validGroups=new Set(['all',...this.project.groups.map(g=>g.id)])
@@ -113,7 +114,8 @@ export class Engine {
     }
   }
   transition(now,duration,onlyColor=false,padScopes=null) { this.fade={now,duration,onlyColor,padScopes,from:new Map(this.previous)} }
-  useDjLinkTempo(now,bpm){
+  useDjLinkTempo(now,bpm,midiBeat=null){
+    if(!midiBeat)this.lastDjLinkBeat=null
     if(bpm===null){
       if(this.clock.source==='djlink'){
         const fallback=this.djLinkFallback??this.project.music
@@ -127,6 +129,10 @@ export class Engine {
       this.djLinkFallback={bpm:this.clock.bpm,source:this.clock.source}
       this.clock.set(now,bpm,'djlink')
     }else if(Math.abs(this.clock.bpm-bpm)>=.01)this.clock.set(now,bpm,'djlink')
+    if(midiBeat&&(midiBeat.key!==this.lastDjLinkBeat?.key||midiBeat.at!==this.lastDjLinkBeat?.at)){
+      this.lastDjLinkBeat=midiBeat
+      this.clock.followBeat(now,midiBeat.at)
+    }
   }
   get smokeLimitsEnabled() { return this.project.settings.smokeLimitsEnabled!==false }
   endSmoke(now) {

@@ -2,12 +2,14 @@ import { parentPort, workerData } from 'node:worker_threads'
 import { Engine } from './engine.mjs'
 import { ArtNet } from './artnet.mjs'
 import { DjLinkReceiver } from './djlink.mjs'
+import { mixerLevels } from './pioneer-clock.mjs'
 import { WizardTest } from './wizard-output.mjs'
 import { requireThat } from './model.mjs'
 const engine=new Engine(workerData,performance.now())
 const transport=new ArtNet()
 const djLink=new DjLinkReceiver()
 let hostInterfaces=[]
+let midi=null
 function configureDjLink(){
   const selected=hostInterfaces.find(info=>info.name===engine.project.djLink?.interface)
   djLink.interfaces=hostInterfaces.filter(info=>info.usb&&info.kind==='ethernet').map(info=>info.name)
@@ -37,8 +39,11 @@ function tick() {
   const now=performance.now()
   if(now-next>interval*2){late++; next=now}
   djLink.update(now)
-  const receivedBpm=djLink.monitor.clock(now,engine.project.djLink?.player)
-  engine.useDjLinkTempo(now,engine.project.djLink?.follow?receivedBpm:null)
+  const link=engine.project.djLink
+  const levels=link?.follow&&link.midiClock&&midi?.state==='listening'&&midi.name===link.midiInput?
+    mixerLevels(midi.values):null
+  const receivedBpm=djLink.monitor.clock(now,link?.player,levels)
+  engine.useDjLinkTempo(now,link?.follow?receivedBpm:null,djLink.monitor.midiBeat??null)
   const telemetry=engine.render(now)
   if(wizardTest&&now>=wizardTest.lease)stopWizardTest(now)
   if(engine.live) transport.frames(engine.frames,engine.project.settings,now)
@@ -66,6 +71,7 @@ parentPort.on('message',message=>{
   const now=performance.now()
   try{
     if(message.type==='hostInterfaces'){hostInterfaces=message.interfaces;configureDjLink();return}
+    if(message.type==='pioneerMidi'){midi=message.value;return}
     if(message.type==='release'){
       if(wizardTest?.client===message.client)stopWizardTest(now)
       engine.release(message.client,now);return

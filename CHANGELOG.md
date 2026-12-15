@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.2.7
+
+- Clock Pioneer combinato. I fader MIDI scelgono il deck e i beat Pro DJ Link forniscono BPM e fase.
+
+## 0.2.6
+
+- Scheda Pioneer con diagnosi Pro DJ Link passiva, stato della prova attiva e lettura USB MIDI dei fader in tempo reale.
+
+## 0.2.5
+
+- Diagnosi USB MIDI in ingresso per i fader della XDJ-XZ, il crossfader e le assegnazioni A, THRU e B.
+
+## 0.2.4
+
+- Prova Pro DJ Link attiva da terminale, limitata agli annunci di presenza e alla risoluzione ARP. La ricezione passiva resta quella predefinita.
+
+## 0.2.3
+
+- Diagnosi Pro DJ Link per deck con pitch, segnali mixer, fonte e validità del BPM, contatori e tempi dei beat.
+
+## 0.2.2
+
+- Pro DJ Link usa i canali On Air per scegliere il deck in Automatico e mantiene la sorgente durante il mix quando entrambi sono On Air.
+
+## 0.2.1
+
+- Pro DJ Link aggancia il nuovo Tempo Master dal suo primo stato valido, anche prima del successivo beat. La barra BPM mostra il numero del deck attivo e la diagnosi mostra i segnali Play, Sync e On Air ricevuti.
+
 ## 0.2.0
 
 - Aggiornamenti Raspberry dall’app tramite la rete DHCP dedicata, con changelog GitHub e verifica SHA-256.

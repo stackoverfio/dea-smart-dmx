@@ -226,7 +226,10 @@ export function validateProject(p, fixtures) {
     const link=p.djLink
     requireThat(link&&typeof link.interface==='string'&&
       (link.interface===''||/^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}$/.test(link.interface))&&
-      boolean(link.follow)&&integer(link.player,0,254),'Impostazioni Pro DJ Link non valide')
+      boolean(link.follow)&&integer(link.player,0,254)&&
+      (link.midiInput===undefined||typeof link.midiInput==='string'&&link.midiInput.length<=96)&&
+      (link.midiClock===undefined||boolean(link.midiClock)),
+      'Impostazioni Pioneer non valide')
   }
   validateLayer(p.base,p.zones)
   validateSmart(p.smart,p.zones)
