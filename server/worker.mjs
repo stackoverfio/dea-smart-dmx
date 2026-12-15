@@ -39,7 +39,9 @@ function reportFault(error,now) {
   if(report)parentPort.postMessage({type:'fault',message,stack:error instanceof Error?error.stack:undefined,count:fault.count})
 }
 let wizardTest=null
-let updateLocked=false
+// Il blocco per aggiornamento scade da solo: nessun errore lato server può lasciare Live bloccato per sempre.
+const UPDATE_LOCK_MS=600000
+let updateLocked=0
 let wizardPositions={}
 function stopWizardTest(now) {
   if(!wizardTest)return
@@ -163,11 +165,11 @@ parentPort.on('message',message=>{
       if(['prepareUpdate','releaseUpdate'].includes(message.command?.type)){
         const prepare=message.command.type==='prepareUpdate'
         if(prepare)requireThat(!engine.live&&!wizardTest,'Chiudi la prova del wizard e spegni Art-Net prima di aggiornare')
-        updateLocked=prepare
+        updateLocked=prepare?now+UPDATE_LOCK_MS:0
         parentPort.postMessage({type:'result',id:message.id,result:{ok:true}})
         return
       }
-      if(updateLocked)requireThat(
+      if(updateLocked>now)requireThat(
         !(message.command?.type==='mode'&&message.command.value==='live')&&
         !(message.command?.type==='wizardTest'&&message.command.action!=='stop'),'Aggiornamento in corso')
       if(message.command?.type==='wizardTest'){

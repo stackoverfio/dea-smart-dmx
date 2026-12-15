@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 
 
@@ -38,6 +39,20 @@ def mixer_messages(chunks):
                     controller = None
 
 
+def interrupt(_signum, _frame):
+    raise KeyboardInterrupt
+
+
+def stop(stream):
+    """Close amidi so the ALSA input port is released for the next reader."""
+    if stream.poll() is None:
+        stream.terminate()
+        try:
+            stream.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            stream.kill()
+
+
 def main():
     parser = argparse.ArgumentParser(description="Legge fader e crossfader della XDJ-XZ via USB MIDI.")
     options = parser.add_mutually_exclusive_group(required=True)
@@ -55,6 +70,9 @@ def main():
     if not re.fullmatch(r"hw:[a-zA-Z0-9_]+,[0-9]+(?:,[0-9]+)?", args.port):
         parser.error("Seleziona una porta hardware mostrata da --list.")
 
+    # The server stops the reader with SIGTERM: treat it like Ctrl+C so amidi is closed too.
+    signal.signal(signal.SIGTERM, interrupt)
+    signal.signal(signal.SIGHUP, interrupt)
     # -r opens only the MIDI input. /dev/stdout carries received bytes to the pipe.
     with subprocess.Popen([amidi, "-p", args.port, "-r", "/dev/stdout"],
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as stream:
@@ -69,9 +87,11 @@ def main():
                 result = ASSIGNMENTS.get(value, f"valore {value}") if controller >= 65 else f"{value}/127"
                 print(f"{label} · {result}", flush=True)
         except KeyboardInterrupt:
-            if stream.poll() is None:
-                stream.terminate()
             return 0
+        except BrokenPipeError:
+            return 0
+        finally:
+            stop(stream)
         code = stream.wait()
         if not code and not args.json:
             print("Ingresso MIDI chiuso.", flush=True)

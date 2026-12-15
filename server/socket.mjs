@@ -22,8 +22,10 @@ export function upgrade(req,socket,head,onClose) {
   socket.setNoDelay(true)
   let buffer=Buffer.alloc(0)
   let lastPong=Date.now()
-  const send=(op,data)=>{
-    if(!socket.destroyed && socket.writableLength<512_000) socket.write(frame(op,data))
+  const send=(op,data,droppable=false)=>{
+    if(socket.destroyed)return
+    if(socket.writableLength<512_000)socket.write(frame(op,data))
+    else if(!droppable)socket.destroy()
   }
   const close=(code=1000)=>{
     const data=Buffer.alloc(2)
@@ -53,9 +55,9 @@ export function upgrade(req,socket,head,onClose) {
   socket.on('error',()=>socket.destroy())
   const ping=setInterval(()=>{
     if(Date.now()-lastPong>15000) socket.destroy()
-    else send(9,Buffer.alloc(0))
+    else send(9,Buffer.alloc(0),true)
   },5000)
   socket.once('close',()=>{clearInterval(ping);onClose()})
   if(head.length) read(head)
-  return {send:data=>send(1,Buffer.from(data)),close}
+  return {send:(data,droppable=false)=>send(1,Buffer.from(data),droppable),close}
 }
