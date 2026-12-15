@@ -118,13 +118,15 @@ unset pass escape_pass
 nmcli connection load "$wifi_file" "$eth_file"
 
 printf 'Prova a collegarti a %s e ad aprire %s://%s:%s. Poi conferma qui entro 150 secondi.\n' "$ssid" "$scheme" "$browser_ip" "$port"
+# Il controllo dei profili attivi avviene dentro il checkpoint: se fallisce, NetworkManager ripristina la rete
+# precedente. Dopo la conferma i profili nuovi non vanno più cancellati, altrimenti il Pi resterebbe senza rete.
 nmcli device checkpoint --timeout 150 "$eth" "$wifi" -- bash -c '
   nmcli --wait 25 connection up uuid "$1" ifname "$2" &&
-  nmcli --wait 25 connection up uuid "$3" ifname "$4"
+  nmcli --wait 25 connection up uuid "$3" ifname "$4" &&
+  active="$(nmcli -t --escape no -f UUID,DEVICE connection show --active)" &&
+  grep -Fxq "$1:$2" <<< "$active" && grep -Fxq "$3:$4" <<< "$active" ||
+  { echo "I profili nuovi non sono attivi." >&2; exit 1; }
 ' bash "$eth_id" "$eth" "$wifi_id" "$wifi" || fail 'Modifiche di rete annullate.'
-active="$(nmcli -t --escape no -f UUID,DEVICE connection show --active)"
-grep -Fxq "$eth_id:$eth" <<< "$active" && grep -Fxq "$wifi_id:$wifi" <<< "$active" ||
-  fail 'I profili nuovi non sono attivi. Modifiche annullate.'
 accepted=yes
 
 if [[ "$firewall" == yes ]]; then
