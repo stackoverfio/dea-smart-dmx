@@ -583,6 +583,7 @@ const actions={
   'v2-pad-fire':slot=>firePad(Number(slot)),
   'v2-pad-cancel':()=>command({type:'cancelLivePad'}),
   'v2-release':key=>command({type:'releaseLayer',key,groups:s.groups}),
+  'v2-release-manual':()=>command({type:'releaseManual'}).then(()=>show('Parametri manuali rilasciati: tornano i pad')),
   'sidebar-toggle':()=>{
     s.sidebarCollapsed=!s.sidebarCollapsed
     try {localStorage.setItem('smart-dmx-sidebar',s.sidebarCollapsed?'closed':'open')}catch{}

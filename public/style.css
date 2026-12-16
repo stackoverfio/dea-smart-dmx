@@ -454,7 +454,7 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .v2-pad-state{color:var(--accent-text);text-align:right;margin-left:auto}
 .v2-pad[data-state=queued] .v2-pad-state{color:#ffdcaa}
 .v2-launch{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#ffdcaa;padding:5px 0 0}
-.v2-launch[hidden]{display:none}
+.v2-launch[hidden],#v2-release-manual[hidden]{display:none}
 .v2-editor{border-color:var(--accent-border)}
 .v2-pad-workspace{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px}
 .v2-editor-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:8px}
