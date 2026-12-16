@@ -3,7 +3,8 @@ import { constants } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { installedVersion, latestRelease, requestName, resultPath, updateNetworkReady, uploadName } from '../server/ota.mjs'
-import { compareVersions, inspectInstaller, INSTALLER_MAX_BYTES, sha256 } from '../server/installer-package.mjs'
+import { inspectInstaller, INSTALLER_MAX_BYTES, sha256 } from '../server/installer-package.mjs'
+import { compareVersions, validVersion } from '../server/version.mjs'
 
 const request='/var/lib/smart-dmx/'+requestName
 const upload='/var/lib/smart-dmx/'+uploadName
@@ -52,7 +53,7 @@ try{
     input=JSON.parse(data.subarray(0,bytesRead).toString('utf8'))
   }finally{await fd.close()}
   await unlink(request)
-  if(!/^[a-f0-9-]{36}$/.test(input?.id??'')||!/^v?\d+\.\d+\.\d+$/.test(input?.tag??''))
+  if(!/^[a-f0-9-]{36}$/.test(input?.id??'')||!validVersion(input?.tag))
     throw new Error('Richiesta OTA non valida')
   id=input.id
   tag=input.tag
@@ -68,10 +69,10 @@ try{
       await install([installer])
     }finally{await rm(scratch,{recursive:true,force:true})}
   }else{
-    if(input.source!==undefined)throw new Error('Richiesta OTA non valida')
+    if(input.source!==undefined||![undefined,'stable','beta'].includes(input.channel))throw new Error('Richiesta OTA non valida')
     await report('installing')
     if(!await updateNetworkReady())throw new Error('La connessione Internet su sdmx-update non è più disponibile')
-    const release=await latestRelease()
+    const release=await latestRelease(input.channel??'stable')
     if(release?.tag!==tag)throw new Error('La release è cambiata. Verifica gli aggiornamenti dall’app.')
     await install([release.url,release.sha256])
   }

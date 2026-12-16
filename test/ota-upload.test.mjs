@@ -95,3 +95,18 @@ test('Si può reinstallare la stessa versione e annullare il pacchetto caricato'
     await assert.rejects(off.receive(Readable.from([buffer]),{length:buffer.length}),/Raspberry Pi installato/)
   }finally{await rm(dir,{recursive:true,force:true})}
 })
+
+test('Un pacchetto beta si carica sopra la stabile, ma non sopra la stabile omonima',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'sdmx-ota-upload-'))
+  try{
+    const ota=new OtaController(dir,true,join(dir,'result.json'))
+    const send=data=>ota.receive(Readable.from([data]),{length:data.length})
+    const [major,minor,patch]=installedVersion.split('-')[0].split('.').map(Number)
+    const upload=await send(installer(base(major+'.'+(minor+1)+'.0-beta.1')))
+    assert.deepEqual([upload.tag,upload.prerelease],['v'+major+'.'+(minor+1)+'.0-beta.1',true])
+    await ota.discard()
+    if(!installedVersion.includes('-'))await assert.rejects(send(installer(base(installedVersion+'-beta.1'))),/più vecchio/)
+    await assert.rejects(inspectInstaller(installer(base('v9.9.9'))),/non è DEA Smart DMX/)
+    assert.equal((await send(installer())).prerelease,false)
+  }finally{await rm(dir,{recursive:true,force:true})}
+})

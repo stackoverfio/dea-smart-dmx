@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto'
 import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import { requireThat } from './model.mjs'
+import { compareVersions, validVersion } from './version.mjs'
+
+export { compareVersions }
 
 // Controlli sull'installer autonomo (bootstrap + marcatore + tar.gz in base64) caricato dall'app.
 const unzip=promisify(gunzip)
@@ -12,7 +15,6 @@ const MARKER='\n__SMART_DMX_ARCHIVE__\n'
 const PACKAGE_NAME='smart-dmx-lighting-controller'
 const REQUIRED=['smart-dmx/package.json','smart-dmx/deploy/install.sh','smart-dmx/deploy/bootstrap.sh',
   'smart-dmx/server/app.mjs','smart-dmx/public/index.html']
-const version=/^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/
 
 export const sha256=buffer=>createHash('sha256').update(buffer).digest('hex')
 
@@ -85,15 +87,6 @@ export async function inspectInstaller(buffer){
   let pkg
   try{pkg=JSON.parse(entries.get('smart-dmx/package.json').toString('utf8'))}
   catch{throw new Error('package.json dell’installer non valido')}
-  requireThat(pkg?.name===PACKAGE_NAME&&version.test(pkg.version??''),'Il pacchetto non è DEA Smart DMX')
+  requireThat(pkg?.name===PACKAGE_NAME&&typeof pkg.version==='string'&&!pkg.version.startsWith('v')&&validVersion(pkg.version),'Il pacchetto non è DEA Smart DMX')
   return {version:pkg.version,sha256:sha256(buffer),size:buffer.length}
-}
-
-// Confronto numerico tra versioni x.y.z: positivo se a è più recente di b.
-export function compareVersions(a,b){
-  const left=version.exec(String(a).replace(/^v/,''))?.slice(1).map(Number)
-  const right=version.exec(String(b).replace(/^v/,''))?.slice(1).map(Number)
-  if(!left||!right)return Number.NaN
-  for(let i=0;i<3;i++)if(left[i]!==right[i])return left[i]-right[i]
-  return 0
 }
