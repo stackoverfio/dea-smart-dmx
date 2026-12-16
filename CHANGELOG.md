@@ -1,5 +1,10 @@
 # Changelog
 
+## Non rilasciato
+
+- Con Art-Net acceso i campi bloccati (patch, destinazione Art-Net, profili usati) restano visibili ma disattivati, con il motivo e il pulsante Spegni Art-Net accanto: niente più errori dopo aver modificato. Il nome del faro si cambia anche dal vivo.
+- Un solo termine in tutta l’app: “Spegni Art-Net” al posto di “Passa in simulazione”.
+
 ## 0.4.0-beta.1
 
 Beta: versione di collaudo, pubblicata come pre-release.

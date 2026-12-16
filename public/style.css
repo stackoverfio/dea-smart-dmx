@@ -781,3 +781,7 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .patch-free{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin:10px 0 0;font-size:13px}
 .patch-free span{padding:2px 8px;border-radius:999px;background:#12161c}
 .patch-free small{color:var(--muted)}
+.live-lock{border:0;margin:0;padding:0;min-width:0;opacity:.55}
+.live-lock-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:8px 0 12px;
+  padding:9px 12px;border:1px solid var(--accent-border);border-radius:10px;background:var(--accent-soft);color:var(--accent-text);font-size:13px}
+.live-lock-note button{min-height:34px}

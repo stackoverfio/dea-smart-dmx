@@ -194,7 +194,7 @@ function controllerMessage(type,value){
       s.cal.identify=false
       if(s.calControl?.point)s.calControl.point.identify=false
     }
-    if(s.page==='patch'&&previousMode&&value.net.mode!==previousMode)render()
+    if(['patch','settings','fixtures'].includes(s.page)&&previousMode&&value.net.mode!==previousMode)render()
     else updateTelemetry()
     const fingerprint=JSON.stringify([value.overrides,value.base,value.smart,value.levels,value.groupColor,value.net.mode,value.blackout])
     if(lastFingerprint && fingerprint!==lastFingerprint){
@@ -554,7 +554,7 @@ function updatePatchAddressCheck(){
   if(save instanceof HTMLButtonElement)save.disabled=!addressCheck(s,draft).ok
 }
 function requirePatchEditable() {
-  if(s.status?.net.mode==='live')throw new Error('Passa in simulazione prima di modificare il Patch.')
+  if(s.status?.net.mode==='live')throw new Error('Spegni Art-Net prima di modificare il patch.')
 }
 async function movePatchedFixture(id,address,revision=s.revision) {
   requirePatchEditable()
@@ -1266,7 +1266,7 @@ const actions={
     finally {s.discoveryPending=false;updatePages(s)}
   },
   'artnet-node':ip=>{
-    if(s.status?.net.mode==='live')throw new Error('Passa in simulazione prima di cambiare la destinazione Art-Net.')
+    if(s.status?.net.mode==='live')throw new Error('Spegni Art-Net prima di cambiare la destinazione Art-Net.')
     const node=s.status?.net.discovery?.nodes.find(n=>n.ip===ip)
     if(!node)throw new Error('Nodo non disponibile. Ripeti la ricerca Art-Net.')
     draft()

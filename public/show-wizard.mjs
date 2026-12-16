@@ -76,7 +76,7 @@ export function showWizardView(s) {
     '<ol class="wizard-steps">'+steps.map((label,i)=>'<li'+(i===step?' aria-current="step"':'')+'>'+label+'</li>').join('')+'</ol>'+
     '<div class="wizard-test row wrap">'+button('wizard-test',wizard.testing?'Ferma prova Art-Net':'Attiva prova Art-Net',
       {disabled:pending||!s.online||transmitting,className:wizard.testing?'danger':'action'})+
-    '<small id="wizard-test-status">'+(transmitting?'Metti lo show corrente in simulazione prima della prova.':
+    '<small id="wizard-test-status">'+(transmitting?'Spegni Art-Net dello show corrente prima della prova.':
       'Nodo '+escape(settings.ip)+' · Bianco 50%')+'</small></div>'+
     '<fieldset class="wizard-content"'+(pending?' disabled':'')+'>'+content+'</fieldset>'+
     '<div class="wizard-actions">'+(step>0?button('wizard-back','Indietro',{disabled:pending,className:'ghost'}):'')+
