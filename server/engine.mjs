@@ -72,8 +72,9 @@ export class Engine {
         for(const entry of Object.values(entries))this.revision=Math.max(this.revision,entry.order)
       }
       this.raw.clear(); this.phases.clear()
-      this.positions.clear(); this.previous.clear()
-      this.blackout=true
+      // Con Art-Net acceso il cambio show non va in blackout: si sfuma dall'ultimo frame inviato.
+      const onAir=Boolean(old)&&this.live
+      if(!onAir){this.positions.clear();this.previous.clear();this.blackout=true}
       this.flash=this.strobe=this.preview=this.smoke=this.calibration=null
       this.groupColor=structuredClone(saved?.groupColor??null)
       this.colorStart=0

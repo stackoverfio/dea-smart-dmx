@@ -65,3 +65,22 @@ test('Il cambio show sfuma in 2 secondi, le altre modifiche restano rapide',()=>
   assert.equal(engine.fade?.duration,SHOW_FADE_MS)
   assert.equal(SHOW_FADE_MS,2000)
 })
+
+test('Con Art-Net acceso il cambio show resta senza blackout, in simulazione riparte in blackout',()=>{
+  const rig=demo(), {next,id}=copy(rig)
+  const onAir=new Engine(next,0)
+  onAir.live=true // i profili demo non possono andare in Art-Net: basta lo stato del motore
+  onAir.command({type:'blackout',value:false},0)
+  onAir.render(0)
+  assert.ok(onAir.previous.size>0)
+  onAir.configure({...structuredClone(next),active:id},20)
+  assert.equal(onAir.blackout,false)
+  assert.ok(onAir.fade?.from.size>0)
+  assert.equal(onAir.render(40).blackout,false)
+
+  const sim=new Engine(next,0)
+  sim.command({type:'blackout',value:false},0)
+  sim.render(0)
+  sim.configure({...structuredClone(next),active:id},20)
+  assert.equal(sim.blackout,true)
+})
