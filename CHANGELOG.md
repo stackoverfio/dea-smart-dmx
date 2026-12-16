@@ -7,6 +7,7 @@
 - Test dell’interfaccia con Playwright (solo sviluppo, il Pi resta senza dipendenze): `npm run e2e` apre il controller in simulazione su iPad e desktop e controlla tutte le pagine, BPM e patch. Gira anche in CI.
 - Uscendo dalla Live mentre il controllo è su Manuale, lo spegnimento dell’anteprima non viene più rifiutato dal controller.
 - Wizard Crea show: la calibrazione si fa per gruppo come nella pagina Calibrazione (Tutte le teste, gruppi, singoli fari, faro guida). Zona e centro si riportano sulle teste scelte adattati ai loro limiti, e la prova muove tutto il gruppo.
+- Patch: modificando un faro, una barra dell’universo mostra subito dove cade e se si sovrappone ad altri fari o supera il canale 512, con il primo indirizzo libero. Salva resta disattivato finché l’indirizzo non è valido. Nella vista DMX sono elencati i canali liberi.
 
 ## 0.3.0
 

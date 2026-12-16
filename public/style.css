@@ -771,3 +771,13 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .device-item>div{flex:1;min-width:0}
 .device-item input{margin-top:6px;width:100%;max-width:320px}
 .device-online{color:var(--status-on)}
+.patch-address-check{margin:2px 0 10px}
+.patch-address-check small{display:block;margin-top:6px;color:var(--muted);line-height:1.35}
+.patch-address-check.conflict small{color:var(--red)}
+.patch-address-bar{height:12px;background:#12161c;border-radius:3px;position:relative;overflow:hidden}
+.patch-address-bar i{position:absolute;top:0;height:100%;background:#3a4350;border-right:1px solid #15191e}
+.patch-address-bar i.draft{background:var(--status-on);box-shadow:inset 0 0 0 1px #fff8}
+.patch-address-check.conflict .patch-address-bar i.draft{background:var(--red)}
+.patch-free{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin:10px 0 0;font-size:13px}
+.patch-free span{padding:2px 8px;border-radius:999px;background:#12161c}
+.patch-free small{color:var(--muted)}

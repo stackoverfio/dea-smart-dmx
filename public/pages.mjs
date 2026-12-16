@@ -1,6 +1,6 @@
 import { escape as e, icon, slider, select, field, button, panel, chip, toggle, input, getProject, getMode, multi, capNames, sortedUnique, pct, fixtureThumb } from './ui.mjs'
 import { batchPatchView } from './patch-batch.mjs'
-import { dmxPatchView } from './patch-dmx.mjs'
+import { addressCheck, addressCheckView, dmxPatchView } from './patch-dmx.mjs'
 import { scopedLayer } from './live.mjs'
 import { stageBoard } from './stage-board.mjs'
 import { updateDjLinkSettings } from './djlink-settings.mjs'
@@ -44,11 +44,12 @@ export function patchView(s) {
   const editor=f?panel('Apparecchio','patch',field('Nome',input('patch.name',f.name))+
     field('Profilo',select('patch.profile',f.profile,codes))+field('Modalità',select('patch.mode',f.mode,fixture?.modes.map(m=>[m.id,m.name])??[]))+
     '<div class="two">'+field('Universo',num('patch.universe',f.universe,0,32767))+
-    field('Indirizzo',num('patch.address',f.address,1,512))+'</div>'+row(action('patch-auto','Indirizzo automatico')+primary('patch-save','Salva'))+
+    field('Indirizzo',num('patch.address',f.address,1,512))+'</div>'+(mode?addressCheckView(s,f):'')+
+    row(action('patch-auto','Primo indirizzo libero')+button('patch-save','Salva',{className:'primary',disabled:mode?!addressCheck(s,f).ok:false}))+
     (p.patch.some(r=>r.id===f.id)?row(action('patch-identify','Identifica')+action('patch-cal','Calibra')+action('patch-test','Test canali')+
       button('patch-remove','Rimuovi',{value:f.id,className:'danger',disabled:locked,title:'Rimuovi '+f.name}))+
     '<div class="row">'+field('Copie',num('patch-copies',s.copies??1,1,32))+action('patch-copy','Duplica')+'</div>':'')+
-    (mode?'<p class="empty">'+mode.footprint+' canali · '+e(mode.name)+'</p>':'')):''
+    ''):''
   const g=s.groupDraft
   const groups=panel('Gruppi','live','<div class="effects">'+p.groups.map(v=>chip('group-edit',v.name,v.id,g?.id===v.id)).join('')+
     '</div>'+row(action('group-new','Nuovo gruppo'))+(g?.automatic?
