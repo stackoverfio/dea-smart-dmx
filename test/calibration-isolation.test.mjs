@@ -15,7 +15,6 @@ test('Calibration isolates one fixture from live DMX until release or lease expi
     {...fixture,profile,mode:'8ch',id:'live',universe:0,address:9}
   ]
   project.groups=[]
-  project.settings.strobeEnabled=true
   project.base.color={...project.base.color,fx:'Solid',palette:['#ff0000'],white:0}
   project.base.dim={...project.base.dim,fx:'Steady',min:1,max:1}
 

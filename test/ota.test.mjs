@@ -1,15 +1,73 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { newerVersion, OtaController, parseRelease } from '../server/ota.mjs'
+import { newerVersion, OtaController, parseRelease, pickRelease, readChannel } from '../server/ota.mjs'
+import { compareVersions, isPrerelease, validVersion } from '../server/version.mjs'
 
-test('OTA compares stable versions numerically and rejects older or preview tags',()=>{
+test('OTA compares versions with semver precedence, betas included',()=>{
   assert.equal(newerVersion('v0.10.0','0.9.9'),true)
   assert.equal(newerVersion('v0.2.0','0.2.0'),false)
   assert.equal(newerVersion('v0.1.9','0.2.0'),false)
-  assert.equal(newerVersion('v0.3.0-beta.1','0.2.0'),false)
+  assert.equal(newerVersion('v0.3.0-beta.1','0.2.9'),true)
+  assert.equal(newerVersion('v0.3.0','0.3.0-beta.2'),true)
+  assert.equal(newerVersion('v0.3.0-beta.1','0.3.0'),false)
+  assert.equal(compareVersions('0.3.0-beta.10','0.3.0-beta.2')>0,true)
+  assert.equal(compareVersions('0.3.0-beta','0.3.0-beta.1')<0,true)
+  assert.equal(compareVersions('0.3.0-1','0.3.0-alpha')<0,true)
+  assert.equal(compareVersions('v0.3.0-rc.1','0.3.0-beta.9')>0,true)
+  assert.equal(compareVersions('0.3.0-beta.1','0.3.0-beta.1'),0)
+  assert.equal(isPrerelease('0.3.0-beta.1'),true)
+  assert.equal(isPrerelease('0.3.0'),false)
+  for(const bad of ['0.3','0.3.0-','0.3.0-beta..1','0.3.0-01','0.3.0+build','01.2.3','0.3.0-be ta',7,null])
+    assert.equal(validVersion(bad),false,String(bad))
+  assert.ok(Number.isNaN(compareVersions('0.3','0.2.0')))
+})
+
+test('OTA channels: stable ignores betas, beta picks the newest stable or pre-release',()=>{
+  const repo='owner/project', sha256='b'.repeat(64), name='Installa-Smart-DMX-Raspberry.sh'
+  const release=(tag,prerelease=false)=>({tag_name:tag,prerelease,body:'',assets:[{name,state:'uploaded',digest:'sha256:'+sha256,
+    browser_download_url:'https://github.com/'+repo+'/releases/download/'+tag+'/'+name}]})
+  assert.equal(parseRelease(release('v0.3.0-beta.1',true),'0.2.9',repo),null)
+  assert.equal(parseRelease(release('v0.3.0-beta.1'),'0.2.9',repo),null,'tag beta non marcato resta fuori dallo stabile')
+  assert.equal(parseRelease(release('v0.3.0',true),'0.2.9',repo),null)
+  const beta=parseRelease(release('v0.3.0-beta.1',true),'0.2.9',repo,'beta')
+  assert.equal(beta.tag,'v0.3.0-beta.1')
+  assert.equal(beta.prerelease,true)
+  assert.equal(parseRelease(release('v0.3.0'),'0.2.9',repo).prerelease,false)
+  const list=[release('v0.2.9'),release('v0.3.0-beta.2',true),{...release('v0.4.0-beta.1',true),draft:true},
+    release('v0.3.0-beta.10',true),release('nightly',true)]
+  assert.equal(pickRelease(list,'0.2.9',repo).tag,'v0.3.0-beta.10')
+  assert.equal(pickRelease([...list,release('v0.3.0')],'0.3.0-beta.10',repo).tag,'v0.3.0')
+  assert.equal(pickRelease(list,'0.3.0',repo),null)
+  assert.throws(()=>pickRelease({},'0.2.9',repo),/elenco/)
+})
+
+test('OTA channel is saved on the Pi and travels with the install request',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'sdmx-ota-channel-'))
+  try{
+    const ota=new OtaController(dir,true,join(dir,'result.json'))
+    assert.equal(ota.status().channel,'stable')
+    await assert.rejects(ota.setChannel('nightly'),/non valido/)
+    ota.state='available'
+    ota.release={tag:'v0.2.99'}
+    await ota.setChannel('beta')
+    assert.equal(ota.release,null)
+    assert.equal(ota.state,'checking')
+    assert.equal(new OtaController(dir,true).channel,'beta')
+    ota.state='available'
+    ota.release={tag:'v0.3.0-beta.1'}
+    await ota.schedule('v0.3.0-beta.1')
+    const request=JSON.parse(await readFile(join(dir,'ota-request.json'),'utf8'))
+    assert.equal(request.channel,'beta')
+    assert.equal(request.tag,'v0.3.0-beta.1')
+    await assert.rejects(ota.setChannel('stable'),/in corso/)
+    await writeFile(join(dir,'ota-channel.json'),'{"channel":"x"}')
+    assert.equal(readChannel(join(dir,'ota-channel.json')),'stable')
+    await writeFile(join(dir,'ota-channel.json'),'rotto')
+    assert.equal(readChannel(join(dir,'ota-channel.json')),'stable')
+  }finally{await rm(dir,{recursive:true,force:true})}
 })
 
 test('OTA accepts a newer installer only from the pinned release with a SHA-256 digest',()=>{

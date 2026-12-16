@@ -30,7 +30,7 @@ const path = {
   chase:'M2 8h13l-4-4m4 4-4 4M9 16h13l-4-4m4 4-4 4',
   bounce:'M3 17l5-9 5 9 5-9 3 5', shuffle:'M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c2 0 3-2 4-4m4-4c1-3 2-4 4-4h3m-4-4 4 4-4 4',
   fade:'M3 19V5m0 14h18M6 17 10 13l4-5 5-3', alternate:'M3 8h7l-3-3m3 3-3 3m7 5h7l-3-3m3 3-3 3',
-  pulse:'M2 15h5l4-9 3 12 3-5h5', off:'M5 12h14', solid:'M4 12h16', sparkle:'M12 2l2 7 7 3-7 2-2 8-2-8-7-2 7-3z'
+  pulse:'M2 15h5l4-9 3 12 3-5h5', off:'M5 12h14', solid:'M4 12h16', sparkle:'M12 2l2 7 7 3-7 2-2 8-2-8-7-2 7-3z', strobe:'M13 2L4 14h7l-1 8 9-12h-7z'
 }
 export const icon=(key,size=19)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+(path[key]??path.activity)+'"/></svg>'
 export const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -62,7 +62,7 @@ export const beatIntervals = [[.125,'8 beat'],[.25,'4 beat'],[.5,'2 beat'],[1,'1
 export const effects={
   move:['Static','Circle','Figure Eight','Horizontal Sweep','Vertical Sweep','Wave','Fan','Square','Diamond','Spiral','Bounce','Random Smooth','Cross','Lissajous'],
   color:['Solid','Two Color','Rainbow','Color Chase','Color Bounce','Color Wave','Random Palette','Alternating','Fade'],
-  dim:['Off','Solid','Pulse','Chase','Bounce','Wave','Sparkle','Fade','Alternating','Random','Beat Pulse']
+  dim:['Off','Solid','Pulse','Beat Pulse','Chase','Strobe','Sparkle','Alternating','Random']
 }
 export const distributions=['Sync','Progressive','Mirrored','Odd Even','Center Out','Outside In','Left to Right','Right to Left',
   'Front to Back','Back to Front','Radial','Random']

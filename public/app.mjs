@@ -15,7 +15,7 @@ import { calibrationView, startCalibration, moving, calibrationGroups, calibrati
   calibrationPathPoint, calibrationLoopDuration } from './calibration.mjs'
 import { transferGroupZone } from './group-zone.mjs'
 import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
-import { renderUpdateStatus } from './update-settings.mjs'
+import { pickInstaller, renderUpdateStatus, uploadInstaller } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
 import { api, controllerConnection } from './controller-connection.mjs'
 
@@ -36,6 +36,12 @@ s.sidebarCollapsed=matchMedia('(max-width:690px)').matches
 try {
   const saved=localStorage.getItem('smart-dmx-sidebar')
   if(saved==='open'||saved==='closed')s.sidebarCollapsed=saved==='closed'
+}catch{}
+// Durata della dissolvenza quando si cambia effetto in Live, salvata sul dispositivo.
+s.transition=350
+try {
+  const saved=Number(localStorage.getItem('smart-dmx-transition'))
+  if(localStorage.getItem('smart-dmx-transition')!==null&&Number.isInteger(saved)&&saved>=0&&saved<=3000)s.transition=saved
 }catch{}
 let toastTimer,hold,drag,previewTimer,lastPreview=0,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let calibrationRelease=Promise.resolve()
@@ -447,7 +453,7 @@ async function submitWizard(finish) {
       wizard.preview=result
       wizard.signature=signature
       wizard.revision=revision
-      wizard.pads=result.presets.filter(p=>p.fx==='Solid'||p.fx==='Wave').map(p=>p.id)
+      wizard.pads=result.presets.filter(p=>p.fx==='Solid'||p.fx==='Pulse').map(p=>p.id)
       wizard.selected=null
       wizard.step=1
       selectWizardHead(wizard.cal?.id)
@@ -866,7 +872,7 @@ const actions={
     const [key,fx]=value.split('/')
     const next={...scopedLayer(s,key),fx}
     if(key==='color')delete next.emitter
-    await liveLayer(key,next);render()
+    await liveLayer(key,next,s.groups,s.transition);render()
   },
   'music-sync':async key=>{
     if(!['color','dim','move'].includes(key))return
@@ -1146,8 +1152,19 @@ const actions={
   },
   'install-update':async()=>{
     const tag=s.updates?.release?.tag
-    if(!tag||!confirm('Installa la release '+tag+'? L’app si riavvierà.'))return
+    const beta=s.updates?.release?.prerelease?' È una beta, non ancora collaudata dal vivo.':''
+    if(!tag||!confirm('Installa la release '+tag+'?'+beta+' L’app si riavvierà.'))return
     s.updates=await api('/api/updates','POST',{tag})
+    renderUpdateStatus(s)
+  },
+  'install-upload':async()=>{
+    const upload=s.updates?.upload
+    if(!upload||!confirm('Installa la versione '+upload.version+' dal file caricato? L’app si riavvierà; in caso di errore torna alla versione precedente.'))return
+    s.updates=await api('/api/updates','POST',{sha256:upload.sha256})
+    renderUpdateStatus(s)
+  },
+  'discard-upload':async()=>{
+    s.updates=await api('/api/updates/package','DELETE')
     renderUpdateStatus(s)
   },
   'pi-power':async action=>{
@@ -1446,6 +1463,11 @@ async function change(el) {
   if(key==='patch-copies'){s.copies=value;return}
   if(key==='master'||key==='bpm')return command({type:key,value})
   if(key==='groupLevel')return command({type:'groupLevel',groups:s.groups,value})
+  if(key==='liveTransition'){
+    s.transition=Math.round(Math.min(3,Math.max(0,Number(value)))*10)*100
+    try {localStorage.setItem('smart-dmx-transition',String(s.transition))}catch{}
+    return
+  }
   if(scope==='raw')return command({type:'raw',fixture:s.rawFixture??p().patch[0]?.id,index:Number(name),value})
   if(['move','color','dim','optics','smart'].includes(scope)){
     if(['division','bars'].includes(name))value=Number(value)
@@ -1592,6 +1614,27 @@ app.addEventListener('change',ev=>safe(async()=>{
   }
   if(el instanceof HTMLInputElement&&el.dataset.deviceName){
     s.devices=await api('/api/devices/'+el.dataset.deviceName,'PUT',{name:el.value});el.blur();renderDevices(s);show('Nome salvato');return
+  }
+  if(el.id==='update-channel'){
+    if(el.value==='beta'&&!confirm('Il canale Beta propone versioni non ancora collaudate dal vivo. Attivarlo?')){
+      el.value=s.updates?.channel??'stable';return
+    }
+    try{s.updates=await api('/api/updates/channel','PUT',{channel:el.value})}
+    catch(error){el.value=s.updates?.channel??'stable';throw error}
+    renderUpdateStatus(s)
+    show(s.updates.channel==='beta'?'Canale Beta attivo':'Canale Stabile attivo');return
+  }
+  if(el.id==='update-file'&&el.files?.length){
+    const {installer,expected}=await pickInstaller(el.files)
+    const limit=s.updates?.maxUpload??16*1024*1024
+    if(installer.size>limit)throw new Error('Il file supera i '+Math.round(limit/1048576)+' MB')
+    s.updateProgress={loaded:0,total:installer.size}
+    renderUpdateStatus(s)
+    try{
+      s.updates=await uploadInstaller(installer,expected,(loaded,total)=>{s.updateProgress={loaded,total};renderUpdateStatus(s)})
+      show('Pacchetto '+s.updates.upload.version+' verificato')
+    }finally{s.updateProgress=null;renderUpdateStatus(s)}
+    return
   }
   if(el.id==='backup-file'&&el.files[0]){
     if(!confirm('Sostituire configurazione e libreria con il backup selezionato?'))return

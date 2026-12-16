@@ -349,15 +349,43 @@ async function handle(req,res) {
       json(res,202,{ok:true});return
     }
     if(path==='/api/updates' && method==='GET'){json(res,200,ota.status());return}
+    if(path==='/api/updates/package' && method==='PUT'){
+      requireThat(req.headers['content-type']?.split(';')[0]==='application/octet-stream','Richiesto application/octet-stream')
+      requireThat(!powerPending&&!otaStarting&&ota.job?.state!=='pending','Aggiornamento, spegnimento o riavvio già in corso')
+      requireThat(!modeChange&&!live,'Spegni Art-Net prima di caricare un aggiornamento')
+      const expected=req.headers['x-installer-sha256']?String(req.headers['x-installer-sha256']).toLowerCase():null
+      let name=''
+      try{name=decodeURIComponent(String(req.headers['x-installer-name']??''))}catch{}
+      const upload=ota.receive(req,{length:Number(req.headers['content-length']),expected,name})
+      pushUpdates()
+      try{await upload}finally{pushUpdates()}
+      log('ota_upload',{version:ota.upload?.version,sha256:ota.upload?.sha256,verified:ota.upload?.verified})
+      json(res,200,ota.status());return
+    }
+    if(path==='/api/updates/package' && method==='DELETE'){
+      await ota.discard()
+      pushUpdates()
+      json(res,200,ota.status());return
+    }
+    if(path==='/api/updates/channel' && method==='PUT'){
+      const {channel}=await body(req,512)
+      requireThat(!otaStarting,'Aggiornamento in corso')
+      await ota.setChannel(channel)
+      log('ota_channel',{channel:ota.channel})
+      pushUpdates()
+      ota.refresh().then(pushUpdates).catch(error=>log('ota_error',{message:error.message}))
+      json(res,200,ota.status());return
+    }
     if(path==='/api/updates' && method==='POST'){
-      const {tag}=await body(req,4096)
+      const {tag,sha256}=await body(req,4096)
       requireThat(!powerPending&&!otaStarting&&ota.job?.state!=='pending','Aggiornamento, spegnimento o riavvio già in corso')
       requireThat(!modeChange&&!live,'Spegni Art-Net prima di aggiornare')
       otaStarting=true
       try{
         await dispatch({type:'prepareUpdate'})
         updateLockHeld=true
-        await ota.schedule(tag)
+        if(typeof sha256==='string')await ota.scheduleUpload(sha256)
+        else await ota.schedule(tag)
         pushUpdates()
         json(res,202,ota.status())
       }catch(error){

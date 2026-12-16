@@ -181,7 +181,6 @@ export function settingsView(s) {
       field('Pausa minima tra erogazioni (ms)',num('settings.smokeCooldown',v.smokeCooldown,1000,60000,100))+'</fieldset>'+
       field('Durata massima con limiti disattivati (ms)',num('settings.smokeUnlimitedMax',v.smokeUnlimitedMax??20000,5000,120000,1000))+
       '<p class="empty">Vale anche con i limiti spenti: dopo questo tempo il fumo si ferma. Rilascia e ripremi per ripartire.</p>'+
-      toggle('settings.strobeEnabled',v.strobeEnabled,'Abilita comando strobe manuale')+
       slider('settings.strobeMax',v.strobeMax,'Limite strobe',.01,.5,.01))+
     panel('Password di accesso','link','<p class="empty" id="password-state" role="status">'+
       (s.passwordConfigured?'Password attiva · chiave di recupero disponibile':'Accesso con chiave del server')+
