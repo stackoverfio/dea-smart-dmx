@@ -45,6 +45,22 @@ test('Ogni lampo resta acceso almeno un frame Art-Net anche con durata minima',(
   }
 })
 
+test('Con frame irregolari nessun lampo dello strobo viene saltato',()=>{
+  const frameHz=40, bpm=125, d=strobe({fade:.05,speed:2,division:1})
+  const rate=strobeRate(d,bpm,frameHz), perSecond=rate*bpm/60
+  const minDuty=Math.min(.5,2*perSecond/frameHz)
+  let seed=7
+  const jitter=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648}
+  const lit=new Set()
+  let t=0, previous=0
+  while(t<10){
+    const dt=(1/frameHz)*(.6+.9*jitter()), p=t*perSecond
+    if(dimmerAt(d,p,0,minDuty,(t-previous)*perSecond)===1)lit.add(Math.floor(p))
+    previous=t; t+=dt
+  }
+  for(let cycle=1;cycle<Math.floor(10*perSecond)-1;cycle++)assert.ok(lit.has(cycle),'lampo perso al ciclo '+cycle)
+})
+
 function liveRig(){
   const config=demo()
   const project=config.projects[config.active]

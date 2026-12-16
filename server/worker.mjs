@@ -22,6 +22,8 @@ function configureDjLink(){
 }
 configureDjLink()
 let next=performance.now(), lastStatus=0, timer, ticks=0, measuredAt=next, hz=0, late=0
+// Salute del motore in Live, nel journal: intervallo massimo tra frame, frame in ritardo, transizioni e passi del beat.
+const health={at:next,previous:next,maxGap:0,late:0,beats:null,backwards:0,maxBeatStep:0}
 let interval=1000/engine.project.settings.rate
 let closeAfter=0
 // Il frame sicuro viaggia su UDP: lo si ripete per questa finestra prima di chiudere il socket.
@@ -97,6 +99,7 @@ function tick() {
     }catch(inner){reportFault(inner,now)}
   }
   ticks++
+  reportHealth(now)
   if(now-measuredAt>1000){hz=ticks*1000/(now-measuredAt); ticks=0; measuredAt=now}
   if(now-lastStatus>=90&&lastTelemetry){
     lastStatus=now
@@ -109,6 +112,26 @@ function tick() {
   }
   next+=interval
   timer=setTimeout(tick,Math.max(0,next-performance.now()))
+}
+function reportHealth(now){
+  health.maxGap=Math.max(health.maxGap,now-health.previous)
+  health.previous=now
+  const beats=engine.clock?.at(now)
+  if(typeof beats==='number'){
+    if(health.beats!==null){
+      const delta=beats-health.beats
+      if(delta<0)health.backwards++
+      health.maxBeatStep=Math.max(health.maxBeatStep,delta)
+    }
+    health.beats=beats
+  }
+  const elapsed=now-health.at
+  const anomaly=health.maxGap>interval*2.5||health.backwards>0||(engine.transitions??0)>0
+  if(elapsed<10000||!engine.live||!anomaly&&elapsed<60000){if(!engine.live){health.at=now;health.maxGap=0;engine.transitions=0;health.backwards=0;health.maxBeatStep=0}return}
+  console.log(JSON.stringify({time:new Date().toISOString(),event:'engine',hz:Math.round(hz*10)/10,late:late-health.late,
+    maxGap:Math.round(health.maxGap),transitions:engine.transitions??0,beatBackwards:health.backwards,
+    maxBeatStep:Math.round(health.maxBeatStep*1000)/1000,bpm:engine.clock?.bpm}))
+  health.at=now;health.maxGap=0;health.late=late;health.backwards=0;health.maxBeatStep=0;engine.transitions=0
 }
 function step(now) {
   djLink.update(now)
