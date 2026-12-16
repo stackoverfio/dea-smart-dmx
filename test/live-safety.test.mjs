@@ -81,7 +81,14 @@ test('In unicast un universo già confermato resta trasmesso se il nodo smette d
   assert.match(net.warning(true),/2\.0\.0\.10 non risponde.*universi 0/)
   assert.equal(net.warning(false),'')
   sent.length=0
-  net.frames(frames,{...settings,ip:'2.0.0.11'},20100)
+  net.nodes.set('2.0.0.10/1',{ip:'2.0.0.10',name:'Nodo',ports:[1],bindIndex:1,seen:20050})
+  net.frames(frames,settings,20050)
+  assert.deepEqual(sent,[1],'Una nuova mappa invalida gli universi ritirati')
+  sent.length=0
+  net.frames(frames,settings,31000)
+  assert.deepEqual(sent,[1],'Durante il silenzio resta valida soltanto l’ultima mappa')
+  sent.length=0
+  net.frames(frames,{...settings,ip:'2.0.0.11'},31100)
   assert.deepEqual(sent,[],'Cambiando nodo non si eredita la conferma del precedente')
   net.ready=false
   assert.match(net.warning(true),/non aperta/)

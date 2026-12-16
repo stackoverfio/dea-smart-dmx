@@ -156,10 +156,12 @@ export class ArtNet {
       this.send(artPoll(),settings.discovery)
     }
     this.sequence=this.sequence%255+1
-    const subscribers=new Set([...this.nodes.values()].filter(n=>n.ip===settings.ip).flatMap(n=>n.ports))
+    const replies=[...this.nodes.values()].filter(n=>n.ip===settings.ip)
+    const subscribers=new Set(replies.flatMap(n=>n.ports))
     const silent=[]
     for(const [universe,data] of frames){
       if(subscribers.has(universe))this.routed.set(universe,settings.ip)
+      else if(replies.length&&this.routed.get(universe)===settings.ip)this.routed.delete(universe)
       const known=this.routed.get(universe)===settings.ip
       if(known&&!subscribers.has(universe)&&!settings.broadcast&&!settings.manualUnicast)silent.push(universe)
       if(settings.broadcast || settings.manualUnicast || subscribers.has(universe) || known) {
