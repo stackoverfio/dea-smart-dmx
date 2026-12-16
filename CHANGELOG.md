@@ -11,6 +11,7 @@
 - Nuovo cursore **Transizione effetti** in Live (da 0 a 3 s, salvato sul dispositivo) per la dissolvenza al cambio effetto.
 - Tolto l’interruttore “Abilita comando strobe manuale” dalle Impostazioni: il tasto Strobe è disponibile quando i fari hanno un canale strobe. Resta il limite strobe.
 - Il preset automatico “Strobo” usa il nuovo effetto (sedicesime a tempo).
+- Aggiornamento del Raspberry da file in Impostazioni → Aggiornamenti: si sceglie l’installer (e il suo .sha256) dal PC o dall’iPad, l’app verifica impronta, contenuto e versione, mostra l’avanzamento e installa con backup e ripristino automatico. Non servono SSH né sudo.
 
 ## 0.2.9
 

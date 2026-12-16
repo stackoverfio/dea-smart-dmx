@@ -119,6 +119,8 @@ Il profilo Art-Net resta statico sulla porta fisica. `sdmx-update` ha un proprio
 
 **Dall’app**. Apri **Impostazioni → Aggiornamenti** e attendi la verifica. Se è disponibile una release stabile più recente, la scheda mostra la versione e il changelog. Spegni Art-Net e chiudi la prova del wizard, quindi premi **Installa aggiornamento**. Il controllo usa `sdmx-update`, verifica lo SHA-256 dell’installer e riavvia l’app. Per attivare questa funzione su un Pi con una versione precedente alla 0.2.0, installa la 0.2.0 una volta da file.
 
+**Dall’app con un file**. Scarica `Installa-Smart-DMX-Raspberry.sh` e `Installa-Smart-DMX-Raspberry.sh.sha256` dalla release sul PC o sull’iPad. In **Impostazioni → Aggiornamenti**, sezione **Aggiorna da file**, seleziona i due file insieme. Con Art-Net spento l’app carica fino a 16 MB, confronta lo SHA-256, controlla che sia un installer Smart DMX completo e non più vecchio di quello installato, quindi mostra **Installa**. Il servizio `smart-dmx-ota` ripete i controlli come root e usa `smart-dmx-aggiorna`, con backup del database e ritorno automatico alla versione precedente se il controller non riparte. Non servono SSH né password di sudo. Questa funzione arriva con la versione successiva alla 0.2.9: il primo aggiornamento va fatto da GitHub o da terminale.
+
 **Da terminale con Internet**. Usa l’URL HTTPS dell’allegato `Installa-Smart-DMX-Raspberry.sh` e i 64 caratteri SHA-256 del file della stessa release.
 
 ```bash

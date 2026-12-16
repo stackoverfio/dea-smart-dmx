@@ -15,7 +15,7 @@ import { calibrationView, startCalibration, moving, calibrationGroups, calibrati
   calibrationPathPoint, calibrationLoopDuration } from './calibration.mjs'
 import { transferGroupZone } from './group-zone.mjs'
 import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
-import { renderUpdateStatus } from './update-settings.mjs'
+import { pickInstaller, renderUpdateStatus, uploadInstaller } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
 import { api, controllerConnection } from './controller-connection.mjs'
 
@@ -1160,6 +1160,16 @@ const actions={
     s.updates=await api('/api/updates','POST',{tag})
     renderUpdateStatus(s)
   },
+  'install-upload':async()=>{
+    const upload=s.updates?.upload
+    if(!upload||!confirm('Installa la versione '+upload.version+' dal file caricato? L’app si riavvierà; in caso di errore torna alla versione precedente.'))return
+    s.updates=await api('/api/updates','POST',{sha256:upload.sha256})
+    renderUpdateStatus(s)
+  },
+  'discard-upload':async()=>{
+    s.updates=await api('/api/updates/package','DELETE')
+    renderUpdateStatus(s)
+  },
   'pi-power':async action=>{
     const reboot=action==='reboot'
     const recovery=s.hostControls?.recoveryEnabled?' Con il ripristino attivo le luci possono riaccendersi al prossimo avvio.':''
@@ -1594,6 +1604,18 @@ app.addEventListener('change',ev=>safe(async()=>{
   }
   if(el instanceof HTMLInputElement&&el.dataset.deviceName){
     s.devices=await api('/api/devices/'+el.dataset.deviceName,'PUT',{name:el.value});el.blur();renderDevices(s);show('Nome salvato');return
+  }
+  if(el.id==='update-file'&&el.files?.length){
+    const {installer,expected}=await pickInstaller(el.files)
+    const limit=s.updates?.maxUpload??16*1024*1024
+    if(installer.size>limit)throw new Error('Il file supera i '+Math.round(limit/1048576)+' MB')
+    s.updateProgress={loaded:0,total:installer.size}
+    renderUpdateStatus(s)
+    try{
+      s.updates=await uploadInstaller(installer,expected,(loaded,total)=>{s.updateProgress={loaded,total};renderUpdateStatus(s)})
+      show('Pacchetto '+s.updates.upload.version+' verificato')
+    }finally{s.updateProgress=null;renderUpdateStatus(s)}
+    return
   }
   if(el.id==='backup-file'&&el.files[0]){
     if(!confirm('Sostituire configurazione e libreria con il backup selezionato?'))return

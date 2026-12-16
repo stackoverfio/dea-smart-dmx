@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { link, readFile, stat, unlink, writeFile } from 'node:fs/promises'
+import { link, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { uid, requireThat } from './model.mjs'
+import { compareVersions, inspectInstaller, INSTALLER_MAX_BYTES } from './installer-package.mjs'
 
 const exec=promisify(execFile)
 const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'))
@@ -11,6 +12,7 @@ export const repository=new URL(pkg.repository.url).pathname.slice(1).replace(/\
 export const installedVersion=pkg.version
 export const updateInterface='sdmx-update'
 export const requestName='ota-request.json'
+export const uploadName='ota-upload.sh'
 export const resultPath='/run/smart-dmx-ota/result.json'
 const JOB_TIMEOUT=450000
 const RESULT_MAX_AGE=3600000
@@ -74,6 +76,9 @@ export class OtaController {
     this.checkedAt=0
     this.job=null
     this.refreshing=false
+    this.uploadFile=join(data,uploadName)
+    this.upload=null
+    this.receiving=false
   }
   async syncJob(now){
     if(this.job&&this.job.state!=='pending')return
@@ -125,7 +130,54 @@ export class OtaController {
   async schedule(tag){
     requireThat(this.enabled&&this.state==='available'&&this.release?.tag===tag,'La release non è più disponibile')
     requireThat(this.job?.state!=='pending','Aggiornamento già in corso')
-    const job={tag,id:uid(),at:Date.now(),state:'pending'}
+    await this.discard()
+    await this.enqueue({tag,id:uid(),at:Date.now(),state:'pending'})
+  }
+  // Riceve un installer dal browser, lo verifica e lo conserva per l'installazione confermata.
+  async receive(stream,{length,expected=null,name=''}){
+    requireThat(this.enabled,'Gli aggiornamenti dall’app sono disponibili sul Raspberry Pi installato con lo script.')
+    requireThat(this.job?.state!=='pending'&&!this.receiving,'Aggiornamento o caricamento già in corso')
+    requireThat(Number.isSafeInteger(length)&&length>0,'Dimensione del file mancante')
+    requireThat(length<=INSTALLER_MAX_BYTES,'Il file supera i 16 MB')
+    requireThat(expected===null||/^[a-f0-9]{64}$/.test(expected),'SHA-256 non valido')
+    this.receiving=true
+    try{
+      const parts=[]
+      let size=0
+      for await(const chunk of stream){
+        size+=chunk.length
+        requireThat(size<=length,'Il file supera la dimensione dichiarata')
+        parts.push(chunk)
+      }
+      requireThat(size===length,'Caricamento incompleto. Riprova.')
+      const buffer=Buffer.concat(parts,size)
+      const info=await inspectInstaller(buffer)
+      requireThat(expected===null||info.sha256===expected,'Lo SHA-256 non corrisponde al file .sha256. Scarica di nuovo la release.')
+      requireThat(compareVersions(info.version,installedVersion)>=0,
+        'Il pacchetto '+info.version+' è più vecchio della versione installata '+installedVersion+'.')
+      await this.discard()
+      const temporary=this.uploadFile+'.'+uid()
+      try{
+        await writeFile(temporary,buffer,{flag:'wx',mode:0o600})
+        await rename(temporary,this.uploadFile)
+      }finally{await unlink(temporary).catch(()=>{})}
+      this.upload={...info,tag:'v'+info.version,verified:expected!==null,
+        name:String(name).replace(/[^\w.\- ]/g,'').slice(0,80),at:Date.now()}
+      return this.upload
+    }finally{this.receiving=false}
+  }
+  async discard(){
+    requireThat(this.job?.state!=='pending','Aggiornamento in corso')
+    this.upload=null
+    await unlink(this.uploadFile).catch(()=>{})
+  }
+  async scheduleUpload(sha256){
+    requireThat(this.enabled&&this.upload?.sha256===sha256,'Il pacchetto caricato non è più disponibile. Caricalo di nuovo.')
+    requireThat(this.job?.state!=='pending','Aggiornamento già in corso')
+    await this.enqueue({tag:this.upload.tag,id:uid(),at:Date.now(),state:'pending',source:'file',sha256})
+    this.upload=null
+  }
+  async enqueue(job){
     this.job=job
     const temporary=this.path+'.'+job.id
     try{
@@ -137,6 +189,7 @@ export class OtaController {
   }
   status(){
     return {installed:installedVersion,repository,interface:updateInterface,state:this.state,
-      release:this.release,error:this.error,checkedAt:this.checkedAt||null,job:this.job}
+      release:this.release,error:this.error,checkedAt:this.checkedAt||null,job:this.job,
+      upload:this.upload,receiving:this.receiving,maxUpload:INSTALLER_MAX_BYTES}
   }
 }
