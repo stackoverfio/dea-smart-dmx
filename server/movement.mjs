@@ -98,7 +98,12 @@ function steps(list,score,ranks,name){
 export function rankFixtures(list) {
   const count=Math.max(1,list.length)
   const ranks=new Map(list.map((f,i)=>[f.id,{Sync:0,Progressive:i/count,'Odd Even':i%2*.5,Mirrored:0,Random:hash(i),count,slots:{}}]))
-  const rows=Map.groupBy(list,stageRow)
+  const rows=new Map()
+  for(const f of list){
+    const row=stageRow(f)
+    if(!rows.has(row))rows.set(row,[])
+    rows.get(row).push(f)
+  }
   for(const [name,score] of Object.entries(rowOrders))for(const row of rows.values())steps(row,score,ranks,name)
   for(const [name,score] of Object.entries(depthOrders))steps(list,score,ranks,name)
   const radial=list.toSorted((a,b)=>spatialOrders.Radial(a)-spatialOrders.Radial(b))
