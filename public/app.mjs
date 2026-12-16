@@ -1150,7 +1150,8 @@ const actions={
   },
   'install-update':async()=>{
     const tag=s.updates?.release?.tag
-    if(!tag||!confirm('Installa la release '+tag+'? L’app si riavvierà.'))return
+    const beta=s.updates?.release?.prerelease?' È una beta, non ancora collaudata dal vivo.':''
+    if(!tag||!confirm('Installa la release '+tag+'?'+beta+' L’app si riavvierà.'))return
     s.updates=await api('/api/updates','POST',{tag})
     renderUpdateStatus(s)
   },
@@ -1593,6 +1594,15 @@ app.addEventListener('change',ev=>safe(async()=>{
   }
   if(el instanceof HTMLInputElement&&el.dataset.deviceName){
     s.devices=await api('/api/devices/'+el.dataset.deviceName,'PUT',{name:el.value});el.blur();renderDevices(s);show('Nome salvato');return
+  }
+  if(el.id==='update-channel'){
+    if(el.value==='beta'&&!confirm('Il canale Beta propone versioni non ancora collaudate dal vivo. Attivarlo?')){
+      el.value=s.updates?.channel??'stable';return
+    }
+    try{s.updates=await api('/api/updates/channel','PUT',{channel:el.value})}
+    catch(error){el.value=s.updates?.channel??'stable';throw error}
+    renderUpdateStatus(s)
+    show(s.updates.channel==='beta'?'Canale Beta attivo':'Canale Stabile attivo');return
   }
   if(el.id==='update-file'&&el.files?.length){
     const {installer,expected}=await pickInstaller(el.files)

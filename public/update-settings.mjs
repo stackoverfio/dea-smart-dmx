@@ -18,6 +18,7 @@ function uploadSection(s,update,pending,armed){
     return intro+'<p role="status">Pacchetto pronto · versione '+escape(upload.version)+' · '+mb(upload.size)+'</p>'+
       '<p class="empty">'+(upload.verified?'SHA-256 confermato dal file .sha256.':'SHA-256 non confrontato: nessun file .sha256 scelto.')+
       ' Impronta '+escape(upload.sha256.slice(0,12))+'…'+escape(upload.sha256.slice(-8))+'</p>'+
+      (upload.prerelease?'<p class="empty">Versione beta: non ancora collaudata dal vivo.</p>':'')+
       (upload.version===update.installed?'<p class="empty">È la stessa versione già installata: verrà reinstallata.</p>':'')+
       button('install-upload','Installa '+escape(upload.tag),{className:'primary',disabled:pending||armed||!s.online})+' '+
       button('discard-upload','Annulla',{disabled:pending})+
@@ -31,6 +32,18 @@ export function updateSettings(){
   return panel('Aggiornamenti Raspberry Pi','power','<div id="update-status"></div>')
 }
 
+// Stabile: solo versioni collaudate. Beta: anche le pre-release pubblicate su GitHub.
+function channelSection(update,pending){
+  if(!update||update.state==='unsupported')return ''
+  const beta=update.channel==='beta'
+  const option=(value,label)=>'<option value="'+value+'"'+(update.channel===value?' selected':'')+'>'+label+'</option>'
+  return field('Canale aggiornamenti','<select id="update-channel"'+(pending?' disabled':'')+'>'+
+      option('stable','Stabile (consigliato)')+option('beta','Beta')+'</select>')+
+    '<p class="empty">'+(beta?'Ricevi anche le versioni beta, non ancora collaudate dal vivo. Non usarle durante uno spettacolo importante.':
+      'Ricevi solo le versioni stabili, già collaudate dal vivo.')+
+    (!beta&&update.prerelease?' Stai usando una beta: riceverai la prossima versione stabile, senza tornare indietro.':'')+'</p>'
+}
+
 export function renderUpdateStatus(s){
   const node=document.querySelector('#update-status')
   if(!(node instanceof HTMLElement))return
@@ -40,14 +53,15 @@ export function renderUpdateStatus(s){
   const states={offline:'Per scaricare da GitHub collega una LAN con DHCP e Internet alla porta Ethernet del Pi, oppure carica il file qui sotto.',
     unsupported:'Gli aggiornamenti dall’app sono disponibili sul Raspberry Pi installato con lo script.',
     current:'Stai usando l’ultima release.',checking:'Verifica su GitHub in corso…',
-    available:'È disponibile la release '+(release?.tag??''),error:update?.error}
+    available:'È disponibile '+(release?.prerelease?'la beta ':'la release ')+(release?.tag??''),error:update?.error}
   const status=pending?'Aggiornamento '+update.job.tag+' in corso.':
     update?.job?.state==='failed'?'Aggiornamento '+update.job.tag+' fallito. '+(update.job.error??''):
     update?.job?.state==='installed'&&update.job.tag==='v'+update.installed&&!release?'Aggiornamento '+update.job.tag+' completato.':
     states[update?.state]??'Attesa dello stato del Raspberry Pi…'
   // Senza Internet resta comunque possibile aggiornare caricando il file.
   const html='<p role="status">'+escape(status)+'</p>'+
-    (update?'<p class="empty">Versione installata · '+escape(update.installed)+'</p>':'')+
+    (update?'<p class="empty">Versione installata · '+escape(update.installed)+(update.prerelease?' (beta)':'')+'</p>':'')+
+    channelSection(update,pending)+
     (release?'<h3>'+escape(release.title)+'</h3>'+
       '<pre class="update-changelog">'+escape(release.changelog||'Changelog assente.')+'</pre>'+
       '<p><a href="'+escape(release.page)+'" target="_blank" rel="noopener noreferrer">Apri la release su GitHub</a></p>'+

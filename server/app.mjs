@@ -367,6 +367,15 @@ async function handle(req,res) {
       pushUpdates()
       json(res,200,ota.status());return
     }
+    if(path==='/api/updates/channel' && method==='PUT'){
+      const {channel}=await body(req,512)
+      requireThat(!otaStarting,'Aggiornamento in corso')
+      await ota.setChannel(channel)
+      log('ota_channel',{channel:ota.channel})
+      pushUpdates()
+      ota.refresh().then(pushUpdates).catch(error=>log('ota_error',{message:error.message}))
+      json(res,200,ota.status());return
+    }
     if(path==='/api/updates' && method==='POST'){
       const {tag,sha256}=await body(req,4096)
       requireThat(!powerPending&&!otaStarting&&ota.job?.state!=='pending','Aggiornamento, spegnimento o riavvio già in corso')

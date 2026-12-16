@@ -53,6 +53,10 @@ test('HTTP e WS: accesso, due client, riconnessione, fumo interrotto e persisten
     assert.equal((await call('/api/updates/package','PUT','x')).status,400)
     const upload=await serve(root,'/api/updates/package',{method:'PUT',headers:{Cookie:cookie,'Content-Type':'application/octet-stream'},body:'x'})
     assert.match((await upload.json()).error,/Raspberry Pi installato/)
+    assert.equal((await call('/api/updates/channel','PUT',{channel:'nightly'})).status,400)
+    const channel=await call('/api/updates/channel','PUT',{channel:'beta'})
+    assert.equal(channel.status,200)
+    assert.equal((await channel.json()).channel,'beta')
     async function web(){
       const ws=new WebSocket(root.replace('http','ws')+'/ws',{headers:{cookie,origin:root}})
       sockets.push(ws)
