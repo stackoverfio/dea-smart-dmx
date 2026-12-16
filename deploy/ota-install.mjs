@@ -9,7 +9,7 @@ let tag=null
 
 async function report(state,error=''){
   const temporary=resultPath+'.part'
-  await writeFile(temporary,JSON.stringify({id,tag,state,error})+'\n',{mode:0o644})
+  await writeFile(temporary,JSON.stringify({id,tag,state,error,at:Date.now()})+'\n',{mode:0o644})
   await rename(temporary,resultPath)
 }
 
@@ -43,5 +43,6 @@ try{
 }catch(error){
   if(id===null)await unlink(request).catch(()=>{})
   await report('failed',error.message)
+  console.error(error.message)
   process.exitCode=1
 }

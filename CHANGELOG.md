@@ -2,6 +2,11 @@
 
 ## Non rilasciato
 
+## 0.2.9
+
+- Corretto l’aggiornamento OTA avviato da un Raspberry con la 0.2.7. Il servizio può leggere il codice e gli asset estratti con permessi restrittivi.
+- L’app recupera l’esito OTA dopo il riavvio del servizio e mostra eventuali errori dopo la riconnessione.
+
 ## 0.2.8
 
 - Aggiornamento Raspberry da PowerShell con un comando per generare il pacchetto, trasferirlo e verificare il servizio.

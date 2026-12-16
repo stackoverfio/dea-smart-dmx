@@ -14,8 +14,10 @@ export function renderUpdateStatus(s){
     unsupported:'Gli aggiornamenti dall’app sono disponibili sul Raspberry Pi installato con lo script.',
     current:'Stai usando l’ultima release.',checking:'Verifica su GitHub in corso…',
     available:'È disponibile la release '+(release?.tag??''),error:update?.error}
-  const status=pending?'Installazione in corso. L’app si riavvierà al termine.':
-    update?.job?.state==='failed'?update.job.error:states[update?.state]??'Attesa dello stato del Raspberry Pi…'
+  const status=pending?'Aggiornamento '+update.job.tag+' in corso.':
+    update?.job?.state==='failed'?'Aggiornamento '+update.job.tag+' fallito. '+(update.job.error??''):
+    update?.job?.state==='installed'&&update.job.tag==='v'+update.installed&&!release?'Aggiornamento '+update.job.tag+' completato.':
+    states[update?.state]??'Attesa dello stato del Raspberry Pi…'
   const html='<p role="status">'+escape(status)+'</p>'+
     (update?'<p class="empty">Versione installata · '+escape(update.installed)+'</p>':'')+
     (release?'<h3>'+escape(release.title)+'</h3>'+

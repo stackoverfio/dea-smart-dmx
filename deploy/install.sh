@@ -85,8 +85,15 @@ trap 'exit 143' TERM INT HUP
 rm -rf -- "$stage"
 install -d -m 755 "$stage" "$stage/deploy"
 cp -R "$src/server" "$src/public" "$stage/"
+# L'archivio OTA viene estratto con umask 077. L'account del servizio deve poter leggere codice e asset.
+chmod -R u=rwX,go=rX "$stage/server" "$stage/public"
 install -m 644 "$src/package.json" "$stage/package.json"
 install -m 644 "$src/deploy/djlink-capture.py" "$src/deploy/ota-install.mjs" "$stage/deploy/"
+if ! runuser -u smart-dmx -- test -r "$stage/server/app.mjs" ||
+   ! runuser -u smart-dmx -- test -r "$stage/public/index.html"; then
+  echo 'L’utente smart-dmx non può leggere la nuova installazione.' >&2
+  exit 1
+fi
 for file in "${files[@]}"; do
   if [[ -e "$file" || -L "$file" ]]; then cp -a -- "$file" "$transaction/${file##*/}"; fi
 done

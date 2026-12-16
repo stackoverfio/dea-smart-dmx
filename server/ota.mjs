@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { link, readFile, unlink, writeFile } from 'node:fs/promises'
+import { link, readFile, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { uid, requireThat } from './model.mjs'
@@ -12,6 +12,8 @@ export const installedVersion=pkg.version
 export const updateInterface='sdmx-update'
 export const requestName='ota-request.json'
 export const resultPath='/run/smart-dmx-ota/result.json'
+const JOB_TIMEOUT=450000
+const RESULT_MAX_AGE=3600000
 const installerName='Installa-Smart-DMX-Raspberry.sh'
 const semver=/^v?(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/
 const run=(file,args,options={})=>exec(file,args,{timeout:3500,maxBuffer:16384,...options})
@@ -62,9 +64,10 @@ export async function latestRelease(){
 }
 
 export class OtaController {
-  constructor(data,enabled){
+  constructor(data,enabled,resultFile=resultPath){
     this.enabled=enabled
     this.path=join(data,requestName)
+    this.resultFile=resultFile
     this.state=enabled?'offline':'unsupported'
     this.release=null
     this.error=''
@@ -72,21 +75,32 @@ export class OtaController {
     this.job=null
     this.refreshing=false
   }
+  async syncJob(now){
+    if(this.job&&this.job.state!=='pending')return
+    const result=await readFile(this.resultFile,'utf8').then(text=>JSON.parse(text)).catch(()=>null)
+    if(result&&['installing','failed','installed'].includes(result.state)){
+      if(this.job?.id===result.id){
+        if(result.state!=='installing')this.job={...this.job,state:result.state,error:result.error??''}
+      }else if(!this.job&&typeof result.id==='string'&&semver.test(result.tag)){
+        const at=result.at??await stat(this.resultFile).then(file=>file.mtimeMs).catch(()=>0)
+        const maxAge=result.state==='installing'?JOB_TIMEOUT:RESULT_MAX_AGE
+        if(at<=now&&now-at<maxAge){
+          this.job={id:result.id,tag:result.tag,state:result.state==='installing'?'pending':result.state,at,error:result.error??''}
+        }
+      }
+    }
+    if(this.job?.state==='pending'&&now-this.job.at>JOB_TIMEOUT){
+      const queued=await readFile(this.path,'utf8').then(text=>JSON.parse(text)).catch(()=>null)
+      if(queued?.id===this.job.id)await unlink(this.path).catch(()=>{})
+      this.job={...this.job,state:'failed',error:'Il servizio di aggiornamento non ha risposto.'}
+    }
+  }
   async refresh(now=Date.now()){
     if(!this.enabled||this.refreshing)return
     this.refreshing=true
     try{
-      if(this.job?.state==='pending'){
-        const status=await readFile(resultPath,'utf8').then(text=>JSON.parse(text)).catch(()=>null)
-        if(status?.id===this.job.id&&(status.state==='failed'||status.state==='installed')){
-          this.job={...this.job,state:status.state,error:status.error??''}
-        }else if(now-this.job.at>450000){
-          const queued=await readFile(this.path,'utf8').then(text=>JSON.parse(text)).catch(()=>null)
-          if(queued?.id===this.job.id)await unlink(this.path).catch(()=>{})
-          this.job={...this.job,state:'failed',error:'Il servizio di aggiornamento non ha risposto.'}
-        }
-        return
-      }
+      await this.syncJob(now)
+      if(this.job?.state==='pending')return
       if(!await updateNetworkReady()){
         this.state='offline'
         this.error=''
