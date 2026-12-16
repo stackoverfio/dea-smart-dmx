@@ -10,9 +10,7 @@ I Raspberry installati controllano l’ultima release stabile del repository Git
 4. Esegui i controlli:
 
    ```powershell
-   npm.cmd run lint
-   npm.cmd run typecheck
-   npm.cmd test
+   npm.cmd run check
    ```
 
 5. Esegui il commit su `main` e invia le modifiche.

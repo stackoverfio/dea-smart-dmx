@@ -3,15 +3,12 @@
 Su Windows usa `npm.cmd` se PowerShell blocca `npm.ps1`. Su macOS/Linux sostituiscilo con `npm`.
 
 ```powershell
-npm.cmd run dev
 npm.cmd ci
-npm.cmd run lint
-npm.cmd run build
-npm.cmd run typecheck
-npm.cmd test
+npm.cmd run check
+npm.cmd run dev
 ```
 
-`lint` e `build` verificano JavaScript, import relativi e asset PWA. La distribuzione serve i moduli ES direttamente. TypeScript e i tipi Node sono dipendenze di solo sviluppo usate da `npm run typecheck` per controllare i sorgenti JavaScript. L'avvio e i test Node non richiedono l'installazione di pacchetti. I test HTTP/WS richiedono loopback TCP locale. Il test Art-Net di rete richiede UDP locale e la porta 6454 libera. La frequenza e i tick in ritardo compaiono nel Monitor DMX.
+`npm run check` esegue lint, typecheck e la suite Node come in CI. Durante lo sviluppo puoi eseguire un singolo file con `node --test test/live-safety.test.mjs`. La distribuzione serve i moduli ES direttamente. `npm run build` resta un alias del controllo sintattico e degli asset PWA. I test HTTP/WS richiedono loopback TCP locale. Il test Art-Net di rete richiede UDP locale e la porta 6454 libera. La frequenza e i tick in ritardo compaiono nel Monitor DMX.
 
 ## Dipendenze e licenze
 

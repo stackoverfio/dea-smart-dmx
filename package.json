@@ -17,6 +17,7 @@
     "password:reset": "node server/reset-password.mjs",
     "test": "node --test",
     "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run lint && npm run typecheck && npm test",
     "lint": "node tools/check.mjs",
     "build": "node tools/check.mjs"
   }

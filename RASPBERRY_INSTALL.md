@@ -98,6 +98,16 @@ Se il faro non risponde, controlla alimentazione del nodo, cavo, universo, indir
 
 ## 6. Prova il cambio cavo e aggiorna
 
+**Dal PC di sviluppo**. A show fermo, con Python 3 e OpenSSH disponibili su Windows, esegui dalla radice del progetto:
+
+```powershell
+.\tools\deploy-pi.ps1
+# Oppure usa un IP, un host o un alias SSH diverso
+.\tools\deploy-pi.ps1 -Target dea@192.168.50.1
+```
+
+Il valore predefinito è `dea@smartdmx.local`. Puoi impostare `SMART_DMX_PI` nella tua sessione PowerShell per usare un’altra destinazione come predefinita. Il comando crea un nuovo pacchetto dai file locali, lo trasferisce con SCP, verifica lo SHA-256 sul Pi ed esegue l’installatore con `--solo-app`. Usa la chiave configurata in SSH e lascia a `sudo` l’eventuale richiesta della password. L’installatore conferma l’aggiornamento dopo la risposta di `/health`. Con `-PackOnly` genera i file in `dist` dal PC.
+
 A show fermo, scollega il cavo dal nodo e collega il Raspberry al router. Attendi l'assegnazione DHCP e controlla che `sdmx-update` abbia un IPv4 e una route predefinita:
 
 ```bash

@@ -42,9 +42,7 @@ Su macOS e Linux usa `npm` al posto di `npm.cmd`.
 ## Prima di una pull request
 
 ```powershell
-npm.cmd run lint
-npm.cmd run typecheck
-npm.cmd test
+npm.cmd run check
 ```
 
 Gli stessi controlli girano in automatico su ogni pull request. Aggiungi o aggiorna i test in `test/` per ogni comportamento nuovo. Aggiungi una riga al [CHANGELOG.md](CHANGELOG.md) nella sezione della prossima versione.

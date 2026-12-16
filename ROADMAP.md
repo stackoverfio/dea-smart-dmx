@@ -1,6 +1,14 @@
 # Stato e roadmap
 
-Collaudo Raspberry Pi da fare con nodo e fari reali. Con ripristino attivo, verificare spegnimento e riavvio dall’app, recupero dopo perdita di corrente, nodo scollegato durante l’avvio e annullamento dell’attesa. Controllare pad toggle, blackout e comandi momentanei.
+## Prossimo collaudo
+
+Sul Raspberry Pi con nodo e fari reali, verificare spegnimento e riavvio dall’app, recupero dopo perdita di corrente, nodo scollegato durante l’avvio e annullamento dell’attesa. Controllare pad toggle, blackout e comandi momentanei. Usare [lo script di aggiornamento PowerShell](tools/deploy-pi.ps1) per installare la versione da collaudare.
+
+## Idee da riprendere
+
+- Kiosk su display HDMI o touch e avvio con interfaccia dedicata.
+- Packaging per uso locale su Windows e macOS.
+- Pad MIDI fisici e nuovi ingressi. Riprendere dopo il collaudo della XDJ-XZ già integrata.
 
 ## Implementato e verificabile in locale
 
