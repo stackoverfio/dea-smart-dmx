@@ -12,6 +12,9 @@ if [[ -z "$node_bin" || "$node_bin" != /usr/* ]]; then
   exit 1
 fi
 "$node_bin" -e 'const [major,minor]=process.versions.node.split(".").map(Number); if(major!==24 || minor<14) process.exit(1); require("node:sqlite")'
+source "$src/deploy/service-health.sh"
+exec 8>/run/lock/smart-dmx-install.lock
+flock -n 8 || { echo 'Installazione già in corso.' >&2; exit 1; }
 if ! getent group smart-dmx > /dev/null; then
   groupadd --system smart-dmx
 fi
@@ -24,18 +27,53 @@ app=/opt/smart-dmx
 stage="$app.new"
 previous="$app.previous"
 swapped=no
+had_service=no
+if systemctl cat smart-dmx.service >/dev/null 2>&1; then had_service=yes; fi
+backup=''
+db_saved=no
+data=/var/lib/smart-dmx
+old_env="$(systemctl show --property=Environment --value smart-dmx.service 2>/dev/null || true)"
+if [[ "$old_env" =~ (^|[[:space:]])DMX_DATA=(/[^[:space:]]+) ]]; then data="${BASH_REMATCH[2]}"; fi
+transaction="$(mktemp -d)"
+files=(/usr/local/sbin/smart-dmx-aggiorna /usr/local/sbin/smart-dmx-annuncia-djlink
+  /usr/local/bin/smart-dmx-midi-xz /usr/local/sbin/smart-dmx-prepara-djlink
+  /etc/systemd/system/smart-dmx.service /etc/systemd/system/smart-dmx-ota.service
+  /etc/systemd/system/smart-dmx-ota.path /etc/systemd/system/smart-dmx-djlink.socket
+  /etc/systemd/system/smart-dmx-djlink@.service /etc/systemd/system/smart-dmx-djlink-prepare@.service)
+db_files=(controller.sqlite controller.sqlite-wal controller.sqlite-shm)
 rollback() {
   local status=$?
   if [[ "$status" != 0 ]]; then
+    set +e
     echo 'Installazione non riuscita: ripristino della versione precedente.' >&2
-    if [[ "$swapped" == yes && -d "$previous" ]]; then
-      rm -rf -- "$app"
-      mv -- "$previous" "$app"
+    if [[ "$swapped" == yes ]]; then
+      systemctl stop smart-dmx
+      if [[ -d "$previous" ]]; then
+        rm -rf -- "$app"
+        mv -- "$previous" "$app"
+      elif [[ "$had_service" == no ]]; then
+        systemctl disable --now smart-dmx smart-dmx-djlink.socket smart-dmx-ota.path
+        rm -rf -- "$app"
+      fi
+      for file in "${files[@]}"; do
+        if [[ -e "$transaction/${file##*/}" || -L "$transaction/${file##*/}" ]]; then
+          cp -a -- "$transaction/${file##*/}" "$file"
+        else
+          rm -f -- "$file"
+        fi
+      done
+      if [[ "$db_saved" == yes ]]; then
+        for file in "${db_files[@]}"; do
+          rm -f -- "$data/$file"
+          if [[ -f "$backup/$file" ]]; then cp -a -- "$backup/$file" "$data/$file"; fi
+        done
+      fi
     fi
     rm -rf -- "$stage"
     systemctl daemon-reload 2>/dev/null || true
-    systemctl start smart-dmx 2>/dev/null || true
+    if [[ "$had_service" == yes ]]; then systemctl start smart-dmx; fi
   fi
+  rm -rf -- "$transaction"
   exit "$status"
 }
 trap rollback EXIT
@@ -46,17 +84,28 @@ install -d -m 755 "$stage" "$stage/deploy"
 cp -R "$src/server" "$src/public" "$stage/"
 install -m 644 "$src/package.json" "$stage/package.json"
 install -m 644 "$src/deploy/djlink-capture.py" "$src/deploy/ota-install.mjs" "$stage/deploy/"
-systemctl stop smart-dmx 2>/dev/null || true
+for file in "${files[@]}"; do
+  if [[ -e "$file" || -L "$file" ]]; then cp -a -- "$file" "$transaction/${file##*/}"; fi
+done
+if [[ "$had_service" == yes ]]; then
+  systemctl stop smart-dmx
+  backup="$(mktemp -d "/var/backups/smart-dmx-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
+  for file in "${db_files[@]}"; do
+    if [[ -f "$data/$file" ]]; then cp -a -- "$data/$file" "$backup/$file"; fi
+  done
+  db_saved=yes
+fi
 rm -rf -- "$previous"
-if [[ -d "$app" ]]; then mv -- "$app" "$previous"; fi
 swapped=yes
+if [[ -d "$app" ]]; then mv -- "$app" "$previous"; fi
 mv -- "$stage" "$app"
 install -m 755 "$src/deploy/maintenance-update.sh" /usr/local/sbin/smart-dmx-aggiorna
 install -m 755 "$src/deploy/djlink-announce.py" /usr/local/sbin/smart-dmx-annuncia-djlink
 install -m 755 "$src/deploy/midi-xz.py" /usr/local/bin/smart-dmx-midi-xz
 install -m 644 "$src/deploy/smart-dmx-ota.path" /etc/systemd/system/
 sed "s|@NODE@|$node_bin|g" "$src/deploy/smart-dmx-ota.service" > /etc/systemd/system/smart-dmx-ota.service
-install -m 644 "$src/deploy/smart-dmx-djlink.socket" "$src/deploy/smart-dmx-djlink@.service" /etc/systemd/system/
+install -m 644 "$src/deploy/smart-dmx-djlink.socket" "$src/deploy/smart-dmx-djlink@.service" \
+  "$src/deploy/smart-dmx-djlink-prepare@.service" /etc/systemd/system/
 install -m 755 "$src/deploy/djlink-prepare.sh" /usr/local/sbin/smart-dmx-prepara-djlink
 sed "s|@NODE@|$node_bin|g" "$src/deploy/smart-dmx.service" > /etc/systemd/system/smart-dmx.service
 systemctl daemon-reload
@@ -66,4 +115,8 @@ else
   echo 'Per Pro DJ Link serve /usr/bin/python3. Vedi la guida XDJ-XZ.' >&2
 fi
 systemctl enable --now smart-dmx
+if ! wait_service_health "$node_bin"; then
+  echo 'Il controller aggiornato non risponde a /health.' >&2
+  exit 1
+fi
 systemctl enable --now smart-dmx-ota.path

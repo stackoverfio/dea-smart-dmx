@@ -90,42 +90,8 @@ else
 fi
 PATH="$(dirname -- "$node_bin"):$PATH" bash "$entry"
 
-service_env="$(systemctl show --property=Environment --value smart-dmx.service)"
-scheme=http
-port=8080
-bind_address=127.0.0.1
-listen_address=127.0.0.1
-if [[ "$service_env" == *DMX_TLS_CERT=* && "$service_env" == *DMX_TLS_KEY=* ]]; then scheme=https; fi
-if [[ "$service_env" =~ (^|[[:space:]])DMX_PORT=([0-9]+)($|[[:space:]]) ]]; then port="${BASH_REMATCH[2]}"; fi
-if [[ "$service_env" =~ (^|[[:space:]])DMX_HOST=([^[:space:]]+)($|[[:space:]]) ]]; then
-  listen_address="${BASH_REMATCH[2]}"
-  case "$listen_address" in
-    '0.0.0.0') ;;
-    '::') bind_address='::1' ;;
-    *) bind_address="$listen_address" ;;
-  esac
-fi
-
-ready=false
-for attempt in {1..20}; do
-  if "$node_bin" -e '
-    const [protocol,hostname,port]=process.argv.slice(1)
-    const request=require(protocol).get({hostname,port,path:"/health",timeout:700,rejectUnauthorized:false},res=>{
-      res.resume()
-      res.on("end",()=>process.exit(res.statusCode===200?0:1))
-    })
-    request.on("timeout",()=>request.destroy())
-    request.on("error",()=>process.exit(1))
-  ' "$scheme" "$bind_address" "$port"; then
-    ready=true
-    break
-  fi
-  sleep .5
-done
-if [[ "$ready" != true ]]; then
-  systemctl status smart-dmx.service --no-pager || true
-  fail 'Il controller non risponde ancora. Controlla: sudo journalctl -u smart-dmx -n 40 --no-pager'
-fi
+source "$project/deploy/service-health.sh"
+read_service_endpoint
 printf '\nApri dal browser sulla stessa rete: %s://%s.local:%s\n' "$scheme" "$(hostname -s)" "$port"
 printf 'Indirizzi del Raspberry: %s\n' "$(hostname -I)"
 printf '%s\n' 'Per leggere la chiave di accesso: sudo cat /var/lib/smart-dmx/access-key'

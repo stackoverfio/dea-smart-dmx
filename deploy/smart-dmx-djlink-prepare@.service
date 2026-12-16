@@ -1,0 +1,6 @@
+[Unit]
+Description=Prepara l’adattatore Pro DJ Link %I in sola ricezione
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/smart-dmx-prepara-djlink --avvio %i
