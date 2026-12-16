@@ -63,6 +63,7 @@ test('HTTP e WS: accesso, due client, riconnessione, fumo interrotto e persisten
       const events=[]
       ws.addEventListener('message',e=>events.push(JSON.parse(e.data)))
       const hello=await waitFor(()=>events.find(e=>e.type==='hello')?.value)
+      assert.equal(hello.version,JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version)
       return {ws,events,id:hello.id}
     }
     const a=await web(),b=await web()

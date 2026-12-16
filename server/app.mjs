@@ -16,7 +16,7 @@ import { fixturesFromPlan, planPatch } from './patch.mjs'
 import { updatePatchDefaults } from './patch-defaults.mjs'
 import { HostMonitor, djLinkAdapter } from './host-monitor.mjs'
 import { PioneerMidi } from './pioneer-midi.mjs'
-import { OtaController } from './ota.mjs'
+import { installedVersion, OtaController } from './ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
 import { SessionStore, SESSION_DAYS, MAX_SESSIONS, publicId } from './sessions.mjs'
 import { recoveryForBoot } from './show-recovery.mjs'
@@ -35,7 +35,7 @@ const storage=openStorage(resolve(data,'controller.sqlite'))
 let {config,revision}=storage.load()
 updatePatchDefaults(config)
 const log=(event,extras={})=>console.log(JSON.stringify({time:new Date().toISOString(),event,...extras}))
-const sessions=new SessionStore(storage), clients=new Map(), pending=new Map(), limits=new Map()
+const sessions=new SessionStore(storage), clients=new Map(), pending=new Map(), limits=new Map(), clientLogs=new Map()
 const currentPasswordHash=()=>storage.password()?.hash??null
 let knownPasswordHash=currentPasswordHash()
 const authStatus=()=>({passwordConfigured:currentPasswordHash()!==null})
@@ -289,6 +289,18 @@ async function handle(req,res) {
     }
     const session=signed(req)
     if(!session){json(res,401,{error:'Accesso richiesto'});return}
+    if(path==='/api/client-log' && method==='POST'){
+      // Diagnostica dai dispositivi (errori dell'interfaccia, chiusure del WebSocket) nel journal del Pi.
+      const input=await body(req,2048)
+      const now=Date.now(), last=clientLogs.get(session)??{at:now,count:0}
+      if(now-last.at>60000){last.at=now;last.count=0}
+      if(++last.count<=20){
+        clientLogs.set(session,last)
+        log('client',{session:session.slice(0,8),ip:req.socket.remoteAddress,kind:String(input?.kind??'').slice(0,40),
+          detail:String(input?.detail??'').slice(0,600),agent:String(req.headers['user-agent']??'').slice(0,160)})
+      }
+      json(res,200,{ok:true});return
+    }
     if(path==='/api/auth/password' && method==='PUT'){
       const {current,password}=await body(req,4096)
       requireThat(validPassword(password),'Usa una password da 12 a 128 caratteri')
@@ -551,12 +563,17 @@ server.on('upgrade',(req,socket,head)=>{
   // Node rimuove il gestore errori del server dal socket in upgrade: senza questo un reset del client fa uscire il processo.
   socket.on('error',()=>socket.destroy())
   const session=signed(req)
-  if(req.url!=='/ws'||!session||!allowedOrigin(req)||clients.size>=32){
+  const refused=req.url!=='/ws'?'url':!session?'session':!allowedOrigin(req)?'origin':clients.size>=32?'clients':''
+  if(refused){
+    log('ws_refused',{reason:refused,ip:req.socket.remoteAddress,origin:String(req.headers.origin??'').slice(0,80),
+      host:String(req.headers.host??'').slice(0,80),clients:clients.size,agent:String(req.headers['user-agent']??'').slice(0,160)})
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return
   }
+  const opened=Date.now()
   const id=randomBytes(18).toString('base64url')
   const client={session,socket:null,monitor:false}
-  const ws=upgrade(req,socket,head,()=>{
+  const ws=upgrade(req,socket,head,reason=>{
+    log('ws_closed',{ip:req.socket.remoteAddress,session:session.slice(0,8),reason,ms:Date.now()-opened,sent:/** @type {any} */(socket).bytesWritten,received:/** @type {any} */(socket).bytesRead})
     clients.delete(id)
     if(!shutting) worker.postMessage({type:'release',client:id})
   },message=>{
@@ -565,11 +582,14 @@ server.on('upgrade',(req,socket,head)=>{
     if(client.monitor&&client.socket)client.socket.send(JSON.stringify({type:'dmxFrames',value:dmxFrames()}),true)
     return true
   })
-  if(!ws)return
+  if(!ws){log('ws_refused',{reason:'handshake',ip:req.socket.remoteAddress});return}
   client.socket=ws
   clients.set(id,client)
-  ws.send(JSON.stringify({type:'hello',value:{id,...snapshot(),status:latest,host:hostMonitor.reading,
-    pioneerMidi:midi.snapshot(),updates:ota.status()}}))
+  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,...snapshot(),status:latest,host:hostMonitor.reading,
+    pioneerMidi:midi.snapshot(),updates:ota.status()}})
+  ws.send(hello)
+  log('ws_open',{ip:req.socket.remoteAddress,session:session.slice(0,8),clients:clients.size,hello:Buffer.byteLength(hello),
+    agent:String(req.headers['user-agent']??'').slice(0,160)})
 })
 const port=Number(process.env.DMX_PORT??8080), host=process.env.DMX_HOST??'127.0.0.1'
 server.listen(port,host,()=>{

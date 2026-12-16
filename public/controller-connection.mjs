@@ -14,6 +14,16 @@ export async function api(url,method='GET',payload=undefined,timeout=10000){
   return json
 }
 
+// Invia al Pi una riga di diagnostica (finisce nel journal di smart-dmx). Non blocca e non segnala errori.
+let reports=0
+export function report(kind,detail){
+  if(++reports>60)return
+  try{
+    void fetch('/api/client-log',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+      body:JSON.stringify({kind,detail:String(detail).slice(0,600)})}).catch(()=>{})
+  }catch{}
+}
+
 export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onExpired}){
   const overlay=$('#connection-overlay')
   const title=$('#connection-title')
@@ -28,16 +38,17 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
     if(title)title.textContent=state.connected?'Connessione persa':'Connessione al controller'
     if(overlay instanceof HTMLDialogElement&&!overlay.open)overlay.showModal()
   }
-  function closeSocket(){
+  function closeSocket(why=''){
     const current=socket
     socket=null
     if(!current)return
+    if(current.readyState<=WebSocket.OPEN)report('ws_close_local',why+' · stato '+current.readyState)
     current.onmessage=current.onclose=null
     if(current.readyState<=WebSocket.OPEN)current.close()
   }
   function pause(){
     clearTimeout(retryTimer)
-    closeSocket()
+    closeSocket('pausa')
     state.client=null
     state.online=false
     updateOverlay()
@@ -45,7 +56,7 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   function lost(current){
     if(current!==socket)return
     if(document.hidden){pause();return}
-    closeSocket()
+    closeSocket('persa')
     state.client=null
     state.online=false
     onDisconnect()
@@ -53,20 +64,29 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   }
   function start(){
     clearTimeout(retryTimer)
-    closeSocket()
+    closeSocket('nuovo avvio')
     const protocol=location.protocol==='https:'?'wss:':'ws:'
     const current=new WebSocket(protocol+'//'+location.host+'/ws')
+    const opened=Date.now()
+    let messages=0
     socket=current
     lastMessage=Date.now()
     updateOverlay()
     current.onmessage=event=>{
       if(current!==socket)return
       lastMessage=Date.now()
-      const {type,value}=JSON.parse(event.data)
+      messages++
+      let type,value
+      try{({type,value}=JSON.parse(event.data))}
+      catch(error){report('ws_parse',(error?.message??error)+' · '+String(event.data?.length??'?')+' caratteri');return}
       if(type==='hello')reconnects=0
       onMessage(type,value)
     }
-    current.onclose=()=>lost(current)
+    current.onclose=event=>{
+      report('ws_close','code '+event.code+' '+(event.reason||'')+' clean '+event.wasClean+
+        ' dopo '+(Date.now()-opened)+' ms, messaggi '+messages+', attuale '+(current===socket))
+      lost(current)
+    }
   }
   function scheduleRetry(){
     clearTimeout(retryTimer)
@@ -83,6 +103,7 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
       if(!socket&&!document.hidden){onConfig(config);start()}
     }catch(error){
       if(error.status===401){onExpired();return}
+      report('retry',error?.stack??error?.message??error)
       scheduleRetry()
     }finally{retrying=false}
   }
@@ -95,12 +116,30 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   function checkSocket(){
     if(!socket||!state.config||document.hidden)return
     const silence=Date.now()-lastMessage
-    if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000)lost(socket)
+    // Safari 26 (bug WebKit 308073): un WebSocket verso la LAN può restare in CONNECTING per sempre
+    // finché la pagina non viene ricaricata. Dopo 8 s si ricarica, al massimo una volta ogni 30 s.
+    if(socket.readyState===WebSocket.CONNECTING&&silence>8000&&reloadAllowed()){
+      report('ws_stuck_reload','silenzio '+silence+' ms')
+      location.reload()
+      return
+    }
+    if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000){
+      report('ws_silence','stato '+socket.readyState+', silenzio '+silence+' ms')
+      lost(socket)
+    }
   }
   function visible(){
     if(!socket){resume();return}
     lastMessage=Math.min(lastMessage,Date.now()-9000)
     checkSocket()
+  }
+  function reloadAllowed(){
+    try{
+      const last=Number(sessionStorage.getItem('smart-dmx-ws-reload'))||0
+      if(Date.now()-last<30000)return false
+      sessionStorage.setItem('smart-dmx-ws-reload',String(Date.now()))
+      return true
+    }catch{return false}
   }
   function send(message){
     if(socket?.readyState===WebSocket.OPEN)socket.send(message)
