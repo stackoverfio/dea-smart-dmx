@@ -3,7 +3,7 @@ import { liveView, scopedLayer, updateLive, getGroupColorDraft } from './live.mj
 import { effectColorSlots, paletteEffects, replacePalette } from './color-palette.mjs'
 import { liveV2View, updateLiveV2, padEntryKeys, padReady, padShortcutLabel } from './live-v2.mjs'
 import { beamPreviewView, updateBeamPreview } from './beam-preview.mjs'
-import { showMenu, showsView } from './shows.mjs'
+import { liveLoadable, showMenu, showsView } from './shows.mjs'
 import { blankWizardItem, wizardHeads } from './show-wizard.mjs'
 import { djLinkDefaults } from './djlink-settings.mjs'
 import { updatePioneerSettings } from './pioneer-settings.mjs'
@@ -34,7 +34,7 @@ const brandName='DEA SMART DMX'
 const brandMark='<img class="brand-mark" src="/icon.svg" width="40" height="40" alt="">'
 const brandContent=brandMark+'<div class="brand-name"><strong>DEA</strong><span>SMART DMX</span></div>'
 const app=$('#app')
-const s={page:'live',groups:['all'],online:false,connected:false,config:null,revision:0,client:null,desk:{view:'live',revision:-1}}
+const s={page:'live',groups:['all'],online:false,connected:false,config:null,revision:0,client:null,desk:{view:'live',revision:-1},liveShows:/** @type {string[]} */([])}
 s.sidebarCollapsed=matchMedia('(max-width:690px)').matches
 try {
   const saved=localStorage.getItem('smart-dmx-sidebar')
@@ -79,6 +79,7 @@ function applyDesk(value,authoritative=false){
 function applyConfig(data) {
   if(s.config&&data.revision<s.revision)return
   s.hostControls=data.hostControls
+  s.liveShows=data.liveShows??[]
   applyDesk(data.desk)
   if(s.config?.active!==data.config.active){
     releaseCalibration()
@@ -296,7 +297,7 @@ function updateTelemetry() {
   if(!s.config||!$('#mode-label'))return
   const t=s.status
   const mode=t?.net.mode==='live'
-  $$('[data-show-load]').forEach(button=>{button.disabled=mode||!s.online})
+  $$('[data-show-load]').forEach(button=>{button.disabled=!s.online||mode&&!liveLoadable(s,button.dataset.value??'')})
   const showMenuStatus=$('#show-menu-status')
   if(showMenuStatus)showMenuStatus.hidden=!mode
   const wizardFinish=$('[data-act=wizard-finish]')
@@ -1317,7 +1318,11 @@ const actions={
   'wizard-stage-select':id=>{s.showWizard.selected=id;render();$('[data-stage][aria-pressed=true]')?.focus({preventScroll:true})},
   'show-new':()=>showAction('new',{name:$('[data-field=show-name]').value},'Show vuoto creato'),
   'show-copy':()=>showAction('copy',{name:$('[data-field=show-name]').value},'Copia dello show salvata'),
-  'show-load':id=>showAction('load',{id},'Show caricato in blackout')
+  'show-load':id=>{
+    const live=s.status?.net.mode==='live'
+    if(live&&!confirm('Passare allo show «'+(s.config.projects[id]?.name??'')+'» con Art-Net acceso? Le luci sfumano in 2 secondi.'))return
+    return showAction('load',{id},live?'Show caricato con dissolvenza':'Show caricato in blackout')
+  }
 }
 async function change(el) {
   const key=el.dataset.field

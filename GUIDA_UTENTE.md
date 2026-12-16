@@ -170,7 +170,7 @@ Il controller non analizza l’audio: senza console il tempo è quello impostato
 5. Tocca l’interruttore **Art-Net** in fondo alla barra laterale e conferma. La trasmissione parte in **blackout**.
 6. Rilascia il blackout e alza il master gradualmente, controllando ogni gruppo.
 
-Mentre trasmetti, patch, profili, limiti e rete sono bloccati per sicurezza. Per modificarli torna in simulazione con lo stesso interruttore.
+Mentre trasmetti restano bloccati per sicurezza solo patch, profili usati dal patch, limiti assoluti e destinazione Art-Net: per modificarli torna in simulazione con lo stesso interruttore. Tutto il resto (durata e pausa del fumo, libreria fixture, gruppi, pad) si modifica anche dal vivo. Puoi anche passare a un altro show con dissolvenza di 2 secondi, se usa lo stesso patch e la stessa destinazione Art-Net.
 
 ## 13. Impostazioni
 

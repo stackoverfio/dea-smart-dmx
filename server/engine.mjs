@@ -11,6 +11,7 @@ const dedicatedColors={
   uv:{name:'UV',rgb:[.55,.18,1],components:[0,0,0,0,0,1]}
 }
 const interpolate = (a,b,t) => b.map((v,i)=>a[i]+(v-a[i])*t)
+export const SHOW_FADE_MS=2000
 export class Engine {
   constructor(config, now) {
     this.projectId=config.active
@@ -112,7 +113,8 @@ export class Engine {
     if(!old||changed||restore||
       JSON.stringify([old.patch,old.groups,old.base,old.smart,old.music,old.settings,previousProfiles])!==
       JSON.stringify([this.project.patch,this.project.groups,this.project.base,this.project.smart,this.project.music,this.project.settings,config.fixtures])){
-      this.transition(now,450)
+      // Cambio o ricarica di uno show: dissolvenza lunga, anche con Art-Net acceso.
+      this.transition(now,old&&(changed||restore)?SHOW_FADE_MS:450)
     }
   }
   transition(now,duration,onlyColor=false,padScopes=null) {
