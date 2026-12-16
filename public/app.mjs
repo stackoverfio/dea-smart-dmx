@@ -114,12 +114,42 @@ async function mutate(fn) {
   render()
 }
 function renderLogin(message='') {
+  $('#connection-overlay')?.close()
   app.innerHTML='<div class="login"><div class="login-panel"><div class="brand">'+brandContent+'</div><h1>Apri il controller</h1>'+
     '<p>Accedi con la tua password o con la chiave generata dal server.</p><form id="login-form"><label class="field"><span>Password o chiave del server</span>'+
     '<input type="password" name="key" autocomplete="current-password" required></label>'+
     '<button class="primary" type="submit">Accedi '+icon('right',17)+'</button></form><p id="login-error" role="status">'+e(message)+'</p></div></div>'
 }
-let lastSocketMessage=0, reconnects=0
+let lastSocketMessage=0, reconnects=0, reconnectRequest=false
+function updateConnectionOverlay(){
+  const overlay=$('#connection-overlay')
+  if(!(overlay instanceof HTMLDialogElement))return
+  if(!s.config||s.online||document.hidden){
+    if(overlay.open)overlay.close()
+    return
+  }
+  $('#connection-title').textContent=s.connected?'Connessione persa':'Connessione al controller'
+  if(!overlay.open)overlay.showModal()
+}
+function scheduleReconnect(){
+  clearTimeout(retry)
+  if(document.hidden)return
+  const delay=Math.min(5000,1000*2**Math.min(reconnects++,3))
+  retry=setTimeout(retryConnection,delay)
+}
+async function retryConnection(){
+  if(!s.config||s.online||document.hidden||socket||reconnectRequest)return
+  clearTimeout(retry)
+  reconnectRequest=true
+  updateConnectionOverlay()
+  try{
+    const config=await api('/api/config','GET',undefined,3000)
+    if(!socket&&!document.hidden){applyConfig(config);connect()}
+  }catch(err){
+    if(err.status===401){s.config=null;renderLogin('Sessione terminata.');return}
+    scheduleReconnect()
+  }finally{reconnectRequest=false}
+}
 function connect() {
   clearTimeout(retry)
   if(socket){
@@ -128,6 +158,7 @@ function connect() {
     if(previous.readyState<=WebSocket.OPEN)previous.close()
   }
   socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws')
+  updateConnectionOverlay()
   lastSocketMessage=Date.now()
   const current=socket
   socket.onmessage=event=>{
@@ -138,6 +169,7 @@ function connect() {
       reconnects=0
       s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
       s.pioneerMidi=value.pioneerMidi
+      current.send(s.page==='simulator'?'dmx:1':'dmx:0')
       applyDesk(value.desk,true)
       applyConfig(value); render()
     }
@@ -152,6 +184,7 @@ function connect() {
       s.pioneerMidi=value
       if(s.page==='settings')updatePioneerSettings(s)
     }
+    if(type==='dmxFrames'&&s.page==='simulator'){s.dmxFrames=value;updatePages(s)}
     if(type==='updates'){
       const previous=s.updates?.release?.tag
       s.updates=value
@@ -198,17 +231,14 @@ function socketLost(current){
   if(current!==socket)return
   if(document.hidden){pauseSocket();return}
   current.onmessage=current.onclose=null
+  socket=null
+  if(current.readyState<=WebSocket.OPEN)current.close()
   s.client=null;s.online=false
+  colorEditor?.close()
   updateHostView(s)
   releaseCalibration()
   releaseHold(false);releasePadPresses(false);updateTelemetry()
-  clearTimeout(retry)
-  const delay=Math.min(5000,1000*2**Math.min(reconnects++,3))
-  retry=setTimeout(()=>safe(async()=>{
-    if(document.hidden)return
-    try{applyConfig(await api('/api/config'));connect()}
-    catch(err){if(err.status===401){s.config=null;renderLogin('Sessione terminata.');return}retry=setTimeout(connect,delay)}
-  }),delay)
+  scheduleReconnect()
 }
 // Su iPad un socket può morire senza evento close (cambio Wi-Fi, risveglio): lo stato arriva ogni 90 ms,
 // quindi un silenzio di 10 s, o di 15 s durante la connessione, indica un collegamento perso. Soglie più
@@ -217,9 +247,7 @@ function checkSocket(){
   if(!socket||!s.config||document.hidden)return
   const silence=Date.now()-lastSocketMessage
   if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000){
-    const dead=socket
-    socketLost(dead)
-    try{dead.close()}catch{}
+    socketLost(socket)
   }
 }
 setInterval(checkSocket,1000)
@@ -235,6 +263,8 @@ function route() {
   $('#show-menu')?.removeAttribute('open')
   const hash=location.hash.slice(1)
   s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live'
+  if(s.page!=='simulator')s.dmxFrames=null
+  if(socket?.readyState===WebSocket.OPEN)socket.send(s.page==='simulator'?'dmx:1':'dmx:0')
   document.title=isLiveView()?deskName(s.page)+' — '+brandName:s.page==='livesim'?'LiveSim — '+brandName:brandName
   draftRevision=undefined
   if(s.page!=='live2'){s.padEdit=null;s.padEditMode=false}
@@ -299,6 +329,7 @@ function render() {
   updateTelemetry()
 }
 function updateTelemetry() {
+  updateConnectionOverlay()
   renderUpdateStatus(s)
   renderDevices(s)
   if(!s.config||!$('#mode-label'))return
@@ -1863,6 +1894,7 @@ app.addEventListener('keydown',ev=>{
 const padKey=ev=>ev.key===' '||ev.key==='Spacebar'||ev.code==='Space'?'Space':ev.key.toUpperCase()
 const padKeyId=ev=>'pad-key:'+((ev.code&&ev.code!=='Unidentified')?ev.code:padKey(ev))
 window.addEventListener('keydown',ev=>{
+  if(!s.online)return
   if(ev.key==='Escape'&&s.showWizard?.testing&&!ev.repeat){
     ev.preventDefault()
     safe(async()=>{await stopWizardTest();render()})
@@ -1941,20 +1973,19 @@ window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releas
 // inviato a un dispositivo che nessuno guarda. La sessione resta valida e al ritorno l'app si ricollega da sola.
 function pauseSocket(){
   clearTimeout(retry)
-  if(!socket)return
   const current=socket
   socket=null
-  current.onmessage=current.onclose=null
-  if(current.readyState<=WebSocket.OPEN)current.close()
+  if(current){
+    current.onmessage=current.onclose=null
+    if(current.readyState<=WebSocket.OPEN)current.close()
+  }
   s.client=null;s.online=false
+  updateConnectionOverlay()
 }
 function resumeSocket(){
   if(socket||!s.config||document.hidden)return
   reconnects=0
-  safe(async()=>{
-    try{applyConfig(await api('/api/config'));if(!socket&&!document.hidden)connect()}
-    catch(err){if(err.status===401){s.config=null;renderLogin('Sessione terminata.');return}clearTimeout(retry);retry=setTimeout(resumeSocket,2000)}
-  })
+  void retryConnection()
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest();pauseSocket()}
@@ -1968,8 +1999,9 @@ let loadRetry,loadAttempts=0
 async function load(){
   clearTimeout(loadRetry)
   try{
-    const data=await api('/api/config');applyConfig(data)
-    s.status=await api('/api/status')
+    const [data,status]=await Promise.all([api('/api/config'),api('/api/status?frames=0')])
+    applyConfig(data)
+    s.status=status
     s.universe=sortedUnique(p().patch.map(v=>v.universe))[0]
     loadAttempts=0
     route();connect()
@@ -1988,6 +2020,9 @@ function renderUnreachable(){
     '<button type="button" class="primary" id="retry-load">Riprova ora</button></div></div>'
   $('#retry-load')?.addEventListener('click',()=>{loadAttempts=0;load()})
 }
-window.addEventListener('online',()=>{if(!s.config){loadAttempts=0;load()}})
+$('#connection-overlay')?.addEventListener('cancel',ev=>ev.preventDefault())
+$('#connection-retry')?.addEventListener('click',()=>{reconnects=0;void retryConnection()})
+window.addEventListener('offline',()=>{if(socket)socketLost(socket)})
+window.addEventListener('online',()=>{if(!s.config){loadAttempts=0;load()}else void retryConnection()})
 load()
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{})

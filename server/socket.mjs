@@ -9,7 +9,7 @@ function frame(op,payload) {
   if(head.length===10) head.writeBigUInt64BE(BigInt(size),2)
   return Buffer.concat([head,payload])
 }
-export function upgrade(req,socket,head,onClose) {
+export function upgrade(req,socket,head,onClose,onMessage) {
   if(!socket.listenerCount('error'))socket.on('error',()=>socket.destroy())
   const key=req.headers['sec-websocket-key']
   if(req.method!=='GET'||req.headers['sec-websocket-version']!=='13'||req.headers.upgrade?.toLowerCase()!=='websocket'||
@@ -22,6 +22,7 @@ export function upgrade(req,socket,head,onClose) {
   socket.setNoDelay(true)
   let buffer=Buffer.alloc(0)
   let lastPong=Date.now()
+  let latest=null
   const send=(op,data,droppable=false)=>{
     if(socket.destroyed)return
     // Lo stato si rigenera ogni 90 ms: se il client non sta smaltendo i dati (Wi-Fi lento o connessione
@@ -35,13 +36,20 @@ export function upgrade(req,socket,head,onClose) {
     data.writeUInt16BE(code)
     if(!socket.destroyed) socket.end(frame(8,data))
   }
+  const flushLatest=()=>{
+    if(latest&&socket.writableLength<32_000){
+      send(1,latest,true)
+      latest=null
+    }
+  }
   const read=data=>{
     if(buffer.length+data.length>8192){close(1009);return}
     buffer=Buffer.concat([buffer,data])
     while(buffer.length>=2){
       const op=buffer[0]&15
       const length=buffer[1]&127
-      if((buffer[0]&0xf0)!==0x80 || !(buffer[1]&128) || length>125 || ![8,9,10].includes(op)){
+      if((buffer[0]&0xf0)!==0x80 || !(buffer[1]&128) || length>125 ||
+          !([8,9,10].includes(op)||op===1&&onMessage)){
         close(1003)
         return
       }
@@ -52,9 +60,11 @@ export function upgrade(req,socket,head,onClose) {
       if(op===8){close();return}
       if(op===9) send(10,payload)
       if(op===10) lastPong=Date.now()
+      if(op===1 && !onMessage(payload.toString('utf8'))){close(1003);return}
     }
   }
   socket.on('data',read)
+  socket.on('drain',flushLatest)
   socket.on('error',()=>socket.destroy())
   const ping=setInterval(()=>{
     if(Date.now()-lastPong>12000) socket.destroy()
@@ -62,5 +72,9 @@ export function upgrade(req,socket,head,onClose) {
   },5000)
   socket.once('close',()=>{clearInterval(ping);onClose()})
   if(head.length) read(head)
-  return {send:(data,droppable=false)=>send(1,Buffer.from(data),droppable),close}
+  return {
+    send(data,droppable=false){flushLatest();send(1,Buffer.from(data),droppable)},
+    sendLatest(data){latest=Buffer.from(data);flushLatest()},
+    close
+  }
 }

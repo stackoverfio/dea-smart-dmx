@@ -95,11 +95,16 @@ async function body(req,maxBytes=4*1024*1024) {
   return JSON.parse(Buffer.concat(parts).toString('utf8'))
 }
 let lastStatus=performance.now(), latest=null, live=false, shutting=false, serial=0, modeChange=false
+let latestFrames=new Map()
+const dmxFrames=()=>Object.fromEntries([...latestFrames].map(([universe,slots])=>[universe,Array.from(slots)]))
 let desk={view:'live',revision:0}
 // Solo status e host si possono perdere: il successivo li sostituisce. Gli altri messaggi chiudono un client troppo lento.
 const push=(type,value)=>{
   const wire=JSON.stringify({type,value}), droppable=type==='status'||type==='host'
-  for(const c of clients.values()) c.socket.send(wire,droppable)
+  for(const c of clients.values()){
+    if(type==='pioneerMidi')c.socket.sendLatest(wire)
+    else c.socket.send(wire,droppable)
+  }
 }
 function refreshSessions(now=Date.now()) {
   const hash=currentPasswordHash()
@@ -161,10 +166,16 @@ sampleHost()
 worker.on('message',m=>{
   if(m.type==='status'){
     latest=m.data
+    latestFrames=m.frames
     // Lo stato Live segue il worker: un timeout sul comando di modalità non deve far credere di essere in simulazione.
     if(!modeChange)live=m.data.net?.mode==='live'
     lastStatus=performance.now()
     push('status',latest)
+    const monitors=[...clients.values()].filter(client=>client.monitor)
+    if(monitors.length){
+      const wire=JSON.stringify({type:'dmxFrames',value:dmxFrames()})
+      for(const client of monitors)client.socket.send(wire,true)
+    }
   } else if(m.type==='fault'){
     log('engine_fault',{message:m.message,count:m.count,stack:m.stack})
   } else if(m.type==='result'){
@@ -325,7 +336,11 @@ async function handle(req,res) {
       const profiles=config.fixtures.filter(p=>project.patch.some(f=>f.profile===p.id)).map(({id,demo,modes})=>({id,demo,modes}))
       json(res,200,await dispatch({type:'wizardTest',action:input.action,project,profiles,point:input.point},input.client));return
     }
-    if(path==='/api/status' && method==='GET'){json(res,200,latest);return}
+    if(path==='/api/status' && method==='GET'){
+      json(res,200,latest&&new URL(req.url,'http://local').searchParams.get('frames')!=='0'?
+        {...latest,frames:dmxFrames()}:latest)
+      return
+    }
     if(path==='/api/live-desk' && method==='PUT'){
       const input=await body(req,4096)
       requireThat(clients.get(input.client)?.session===session,'Connessione del client non valida')
@@ -445,12 +460,19 @@ server.on('upgrade',(req,socket,head)=>{
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return
   }
   const id=randomBytes(18).toString('base64url')
+  const client={session,socket:null,monitor:false}
   const ws=upgrade(req,socket,head,()=>{
     clients.delete(id)
     if(!shutting) worker.postMessage({type:'release',client:id})
+  },message=>{
+    if(message!=='dmx:0'&&message!=='dmx:1')return false
+    client.monitor=message==='dmx:1'
+    if(client.monitor&&client.socket)client.socket.send(JSON.stringify({type:'dmxFrames',value:dmxFrames()}),true)
+    return true
   })
   if(!ws)return
-  clients.set(id,{session,socket:ws})
+  client.socket=ws
+  clients.set(id,client)
   ws.send(JSON.stringify({type:'hello',value:{id,...snapshot(),status:latest,host:hostMonitor.reading,
     pioneerMidi:midi.snapshot(),updates:ota.status()}}))
 })

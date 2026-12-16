@@ -228,7 +228,7 @@ export function updatePages(s) {
   }
   if(s.page==='simulator'){
     const u=s.universe??sortedUnique(p.patch.map(f=>f.universe))[0]
-    const frame=t.frames[u]
+    const frame=s.dmxFrames?.[u]
     document.querySelectorAll('[data-slot]').forEach((el,i)=>{
       const n=frame?.[i]??0
       el.textContent=String(n);el.parentElement.classList.toggle('sending',n>0)

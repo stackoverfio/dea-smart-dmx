@@ -20,5 +20,10 @@
     <div class="brand-name"><strong>DEA</strong><span>SMART DMX</span></div>
   </div><small>Connessione al controller…</small></div></div></main>
   <div id="toast" role="status" hidden></div>
+  <dialog id="connection-overlay" aria-labelledby="connection-title" aria-describedby="connection-detail">
+    <h2 id="connection-title">Connessione persa</h2>
+    <p id="connection-detail">Controlla che il Raspberry Pi sia acceso e di essere collegato alla sua rete. L’app riprova automaticamente.</p>
+    <button id="connection-retry" type="button" class="primary" autofocus>Riprova ora</button>
+  </dialog>
 </body>
 </html>

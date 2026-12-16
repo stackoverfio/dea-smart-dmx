@@ -91,8 +91,8 @@ function tick() {
     try{
       parentPort.postMessage({type:'status',data:{...lastTelemetry,djLink:djLink.status(now),net:transport.status(engine.live),hz,late,
         wizardTest:wizardTest?{active:true,positions:wizardPositions}:null,
-        fault:fault?{message:fault.message,at:fault.at,count:fault.count,active:safeOutput?.until===Infinity}:null,
-        frames:Object.fromEntries([...engine.frames].map(([u,b])=>[u,Array.from(b)]))}})
+        fault:fault?{message:fault.message,at:fault.at,count:fault.count,active:safeOutput?.until===Infinity}:null},
+        frames:engine.frames})
     }catch(error){reportFault(error,now)}
   }
   next+=interval

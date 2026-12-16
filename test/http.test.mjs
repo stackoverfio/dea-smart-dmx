@@ -55,6 +55,14 @@ test('HTTP e WS: accesso, due client, riconnessione, fumo interrotto e persisten
       return {ws,events,id:hello.id}
     }
     const a=await web(),b=await web()
+    a.ws.send('dmx:1')
+    const raw=await waitFor(()=>a.events.find(event=>event.type==='dmxFrames'&&Object.keys(event.value).length))
+    assert.equal(Object.values(raw.value)[0].length,512)
+    assert.ok(b.events.every(event=>event.type!=='dmxFrames'&&
+      (event.type!=='status'||!Object.hasOwn(event.value,'frames'))))
+    a.ws.send('dmx:0')
+    assert.ok((await (await call('/api/status','GET')).json()).frames)
+    assert.equal((await (await call('/api/status?frames=0','GET')).json()).frames,undefined)
     const cmd=(type,props={},client=a.id)=>call('/api/command','POST',{command:{type,...props},client})
     assert.equal((await cmd('blackout',{value:false})).status,200)
     assert.equal((await cmd('smoke',{value:true,fixture:'smoke-1'})).status,200)
