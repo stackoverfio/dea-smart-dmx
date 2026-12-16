@@ -98,7 +98,8 @@ export function liveControls(s,v2=false) {
   const has=(...k)=>channels.some(c=>k.includes(c.kind))
   const smoke=p.patch.filter(f=>getMode(s,f)?.channels.some(c=>c.kind==='smoke'))
   const groups='<section class="live-targets" aria-label="Gruppi da controllare"><div class="live-target-meta"><strong>Gruppi</strong><span>'+
-    target.length+(target.length===1?' apparecchio selezionato':' apparecchi selezionati')+'</span></div>'+
+    target.length+(target.length===1?' apparecchio selezionato':' apparecchi selezionati')+
+    (s.groups.length>1&&!s.groups.includes('all')?' · effetti distribuiti insieme, riga per riga':'')+'</span></div>'+
     '<div class="group-bar"><div class="group-buttons">'+[['all','Tutte le luci'],...p.groups.map(g=>[g.id,g.name])].map(([id,n])=>
       '<button class="live-group" type="button" data-act="group" data-value="'+escape(id)+'" aria-pressed="'+s.groups.includes(id)+'">'+
       icon(id==='all'?'grid':'live',17)+'<span>'+escape(n)+'</span></button>').join('')+'</div>'+

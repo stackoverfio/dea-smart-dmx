@@ -114,6 +114,8 @@ In **Stage** trascina i fari nella posizione reale e premi **Salva posizioni**. 
 
 Le posizioni servono agli effetti spaziali: in **Ordine dei fari** scegli se colore e dimmer scorrono da sinistra a destra, dal fondo al fronte e così via. **Ordine nel patch** usa invece la sequenza del patch. LiveSim usa le stesse posizioni.
 
+Il palco è una griglia di 12 colonne per 8 righe, e i fari nello stesso quadrato contano come un solo punto. Gli ordini da sinistra a destra, da destra a sinistra, dal centro e dall’esterno lavorano **dentro ogni riga**: il faro più a sinistra di ogni riga parte insieme agli altri primi, e tutte le righe girano in parallelo. Gli ordini davanti/dietro fanno un passo per riga. Se selezioni più gruppi e scegli un effetto, i fari di tutti quei gruppi si distribuiscono insieme, come un unico gruppo.
+
 ## 8. Live: suonare le luci con i pad
 
 Live è la pagina per la serata: due banchi da 16 pad, con l’area **In onda** che mostra cosa sta andando.
