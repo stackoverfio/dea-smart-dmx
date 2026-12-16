@@ -10,6 +10,8 @@ npm.cmd run dev
 
 `npm run check` esegue lint, typecheck e la suite Node come in CI. Durante lo sviluppo puoi eseguire un singolo file con `node --test test/live-safety.test.mjs`. La distribuzione serve i moduli ES direttamente. `npm run build` resta un alias del controllo sintattico e degli asset PWA. I test HTTP/WS richiedono loopback TCP locale. Il test Art-Net di rete richiede UDP locale e la porta 6454 libera. La frequenza e i tick in ritardo compaiono nel Monitor DMX.
 
+`npm run e2e` esegue i test dell’interfaccia in `e2e/` con Playwright (dipendenza solo di sviluppo). Ogni file avvia un controller in simulazione con il rig demo su porta libera e dati temporanei, accede con la chiave e prova il layout iPad orizzontale e desktop. Un errore JavaScript o una risposta HTTP 4xx/5xx dopo l’accesso fanno fallire il test. La prima volta installa il browser con `npx playwright install chromium`.
+
 ## Dipendenze e licenze
 
 Node.js 24 LTS include SQLite, worker, TCP, TLS e UDP. L'applicazione non installa pacchetti npm a runtime. Node.js è distribuito con [licenza MIT e avvisi per i componenti inclusi](https://github.com/nodejs/node/blob/v24.x/LICENSE). [SQLite è di pubblico dominio](https://sqlite.org/copyright.html). La specifica [Art-Net 4 di Artistic Licence](https://art-net.org.uk/downloads/art-net.pdf) guida la serializzazione. Per lo stack preferito sono stati considerati [Axum MIT](https://docs.rs/crate/axum/latest/source/Cargo.toml), [Vue MIT](https://github.com/vuejs/core/blob/main/packages/vue/LICENSE) e la [compatibilità di Vite con Node](https://vite.dev/guide/). Lo stack consegnato è quello verificato nell’ambiente di sviluppo.

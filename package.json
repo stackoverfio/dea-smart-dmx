@@ -8,6 +8,7 @@
   "type": "module",
   "engines": { "node": ">=24.14.0 <25" },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",
     "typescript": "5.9.3"
   },
@@ -16,6 +17,7 @@
     "dev": "node --watch server/app.mjs",
     "password:reset": "node server/reset-password.mjs",
     "test": "node --test",
+    "e2e": "playwright test --trace off",
     "typecheck": "tsc -p tsconfig.json",
     "check": "npm run lint && npm run typecheck && npm test",
     "lint": "node tools/check.mjs",

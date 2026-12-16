@@ -19,5 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Test interfaccia (Playwright)
+        run: npx playwright install --with-deps chromium && npm run e2e
       - name: Pacchetti Raspberry
         run: python3 tools/package-raspberry.py
