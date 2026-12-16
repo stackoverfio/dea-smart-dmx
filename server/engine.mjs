@@ -115,7 +115,9 @@ export class Engine {
       this.transition(now,450)
     }
   }
-  transition(now,duration,onlyColor=false,padScopes=null) { this.fade={now,duration,onlyColor,padScopes,from:new Map(this.previous)} }
+  transition(now,duration,onlyColor=false,padScopes=null) {
+    this.transitions=(this.transitions??0)+1
+    this.fade={now,duration,onlyColor,padScopes,from:new Map(this.previous)} }
   // following: Pioneer scelto come sorgente. Con bpm null e following attivo il segnale è perso:
   // il clock tiene l'ultimo BPM ('held') finché non arriva un TAP, un BPM manuale o il segnale.
   useDjLinkTempo(now,bpm,midiBeat=null,following=bpm!==null){
