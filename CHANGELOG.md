@@ -1,5 +1,10 @@
 # Changelog
 
+## Non rilasciato
+
+- Dopo un aggiornamento del controller l’app aperta su iPad o PC si ricarica da sola: il server comunica la sua versione al collegamento e una pagina rimasta della versione precedente non resta bloccata su “Connessione al controller”.
+- Un errore dell’interfaccia nel gestire i messaggi del controller compare come avviso, invece di lasciare l’app bloccata senza spiegazioni.
+
 ## 0.3.0-beta.1
 
 Beta: versione di collaudo, pubblicata come pre-release.

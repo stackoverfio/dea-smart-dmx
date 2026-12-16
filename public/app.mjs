@@ -121,11 +121,30 @@ const connection=controllerConnection(s,{
   onDisconnect:releaseDisconnectedControls,
   onExpired:()=>{s.config=null;renderLogin('Sessione terminata.')}
 })
+// Versione del server vista al primo collegamento: se dopo un aggiornamento cambia, la pagina aperta è vecchia e va ricaricata.
+let serverVersion=null
 function handleControllerMessage(type,value){
+  try{controllerMessage(type,value)}
+  catch(error){
+    console.error(error)
+    show('Errore dell’interfaccia ('+type+'): '+(error?.message??error),true)
+  }
+}
+function controllerMessage(type,value){
   if(type==='hello'){
+    if(typeof value.version==='string'){
+      if(serverVersion!==null&&serverVersion!==value.version){
+        connection.pause()
+        show('Controller aggiornato alla '+value.version+': ricarico l’app…')
+        setTimeout(()=>location.reload(),300)
+        return
+      }
+      serverVersion=value.version
+    }
     s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
     s.pioneerMidi=value.pioneerMidi
     connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
+    connection.updateOverlay()
     applyDesk(value.desk,true)
     applyConfig(value); render()
   }

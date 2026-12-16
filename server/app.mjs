@@ -16,7 +16,7 @@ import { fixturesFromPlan, planPatch } from './patch.mjs'
 import { updatePatchDefaults } from './patch-defaults.mjs'
 import { HostMonitor, djLinkAdapter } from './host-monitor.mjs'
 import { PioneerMidi } from './pioneer-midi.mjs'
-import { OtaController } from './ota.mjs'
+import { installedVersion, OtaController } from './ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
 import { SessionStore, SESSION_DAYS, MAX_SESSIONS, publicId } from './sessions.mjs'
 import { recoveryForBoot } from './show-recovery.mjs'
@@ -568,7 +568,7 @@ server.on('upgrade',(req,socket,head)=>{
   if(!ws)return
   client.socket=ws
   clients.set(id,client)
-  ws.send(JSON.stringify({type:'hello',value:{id,...snapshot(),status:latest,host:hostMonitor.reading,
+  ws.send(JSON.stringify({type:'hello',value:{id,version:installedVersion,...snapshot(),status:latest,host:hostMonitor.reading,
     pioneerMidi:midi.snapshot(),updates:ota.status()}}))
 })
 const port=Number(process.env.DMX_PORT??8080), host=process.env.DMX_HOST??'127.0.0.1'
