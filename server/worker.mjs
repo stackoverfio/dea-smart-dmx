@@ -6,7 +6,7 @@ import { mixerLevels } from './pioneer-clock.mjs'
 import { WizardTest } from './wizard-output.mjs'
 import { requireThat } from './model.mjs'
 import { djLinkAdapter } from './host-monitor.mjs'
-const engine=new Engine(workerData,performance.now())
+const engine=new Engine(workerData.config??workerData,performance.now())
 const testPort=name=>{const port=Number(process.env[name]);return Number.isInteger(port)&&port>0?port:undefined}
 const transport=new ArtNet({bindPort:testPort('DMX_ARTNET_TEST_BIND_PORT'),destinationPort:testPort('DMX_ARTNET_TEST_DEST_PORT')})
 const djLink=new DjLinkReceiver()
@@ -26,6 +26,7 @@ let interval=1000/engine.project.settings.rate
 let closeAfter=0
 // Il frame sicuro viaggia su UDP: lo si ripete per questa finestra prima di chiudere il socket.
 const SAFE_REPEAT_MS=300
+const RECOVERY_WAIT_MS=90_000
 let safeOutput=null
 let restartAt=0
 let fault=null
@@ -47,6 +48,17 @@ let wizardTest=null
 const UPDATE_LOCK_MS=600000
 let updateLocked=0
 let wizardPositions={}
+let recoveryEnabled=workerData.recoveryEnabled===true, recoveryRevision=workerData.revision
+let recoveryPending=null, recoveryNotice='', recoveryWire='', lastRecovery=-Infinity, powerPreparing=false
+function publishRecovery(now,force=false){
+  if(!recoveryEnabled||recoveryPending||powerPreparing||(!force&&now-lastRecovery<300))return
+  lastRecovery=now
+  const state=engine.captureRecovery()
+  const wire=JSON.stringify([recoveryRevision,state])
+  if(wire===recoveryWire)return
+  recoveryWire=wire
+  parentPort.postMessage({type:'recoveryState',revision:recoveryRevision,state})
+}
 function stopWizardTest(now) {
   if(!wizardTest)return
   holdSafeOutput(wizardTest.render(now,true).frames,wizardTest.project.settings,now)
@@ -90,7 +102,7 @@ function tick() {
     lastStatus=now
     try{
       parentPort.postMessage({type:'status',data:{...lastTelemetry,djLink:djLink.status(now),net:transport.status(engine.live),hz,late,
-        wizardTest:wizardTest?{active:true,positions:wizardPositions}:null,
+        wizardTest:wizardTest?{active:true,positions:wizardPositions}:null,recoveryPending:Boolean(recoveryPending),recoveryNotice,
         fault:fault?{message:fault.message,at:fault.at,count:fault.count,active:safeOutput?.until===Infinity}:null},
         frames:engine.frames})
     }catch(error){reportFault(error,now)}
@@ -105,10 +117,26 @@ function step(now) {
     mixerLevels(midi.values):null
   const receivedBpm=djLink.monitor.clock(now,link?.player,levels)
   engine.useDjLinkTempo(now,link?.follow?receivedBpm:null,djLink.monitor.midiBeat??null)
-  if((engine.live||wizardTest)&&!transport.socket&&now>=restartAt){
+  if((engine.live||wizardTest||recoveryPending)&&!transport.socket&&now>=restartAt){
     // Porta UDP non aperta (per esempio EADDRINUSE o rete non pronta): nuovo tentativo ogni 2 s.
     restartAt=now+2000
     transport.start()
+  }
+  if(recoveryPending&&!powerPreparing){
+    const settings=engine.project.settings
+    transport.tick(now)
+    transport.poll(settings,now,true)
+    if(now-recoveryPending.since>=RECOVERY_WAIT_MS){
+      recoveryPending=null
+      recoveryNotice='Il nodo Art-Net non ha confermato tutti gli universi entro 90 secondi. Attiva l’uscita a mano.'
+      publishRecovery(now,true)
+    }else if(transport.confirmsOutputs(settings.ip,engine.frames,recoveryPending.since)){
+      engine.live=true
+      engine.blackout=recoveryPending.blackout
+      recoveryPending=null
+      recoveryNotice='Show e uscita Art-Net ripristinati.'
+      publishRecovery(now,true)
+    }
   }
   if(safeOutput?.until===Infinity){
     // Dopo un errore del motore si resta in blackout e si continua a trasmettere il frame sicuro.
@@ -117,6 +145,7 @@ function step(now) {
     return
   }
   lastTelemetry=engine.render(now)
+  publishRecovery(now)
   if(wizardTest&&now>=wizardTest.lease)stopWizardTest(now)
   if(engine.live){
     safeOutput=null
@@ -134,7 +163,7 @@ function step(now) {
   else {
     safeOutput=null
     transport.tick(now)
-    if(transport.socket && !transport.discovering && now>=closeAfter)transport.stop()
+    if(transport.socket && !recoveryPending && !transport.discovering && now>=closeAfter)transport.stop()
   }
 }
 parentPort.on('message',message=>{
@@ -146,7 +175,7 @@ parentPort.on('message',message=>{
       if(wizardTest?.client===message.client)stopWizardTest(now)
       engine.release(message.client,now);return
     }
-    if(message.type==='deskChange'){engine.changeDesk(now,message.view);return}
+    if(message.type==='deskChange'){engine.changeDesk(now,message.view);publishRecovery(now,true);return}
     if(message.type==='shutdown'){
       clearTimeout(timer)
       djLink.stop()
@@ -160,15 +189,41 @@ parentPort.on('message',message=>{
     }
     if(message.type==='config'){
       stopWizardTest(now)
+      recoveryPending=null
+      recoveryRevision=message.revision
       engine.configure(message.config,now,message.restore===true)
       configureDjLink()
       interval=1000/engine.project.settings.rate
+      publishRecovery(now,true)
       return
     }
     if(message.type==='command'){
+      const {type}=message.command
+      if(type==='hostRecovery'){
+        recoveryEnabled=message.command.enabled
+        if(!recoveryEnabled){recoveryPending=null;recoveryNotice=''}
+        recoveryWire=''
+        publishRecovery(now,true)
+        parentPort.postMessage({type:'result',id:message.id,result:{ok:true}})
+        return
+      }
+      if(type==='cancelRecovery'||type==='preparePower'||type==='releasePower'){
+        if(type==='preparePower')requireThat(!wizardTest&&updateLocked<=now,'Ferma la prova del wizard o attendi l’aggiornamento')
+        if(type==='cancelRecovery'){
+          if(recoveryPending)recoveryNotice='Ripristino Art-Net annullato.'
+          recoveryPending=null
+        }
+        else powerPreparing=type==='preparePower'
+        publishRecovery(now,true)
+        parentPort.postMessage({type:'result',id:message.id,result:{
+          state:type==='preparePower'&&recoveryEnabled&&!recoveryPending?engine.captureRecovery():null,
+          revision:recoveryRevision}})
+        return
+      }
+      requireThat(!powerPreparing,'Spegnimento o riavvio in corso')
       if(['prepareUpdate','releaseUpdate'].includes(message.command?.type)){
         const prepare=message.command.type==='prepareUpdate'
-        if(prepare)requireThat(!engine.live&&!wizardTest,'Chiudi la prova del wizard e spegni Art-Net prima di aggiornare')
+        if(prepare)requireThat(!engine.live&&!wizardTest&&!recoveryPending,'Chiudi la prova del wizard e spegni Art-Net o annulla il ripristino prima di aggiornare')
         updateLocked=prepare?now+UPDATE_LOCK_MS:0
         parentPort.postMessage({type:'result',id:message.id,result:{ok:true}})
         return
@@ -197,6 +252,7 @@ parentPort.on('message',message=>{
           }
           const test=wizardTest??new WizardTest(message.client)
           test.update(project,profiles,point,now)
+          recoveryPending=null
           wizardTest=test
           transport.start()
         }
@@ -221,11 +277,13 @@ parentPort.on('message',message=>{
       }
       const wasLive=engine.live
       const result=engine.command(message.command,now,message.client)
+      if(['mode','blackout','resetLive'].includes(type)){recoveryPending=null;recoveryNotice=''}
       if(safeOutput?.until===Infinity&&message.command?.type==='blackout'&&message.command.value===false)safeOutput=null
       if(engine.live!==wasLive){
         if(engine.live) transport.start()
         else safeStop(true)
       }
+      if(type!=='renew'&&(type!=='livePad'||message.command.phase===undefined))publishRecovery(now,true)
       parentPort.postMessage({type:'result',id:message.id,result})
     }
   }catch(error){
@@ -237,4 +295,16 @@ parentPort.on('message',message=>{
     }
   }
 })
+if(workerData.recovered){
+  try{
+    const state=workerData.recovered
+    engine.restoreRecovery(state,next)
+    if(state.live&&engine.liveReady()&&!engine.project.settings.broadcast){
+      recoveryPending={since:next,blackout:state.blackout}
+    }
+  }catch(error){
+    recoveryNotice='Stato Live salvato incompatibile. Il controller è in simulazione.'
+    reportFault(error,next)
+  }
+}
 tick()

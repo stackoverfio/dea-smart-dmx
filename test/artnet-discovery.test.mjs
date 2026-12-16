@@ -44,7 +44,7 @@ test('Discovery in simulation sends only ArtPoll and keeps its results after a b
     net.stop()
     assert.equal(closed,true)
     assert.deepEqual(net.status(false).discovery,{running:false,error:'',broadcasts:['10.20.30.255'],
-      nodes:[{ip:'10.20.30.2',name:'Nodo test',ports:[3],bindIndex:1,broadcast:'10.20.30.255'}]})
+      nodes:[{ip:'10.20.30.2',name:'Nodo test',ports:[3],outputs:[3],bindIndex:1,broadcast:'10.20.30.255'}]})
     assert.equal(net.status(false).sent,0)
   } finally {t.mock.restoreAll();syncBuiltinESMExports()}
 })

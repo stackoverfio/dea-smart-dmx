@@ -19,6 +19,7 @@ import { PioneerMidi } from './pioneer-midi.mjs'
 import { OtaController } from './ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
 import { SessionStore, SESSION_DAYS, MAX_SESSIONS, publicId } from './sessions.mjs'
+import { recoveryForBoot } from './show-recovery.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../public')
 const data=resolve(process.env.DMX_DATA??'data')
@@ -98,6 +99,25 @@ let lastStatus=performance.now(), latest=null, live=false, shutting=false, seria
 let latestFrames=new Map()
 const dmxFrames=()=>Object.fromEntries([...latestFrames].map(([universe,slots])=>[universe,Array.from(slots)]))
 let desk={view:'live',revision:0}
+const installedPi=process.platform==='linux'&&data==='/var/lib/smart-dmx'
+const powerDirectory='/run/smart-dmx-power'
+const bootId=installedPi?await readFile('/proc/sys/kernel/random/boot_id','utf8').then(value=>value.trim()).catch(()=>null):null
+let recoveryEnabled=Boolean(bootId)&&storage.setting('recoveryEnabled')==='true'
+let recovered=null, powerPending=false
+if(recoveryEnabled){
+  try{
+    recovered=recoveryForBoot(JSON.parse(String(storage.setting('recoveryState')??'null')),bootId,revision,config.active)
+    if(recovered?.view==='live2')desk.view='live2'
+  }catch(error){log('recovery_read_error',{message:error.message})}
+}
+const hostControls=()=>({power:installedPi&&process.env.RUNTIME_DIRECTORY===powerDirectory,
+  recoveryAvailable:Boolean(bootId),recoveryEnabled,powerPending})
+let recoveryGuard=recovered?.live===true&&!config.projects[config.active].settings.broadcast
+function saveRecovery(state,stateRevision){
+  if(recoveryEnabled&&stateRevision===revision&&state?.projectId===config.active){
+    storage.setSetting('recoveryState',JSON.stringify({version:1,bootId,revision,state}))
+  }
+}
 // Solo status e host si possono perdere: il successivo li sostituisce. Gli altri messaggi chiudono un client troppo lento.
 const push=(type,value)=>{
   const wire=JSON.stringify({type,value}), droppable=type==='status'||type==='host'
@@ -119,7 +139,7 @@ function refreshSessions(now=Date.now()) {
     push('auth',{passwordConfigured:hash!==null})
   }
 }
-const worker=new Worker(new URL('./worker.mjs',import.meta.url),{workerData:config})
+const worker=new Worker(new URL('./worker.mjs',import.meta.url),{workerData:{config,revision,recoveryEnabled,recovered}})
 const hostMonitor=new HostMonitor(data)
 const midi=new PioneerMidi(status=>{
   if(shutting)return
@@ -128,7 +148,7 @@ const midi=new PioneerMidi(status=>{
 },process.platform==='linux')
 const selectMidi=()=>midi.select(config.projects[config.active].djLink?.midiInput??'')
 selectMidi()
-const ota=new OtaController(data,process.platform==='linux'&&data==='/var/lib/smart-dmx')
+const ota=new OtaController(data,installedPi)
 let otaStarting=false, otaWire=''
 function pushUpdates(){
   const status=ota.status(), wire=JSON.stringify(status)
@@ -166,6 +186,7 @@ sampleHost()
 worker.on('message',m=>{
   if(m.type==='status'){
     latest=m.data
+    recoveryGuard=m.data.recoveryPending===true
     latestFrames=m.frames
     // Lo stato Live segue il worker: un timeout sul comando di modalità non deve far credere di essere in simulazione.
     if(!modeChange)live=m.data.net?.mode==='live'
@@ -176,6 +197,8 @@ worker.on('message',m=>{
       const wire=JSON.stringify({type:'dmxFrames',value:dmxFrames()})
       for(const client of monitors)client.socket.send(wire,true)
     }
+  } else if(m.type==='recoveryState'){
+    try{saveRecovery(m.state,m.revision)}catch(error){log('recovery_write_error',{message:error.message})}
   } else if(m.type==='fault'){
     log('engine_fault',{message:m.message,count:m.count,stack:m.stack})
   } else if(m.type==='result'){
@@ -213,8 +236,9 @@ function physicalConfig(c) {
     f.id,f.universe,f.address,f.profile,f.mode,f.calibration.limits
   ]).sort((a,b)=>a[0].localeCompare(b[0]))])
 }
-const snapshot=()=>({config,revision,auth:authStatus(),desk})
+const snapshot=()=>({config,revision,auth:authStatus(),desk,hostControls:hostControls()})
 function replace(c,expected,restore=false) {
+  requireThat(!powerPending,'Spegnimento o riavvio in corso')
   requireThat(!modeChange,'Attendere il cambio della modalità')
   requireThat(expected===revision,'Configurazione modificata in un altro client. Ricaricare prima di salvare.')
   validateConfig(c)
@@ -228,11 +252,12 @@ function replace(c,expected,restore=false) {
   }
   updateLegacyCatalog(c)
   updatePatchDefaults(c,config)
-  requireThat(!(live||modeChange) || !restore && physicalConfig(c)===physicalConfig(config),'Passare in simulazione prima di cambiare il patch, i limiti assoluti o le impostazioni Art-Net')
+  requireThat(!(live||modeChange||recoveryGuard) || !restore && physicalConfig(c)===physicalConfig(config),
+    'Spegni Art-Net o annulla il ripristino prima di cambiare il patch, i limiti assoluti o le impostazioni Art-Net')
   requireThat(storage.save(c,revision),'Revisione del database non più attuale')
   config=c; revision++
   selectMidi()
-  worker.postMessage({type:'config',config,restore})
+  worker.postMessage({type:'config',config,restore,revision})
   push('config',snapshot())
   return snapshot()
 }
@@ -283,10 +308,50 @@ async function handle(req,res) {
     }
     if(path==='/api/config' && method==='GET'){json(res,200,snapshot());return}
     if(path==='/api/host' && method==='GET'){json(res,200,hostMonitor.reading);return}
+    if(path==='/api/host/recovery' && method==='PUT'){
+      const {enabled,confirm}=await body(req,1024)
+      requireThat(bootId&&!powerPending,'Ripristino non disponibile')
+      requireThat(typeof enabled==='boolean'&&(!enabled||confirm===true),'Conferma il ripristino automatico')
+      recoveryEnabled=enabled
+      storage.setSetting('recoveryEnabled',enabled)
+      if(!enabled)storage.setSetting('recoveryState','')
+      await dispatch({type:'hostRecovery',enabled})
+      push('hostControls',hostControls())
+      json(res,200,hostControls());return
+    }
+    if(path==='/api/host/recovery/cancel' && method==='POST'){
+      requireThat(!powerPending,'Spegnimento o riavvio in corso')
+      await dispatch({type:'cancelRecovery'})
+      json(res,200,{ok:true});return
+    }
+    if(path==='/api/host/power' && method==='POST'){
+      const {action,confirm}=await body(req,1024)
+      requireThat(hostControls().power,'Comandi di alimentazione disponibili dall’installazione Raspberry Pi')
+      requireThat(confirm===true&&['poweroff','reboot'].includes(action),'Conferma lo spegnimento o il riavvio')
+      requireThat(!powerPending&&!otaStarting&&!updateLockHeld&&ota.job?.state!=='pending','Spegnimento, riavvio o aggiornamento già in corso')
+      powerPending=true
+      try{
+        await new Promise((resolve,reject)=>execFile('/usr/bin/systemctl',
+          ['is-active','--quiet','smart-dmx-power@'+action+'.path'],{timeout:1500},error=>{
+            if(error)reject(new Error('Servizio di alimentazione non attivo sul Raspberry Pi'))
+            else resolve(undefined)
+          }))
+        const checkpoint=await dispatch({type:'preparePower'})
+        saveRecovery(checkpoint.state,checkpoint.revision)
+        await writeFile(resolve(powerDirectory,action),'',{flag:'wx',mode:0o600})
+      }catch(error){
+        powerPending=false
+        await dispatch({type:'releasePower'}).catch(()=>{})
+        throw error
+      }
+      log('host_power',{action})
+      push('hostControls',hostControls())
+      json(res,202,{ok:true});return
+    }
     if(path==='/api/updates' && method==='GET'){json(res,200,ota.status());return}
     if(path==='/api/updates' && method==='POST'){
       const {tag}=await body(req,4096)
-      requireThat(!otaStarting&&ota.job?.state!=='pending','Aggiornamento già in corso')
+      requireThat(!powerPending&&!otaStarting&&ota.job?.state!=='pending','Aggiornamento, spegnimento o riavvio già in corso')
       requireThat(!modeChange&&!live,'Spegni Art-Net prima di aggiornare')
       otaStarting=true
       try{
@@ -343,6 +408,7 @@ async function handle(req,res) {
     }
     if(path==='/api/live-desk' && method==='PUT'){
       const input=await body(req,4096)
+      requireThat(!powerPending,'Spegnimento o riavvio in corso')
       requireThat(clients.get(input.client)?.session===session,'Connessione del client non valida')
       requireThat(input.view==='live'||input.view==='live2','Vista Live non valida')
       requireThat(!modeChange,'Attendere il cambio della modalità')
@@ -410,7 +476,8 @@ async function handle(req,res) {
     }
     if(path==='/api/command' && method==='POST'){
       const input=await body(req)
-      requireThat(!['wizardTest','prepareUpdate','releaseUpdate'].includes(input.command?.type),'Comando riservato')
+      requireThat(!powerPending,'Spegnimento o riavvio in corso')
+      requireThat(!['wizardTest','prepareUpdate','releaseUpdate','hostRecovery','cancelRecovery','preparePower','releasePower'].includes(input.command?.type),'Comando riservato')
       const client=clients.get(input.client)
       requireThat(!input.client || client?.session===session,'Connessione del client non valida')
       const view=input.view??'live'

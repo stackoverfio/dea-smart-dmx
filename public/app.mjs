@@ -7,7 +7,7 @@ import { showMenu, showsView } from './shows.mjs'
 import { blankWizardItem, wizardHeads } from './show-wizard.mjs'
 import { djLinkDefaults } from './djlink-settings.mjs'
 import { updatePioneerSettings } from './pioneer-settings.mjs'
-import { hostView, hostWidget, updateHostView } from './host-view.mjs'
+import { hostView, hostWidget, updateHostControls, updateHostView } from './host-view.mjs'
 import { filterPatchCatalog } from './patch-batch.mjs'
 import { bindDmxDrag, dmxDestination, dmxFixtures, patchUniverse } from './patch-dmx.mjs'
 import { calibrationView, startCalibration, moving, calibrationGroups, calibrationFixtures, toggleCalibrationSelection,
@@ -81,6 +81,7 @@ function applyDesk(value,authoritative=false){
 }
 function applyConfig(data) {
   if(s.config&&data.revision<s.revision)return
+  s.hostControls=data.hostControls
   applyDesk(data.desk)
   if(s.config?.active!==data.config.active){
     releaseCalibration()
@@ -180,6 +181,7 @@ function connect() {
     }
     if(type==='config'){applyConfig(value); if(draftRevision===undefined)render();else updateTelemetry()}
     if(type==='auth')updateAuth(value)
+    if(type==='hostControls'){s.hostControls=value;updateTelemetry()}
     if(type==='pioneerMidi'){
       s.pioneerMidi=value
       if(s.page==='settings')updatePioneerSettings(s)
@@ -330,6 +332,7 @@ function render() {
 }
 function updateTelemetry() {
   updateConnectionOverlay()
+  updateHostControls(s)
   renderUpdateStatus(s)
   renderDevices(s)
   if(!s.config||!$('#mode-label'))return
@@ -353,7 +356,8 @@ function updateTelemetry() {
     artnet.setAttribute('aria-checked',String(mode))
     artnet.disabled=Boolean(armReason)
     artnet.title=armReason||(mode?'Spegni Art-Net':'Accendi Art-Net')
-    $('#artnet-switch-state').textContent=mode?'Acceso':'Spento'
+    if(t?.recoveryPending)artnet.title='Ripristino Art-Net in attesa del nodo'
+    $('#artnet-switch-state').textContent=mode?'Acceso':t?.recoveryPending?'In attesa':'Spento'
   }
   const showArtNet=$('[data-act=show-artnet]')
   if(showArtNet instanceof HTMLButtonElement){
@@ -1221,6 +1225,27 @@ const actions={
     s.updates=await api('/api/updates','POST',{tag})
     renderUpdateStatus(s)
   },
+  'pi-power':async action=>{
+    const reboot=action==='reboot'
+    const recovery=s.hostControls?.recoveryEnabled?' Con il ripristino attivo le luci possono riaccendersi al prossimo avvio.':''
+    if(!confirm((reboot?'Riavviare il Raspberry Pi?':'Spegnere il Raspberry Pi?')+' Art-Net si interromperà.'+recovery))return
+    s.piRequest=true
+    updateHostControls(s)
+    try{
+      await api('/api/host/power','POST',{action,confirm:true})
+      show(reboot?'Riavvio richiesto':'Spegnimento richiesto')
+    }finally{s.piRequest=false;updateHostControls(s)}
+  },
+  'pi-recovery':async()=>{
+    const enabled=!s.hostControls?.recoveryEnabled
+    if(enabled&&!confirm('Attivare il ripristino automatico? Dopo un riavvio il Pi potrà riaccendere Art-Net e le luci senza una nuova conferma.'))return
+    s.hostControls=await api('/api/host/recovery','PUT',{enabled,confirm:enabled})
+    updateHostControls(s)
+  },
+  'pi-recovery-cancel':async()=>{
+    await api('/api/host/recovery/cancel','POST')
+    show('Ripristino Art-Net annullato')
+  },
   'djlink-save':()=>cfgUpdate('Impostazioni Pioneer salvate',(_,p)=>{
     p.djLink=clone(s.djLinkDraft??p.djLink??djLinkDefaults)
     if(!p.djLink.interfaceMac){
@@ -1252,6 +1277,10 @@ const actions={
   'artnet-toggle':async()=>{
     const status=s.status
     if(!s.online||!s.client||!status||s.artnetRequest)return
+    if(status.recoveryPending){
+      if(confirm('Annullare il ripristino automatico di Art-Net?'))await actions['pi-recovery-cancel']()
+      return
+    }
     const live=status.net.mode==='live'
     if(!live&&!status.liveReady)return
     const value=live?'simulation':'live'

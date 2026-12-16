@@ -1,0 +1,8 @@
+[Unit]
+Description=Esegue %i del Raspberry Pi da DEA SMART DMX
+
+[Service]
+Type=oneshot
+ExecCondition=/bin/sh -c 'case "$$1" in poweroff|reboot) exit 0;; *) exit 1;; esac' smart-dmx-power %i
+ExecStartPre=/usr/bin/rm -f -- /run/smart-dmx-power/%i
+ExecStart=/usr/bin/systemctl --no-block %i

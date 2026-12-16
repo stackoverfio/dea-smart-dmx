@@ -45,7 +45,7 @@ Il login restituisce un cookie di sessione. WebSocket e richieste mutanti del br
 | POST /api/shows | `{action, revision, name?, id?}`. Le azioni `new`, `copy`, `save` e `load` creano, salvano o caricano uno show per revisione. |
 | POST /api/shows, guided | `{action:"guided", revision, name, items:[{profile,mode,count,universe}], preview?, positions?:[{id,x,y}], pads?:[presetId]}`. Con `preview:true` restituisce patch, gruppi e preset proposti. Il salvataggio valida di nuovo l’assegnazione DMX, applica le coordinate e assegna i preset scelti a partire dal primo slot. Restituisce lo snapshot con `showId`. In simulazione attiva il nuovo show in blackout. Con Art-Net acceso lo salva come show inattivo. |
 | POST /api/shows/test | `{action:"start" | "update" | "renew" | "stop", client, revision, items?, calibrations?, point?:{id,x,y}}`. Il patch viene calcolato sul server. La prova temporanea richiede lo show corrente in simulazione, usa il suo nodo Art-Net e si spegne alla disconnessione o se il client smette di aggiornarla. La creazione guidata accetta `calibrations`, indicizzate dagli ID del patch proposto. |
-| GET /api/config | `{config, revision, desk, auth}` |
+| GET /api/config | `{config, revision, desk, auth, hostControls}` |
 | PUT /api/config | Sostituzione atomica con `{config, revision}`; rifiuta una revisione obsoleta |
 | POST /api/patch-batch | `{revision, universe, items:[{profile, mode, count}], commit}`. Con `commit:false` restituisce l’anteprima. Con `commit:true` ricalcola e salva l’intero batch sulla stessa revisione. |
 | POST /api/auto-address | `{fixture}`, restituisce `{address}` |
@@ -54,6 +54,9 @@ Il login restituisce un cookie di sessione. WebSocket e richieste mutanti del br
 | GET /api/updates | Versione installata, rete di aggiornamento, release stabile rilevata e stato dell’installazione. |
 | POST /api/updates | Accoda l’installazione con il corpo JSON `{"tag":"v0.2.1"}`. Richiede una release rilevata, Art-Net spento e wizard senza prova attiva. Risponde con HTTP 202. |
 | GET /api/host | Ultimo campione di CPU, temperatura, RAM, disco dati, uptime e rete. Il campione arriva anche nei messaggi WebSocket `hello.host` e `host`, separatamente dai frame DMX. Le interfacce espongono `role` e `eligible` per il selettore Pro DJ Link. |
+| POST /api/host/power | `{action:"poweroff" \| "reboot", confirm:true}`. Su Raspberry Pi accoda un comando systemd e risponde con HTTP 202. |
+| PUT /api/host/recovery | `{enabled, confirm?}`. Richiede `confirm:true` per consentire il ripristino automatico sul Pi e restituisce `hostControls`. |
+| POST /api/host/recovery/cancel | Annulla l’attesa del nodo. `status.recoveryPending` indica quando il ripristino sta aspettando la conferma degli universi. |
 | PUT /api/live-desk | `{client, view, revision}` trasferisce il controllo a `live` o `live2`. Restituisce la vista e la revisione correnti. Una revisione obsoleta durante il trasferimento restituisce 409. |
 | POST /api/command | `{client?, view?, deskRevision?, command:{type,...}}`. La vista e la revisione devono corrispondere al controllo attivo. La UI chiama **Manuale** la vista `live` e **Live** la vista `live2`. Le richieste dei client precedenti senza questi campi sono interpretate come Manuale. |
 | GET /ws | Upgrade autenticato. Riceve `hello` con ID, configurazione e stato, poi `status`, `config` e `desk`. |
@@ -61,6 +64,8 @@ Il login restituisce un cookie di sessione. WebSocket e richieste mutanti del br
 Il WebSocket invia lo stato OTA in `hello.updates` e nelle successive notifiche `updates`. Il server pubblica una richiesta atomica nella cartella dati. L’unità systemd verifica di nuovo la release pubblica, scarica tramite `sdmx-update` e passa lo SHA-256 all’aggiornatore Raspberry.
 
 Il WebSocket invia l’ingresso e i valori MIDI in `hello.pioneerMidi` e nelle notifiche `pioneerMidi`. Il campo facoltativo `projects[id].djLink.midiInput` conserva la porta selezionata tramite il nome ALSA. `projects[id].djLink.midiClock` abilita la selezione tramite fader con Music Sync e dispositivo Automatico. `djLink.selectedByMidi` indica quando il MIDI ha scelto la sorgente corrente. Il campione `host.pioneerActive` riporta l’annuncio attivo avviato da terminale, con interfaccia, ID e scadenza.
+
+`projects[id].djLink.interfaceMac` identifica l’adattatore Pioneer dopo un cambio del nome Linux. Salvare la scheda Pioneer registra il MAC per le configurazioni precedenti. Sul WebSocket il Monitor DMX invia `dmx:1` per ricevere le notifiche `dmxFrames` e `dmx:0` quando cambia pagina. `/api/status` conserva i frame. Con `?frames=0` restituisce la sola telemetria.
 
 Il logo Pioneer DJ identifica la console nel pannello Impostazioni. [Fonte del logo](https://commons.wikimedia.org/wiki/File:Pioneer_DJ_logo.svg)
 

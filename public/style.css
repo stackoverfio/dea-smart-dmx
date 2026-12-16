@@ -411,6 +411,8 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .settings-grid>.panel,.host-overview>.panel,.host-metrics>.panel{min-width:0;margin:0}
 .host-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-bottom:12px}
 .host-overview{margin-bottom:12px}
+.host-control-actions{display:flex;flex-wrap:wrap;gap:8px}
+.host-control-actions button{min-height:44px}
 .host-value{display:block;font-size:clamp(23px,3vw,34px);line-height:1.2;font-variant-numeric:tabular-nums;margin:4px 0 10px}
 .host-metrics progress{display:block;width:100%;height:8px;accent-color:var(--accent);margin-bottom:8px}
 .host-data{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:4px 12px;margin:0;font-size:12px}

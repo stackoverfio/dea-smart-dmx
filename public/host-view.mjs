@@ -32,7 +32,44 @@ export function hostWidget(){
 
 export function hostView(){
   return '<div class="page-title"><div><h1>Raspberry Pi</h1><p>Risorse del controller e stato delle connessioni</p></div></div>'+
+    panel('Alimentazione e ripristino','power',
+      '<p id="host-recovery-status" role="status"></p><div class="host-control-actions">'+
+      '<button data-act="pi-recovery" disabled>Attiva ripristino automatico</button>'+
+      '<button data-act="pi-recovery-cancel" hidden>Annulla ripristino Art-Net</button>'+
+      '<button data-act="pi-power" data-value="reboot" disabled>Riavvia</button>'+
+      '<button data-act="pi-power" data-value="poweroff" disabled>Spegni</button></div>')+
     '<div id="host-dashboard"><p class="empty">Attesa telemetria del controller…</p></div>'
+}
+
+export function updateHostControls(s){
+  const status=document.querySelector('#host-recovery-status')
+  if(!status)return
+  const controls=s.hostControls
+  const pending=s.status?.recoveryPending===true
+  const locked=!s.online||controls?.powerPending||s.piRequest
+  for(const button of document.querySelectorAll('button[data-act=pi-power]')){
+    if(button instanceof HTMLButtonElement)button.disabled=Boolean(locked||!controls?.power||
+      s.status?.wizardTest||s.updates?.job?.state==='pending')
+  }
+  const recovery=document.querySelector('button[data-act=pi-recovery]')
+  const enabled=controls?.recoveryEnabled===true
+  if(recovery instanceof HTMLButtonElement){
+    recovery.disabled=Boolean(locked||!controls?.recoveryAvailable)
+    recovery.textContent=enabled?'Disattiva ripristino automatico':'Attiva ripristino automatico'
+  }
+  const cancel=document.querySelector('button[data-act=pi-recovery-cancel]')
+  if(cancel instanceof HTMLButtonElement){
+    cancel.hidden=!pending
+    cancel.disabled=Boolean(locked)
+  }
+  const label=controls?.powerPending?'Comando ricevuto. Il controller si sta spegnendo o riavviando.':
+    !s.online?'Controller disconnesso.':
+    !controls?.recoveryAvailable?'Comandi disponibili sul Raspberry Pi.':
+    pending?'Ripristino in corso. Art-Net attende che il nodo confermi gli universi del patch.':
+    enabled?(s.status?.recoveryNotice||(getProject(s).settings.broadcast?'Ripristino attivo. Con questo show in broadcast, Art-Net va riattivato a mano.':
+      'Ripristino attivo. Dopo un riavvio Art-Net può riaccendersi automaticamente in unicast.')):
+    'Ripristino disattivato. Dopo un riavvio il controller parte in simulazione.'
+  if(status.textContent!==label)status.textContent=label
 }
 
 function networkCards(host){

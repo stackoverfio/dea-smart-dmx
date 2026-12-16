@@ -164,7 +164,7 @@ export function validateGroupColorValue(value) {
     && [1,2,4,8,16].includes(value.beats) && rgb(value.colorA) && rgb(value.colorB),
     'Scegli due gruppi diversi, modalità, intervallo e colori validi')
 }
-function validateShowState(s,zones) {
+export function validateShowState(s,zones) {
   requireThat(s?.version===1 && number(s.master,0,1) && number(s.clock?.bpm,30,300)
     && ['manual','simulation'].includes(s.clock?.source) && array(s.overrides,65) && array(s.levels,65),
     'Impostazioni live dello show non valide')

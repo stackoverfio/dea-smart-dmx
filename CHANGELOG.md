@@ -2,6 +2,14 @@
 
 ## Non rilasciato
 
+- La pagina **Raspberry Pi** offre spegnimento, riavvio e ripristino dello show attivabile dall’operatore. L’uscita Art-Net riparte dopo la conferma del nodo.
+- L’app mostra un overlay quando perde il controller. I comandi si riattivano dopo la riconnessione.
+
+- Aggiornamento Raspberry con verifica di prontezza e ripristino di programma, unità e database in caso di errore.
+- Pro DJ Link riconosce l’adattatore Pioneer per MAC. La scheda raccoglie salvataggio, diagnosi e modalità di prova.
+- I frame DMX sul WebSocket sono riservati al Monitor DMX. Per il MIDI in coda conta l’ultimo valore.
+- Art-Net usa l’ultima mappa durante il silenzio del nodo e rispetta gli universi di una nuova risposta.
+
 - Con l'app in background (altra scheda o app, iPad bloccato) la connessione con il controller si chiude e si riapre da sola al ritorno, senza nuovo accesso: niente più copie dimenticate dell'app che consumano Wi-Fi.
 - L'hotspot creato dal wizard di rete disattiva il risparmio energetico del Wi-Fi: sul Pi il chip in modalità access point con power save poteva bloccarsi e riavviare la rete.
 - Wi-Fi lento: l'app si riconnette dopo 10 s di silenzio (non più 4) e il controller non accoda più lo stato verso un client che non lo smaltisce, evitando riconnessioni a catena che saturavano la rete.

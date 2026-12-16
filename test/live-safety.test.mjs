@@ -6,6 +6,7 @@ import { Worker } from 'node:worker_threads'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Engine } from '../server/engine.mjs'
 import { ArtNet } from '../server/artnet.mjs'
+import { recoveryForBoot } from '../server/show-recovery.mjs'
 import { DjLinkMonitor } from '../server/djlink.mjs'
 import { colorAt } from '../server/effects.mjs'
 import { validateConfig, validateLayer, layer, SMOKE_UNLIMITED_MAX } from '../server/model.mjs'
@@ -170,6 +171,74 @@ async function freePort() {
   socket.close()
   return port
 }
+
+test('Il recupero mantiene i pad toggle separati e ignora le pressioni e la coda',()=>{
+  const rig=demo(), project=rig.projects.demo
+  const color={...project.base.color,fx:'Solid',palette:['#ff0088']}
+  project.presets=[{id:'magenta',name:'Magenta',keys:['color'],fade:250,layer:{...project.base,color}}]
+  project.livePads=[
+    {slot:0,name:'Toggle',mode:'toggle',timing:0,entries:[{preset:'magenta',group:'wash'}]},
+    {slot:1,name:'Flash',mode:'flash',timing:0,entries:[{preset:'magenta',group:'beam'}]},
+    {slot:2,name:'In coda',mode:'toggle',timing:4,entries:[{preset:'magenta',group:'beam'}]}
+  ]
+  const engine=new Engine(rig,0)
+  engine.changeDesk(0,'live2')
+  engine.command({type:'blackout',value:false},0)
+  engine.command({type:'master',value:.75},0)
+  engine.command({type:'groupLevel',groups:['wash'],value:.4},0)
+  engine.command({type:'smoke',value:true,fixture:'smoke-1'},0,'test')
+  engine.command({type:'livePad',project:'demo',slot:0},0,'test')
+  engine.command({type:'livePad',project:'demo',slot:1,phase:'press',pressId:'test-flash'},0,'test')
+  engine.command({type:'livePad',project:'demo',slot:2},10,'test')
+  assert.ok(engine.pendingPad&&engine.smoke&&engine.activePads.has(1))
+  const state=JSON.parse(JSON.stringify(engine.captureRecovery()))
+  const checkpoint={version:1,bootId:'boot-a',revision:4,state}
+  assert.equal(recoveryForBoot(checkpoint,'boot-a',4,'demo'),null)
+  assert.equal(recoveryForBoot(checkpoint,'boot-b',5,'demo'),null)
+  assert.equal(recoveryForBoot(checkpoint,'boot-b',4,'other'),null)
+  const restored=new Engine(rig,30)
+  restored.restoreRecovery(recoveryForBoot(checkpoint,'boot-b',4,'demo'),30)
+  assert.equal(restored.liveV2,true)
+  assert.equal(restored.blackout,false)
+  assert.equal(restored.master,.75)
+  assert.equal(restored.levels.get('wash'),.4)
+  assert.deepEqual([...restored.activePads.keys()],[0])
+  assert.equal(restored.smoke,null)
+  assert.equal(restored.pendingPad,null)
+  assert.equal(restored.padLayers().get('wash').color.value.palette[0],'#ff0088')
+  restored.command({type:'livePad',project:'demo',slot:0},31,'test')
+  assert.equal(restored.padLayers().has('wash'),false)
+})
+
+test('Dopo un riavvio il worker aspetta la porta DMX del nodo prima di trasmettere', {timeout:10000}, async()=>{
+  const rx=await receiver(), rig=workerRig(), bindPort=await freePort()
+  const engine=new Engine(rig,0)
+  engine.command({type:'mode',value:'live',arm:true},0)
+  engine.command({type:'blackout',value:false},0)
+  const w=await startWorker({config:rig,recoveryEnabled:true,revision:0,recovered:engine.captureRecovery()},bindPort,rx.port)
+  const reply=Buffer.alloc(239)
+  reply.write('Art-Net\0')
+  reply.writeUInt16LE(0x2100,8)
+  reply.writeUInt16BE(1,172)
+  try{
+    await waitFor(()=>w.statuses.at(-1)?.recoveryPending&&w.statuses.at(-1)?.net.ready)
+    assert.equal(w.statuses.at(-1).blackout,true)
+    reply[174]=64
+    rx.socket.send(reply,bindPort,'127.0.0.1')
+    await waitFor(()=>w.statuses.at(-1)?.net.nodes.length)
+    assert.equal(w.statuses.at(-1).recoveryPending,true)
+    assert.equal(rx.frames.length,0)
+    reply[174]=128;reply[190]=1
+    rx.socket.send(reply,bindPort,'127.0.0.1')
+    await waitFor(()=>w.statuses.at(-1)?.net.nodes[0]?.outputs.includes(1))
+    assert.equal(rx.frames.length,0)
+    reply[190]=0
+    rx.socket.send(reply,bindPort,'127.0.0.1')
+    await waitFor(()=>w.statuses.at(-1)?.net.mode==='live'&&rx.frames.length)
+    assert.equal(w.statuses.at(-1).blackout,false)
+    assert.equal(w.statuses.at(-1).recoveryPending,false)
+  }finally{await w.worker.terminate();rx.socket.close()}
+})
 
 test('Uscendo da Live il frame di blackout viene ripetuto e poi la trasmissione si chiude', {timeout:10000}, async()=>{
   const rx=await receiver()

@@ -1,6 +1,10 @@
 # Stato e roadmap
 
+Collaudo Raspberry Pi da fare con nodo e fari reali. Con ripristino attivo, verificare spegnimento e riavvio dall’app, recupero dopo perdita di corrente, nodo scollegato durante l’avvio e annullamento dell’attesa. Controllare pad toggle, blackout e comandi momentanei.
+
 ## Implementato e verificabile in locale
+
+L’installatore verifica la prontezza del worker prima di confermare l’aggiornamento. Il Monitor DMX richiede i frame separatamente dalla telemetria. Il collaudo con iPad e console deve misurare il lag residuo e verificare la preparazione Pioneer dopo il riavvio.
 
 La diagnosi Pro DJ Link mostra i valori per deck e separa l’ultimo dato ricevuto dal tempo valido per il clock. La verifica con la XDJ-XZ resta distinta dai test con pacchetti simulati.
 

@@ -30,12 +30,16 @@ export function parsePollReply(packet,address) {
   const name=packet.subarray(26,44).toString('utf8').split('\0')[0].trim()
   const net=packet[18]&127, subnet=packet[19]&15
   const count=Math.min(4,packet.readUInt16BE(172))
-  const ports=[]
+  const ports=[], outputs=[]
   for(let i=0;i<count;i++) {
-    if(packet[174+i]&128) ports.push((net<<8)|(subnet<<4)|(packet[190+i]&15))
+    if(packet[174+i]&128) {
+      const universe=(net<<8)|(subnet<<4)|(packet[190+i]&15)
+      ports.push(universe)
+      outputs.push(universe)
+    }
     if(packet[174+i]&64) ports.push((net<<8)|(subnet<<4)|(packet[186+i]&15))
   }
-  return {ip:address,name:name||address,ports:[...new Set(ports)],bindIndex:packet[211]||1}
+  return {ip:address,name:name||address,ports:[...new Set(ports)],outputs:[...new Set(outputs)],bindIndex:packet[211]||1}
 }
 const ipv4Number=ip=>ip.split('.').reduce((n,octet)=>(n<<8)|Number(octet),0)
 const dotted=n=>[24,16,8,0].map(shift=>(n>>>shift)&255).join('.')
@@ -148,13 +152,22 @@ export class ArtNet {
     }
     for(const [key,n] of this.nodes)if(now-n.seen>10000)this.nodes.delete(key)
   }
-  frames(frames,settings,now) {
-    this.tick(now)
-    this.output=settings.broadcast ? settings.ip+' (broadcast legacy)' : settings.ip
+  poll(settings,now,verifyTarget=false) {
+    if(!this.ready)return
     if(now-this.lastPoll>3000) {
       this.lastPoll=now
       this.send(artPoll(),settings.discovery)
+      if(verifyTarget&&settings.ip!==settings.discovery)this.send(artPoll(),settings.ip)
     }
+  }
+  confirmsOutputs(ip,universes,since) {
+    const outputs=new Set([...this.nodes.values()].filter(node=>node.ip===ip&&node.seen>=since).flatMap(node=>node.outputs))
+    return this.ready&&universes.size>0&&[...universes.keys()].every(universe=>outputs.has(universe))
+  }
+  frames(frames,settings,now) {
+    this.tick(now)
+    this.output=settings.broadcast ? settings.ip+' (broadcast legacy)' : settings.ip
+    this.poll(settings,now)
     this.sequence=this.sequence%255+1
     const replies=[...this.nodes.values()].filter(n=>n.ip===settings.ip)
     const subscribers=new Set(replies.flatMap(n=>n.ports))

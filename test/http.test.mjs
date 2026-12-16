@@ -40,12 +40,15 @@ test('HTTP e WS: accesso, due client, riconnessione, fumo interrotto e persisten
     const root=await start()
     const serve=(origin,path,opts)=>fetch(origin+path,opts)
     assert.equal((await serve(root,'/api/config')).status,401)
+    assert.equal((await serve(root,'/api/host/power',{method:'POST'})).status,401)
     const key=(await readFile(join(data,'access-key'),'utf8')).trim()
     const login=await serve(root,'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key})})
     assert.equal(login.status,200)
     const cookie=login.headers.get('set-cookie').split(';')[0]
     const call=(path,method,body,origin=root)=>serve(origin,path,{method,headers:{Cookie:cookie,'Content-Type':'application/json'},
       body:body===undefined?undefined:JSON.stringify(body)})
+    assert.equal((await call('/api/host/power','POST',{action:'reboot',confirm:true})).status,400)
+    assert.equal((await call('/api/host/recovery','PUT',{enabled:true,confirm:true})).status,400)
     async function web(){
       const ws=new WebSocket(root.replace('http','ws')+'/ws',{headers:{cookie,origin:root}})
       sockets.push(ws)

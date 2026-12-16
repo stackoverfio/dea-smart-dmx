@@ -1,0 +1,9 @@
+[Unit]
+Description=Richiesta DEA SMART DMX di %i del Raspberry Pi
+
+[Path]
+PathExists=/run/smart-dmx-power/%i
+Unit=smart-dmx-power@%i.service
+
+[Install]
+WantedBy=multi-user.target

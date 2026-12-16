@@ -79,7 +79,7 @@ test('Il discovery accetta ArtPollReply con porte effettive e scarta traffico es
   response.write('Nodo test',26)
   response.writeUInt16BE(2,172)
   response[174]=128;response[190]=2
-  assert.deepEqual(parsePollReply(response,'2.0.0.3'),{ip:'2.0.0.3',name:'Nodo test',ports:[0x352],bindIndex:2})
+  assert.deepEqual(parsePollReply(response,'2.0.0.3'),{ip:'2.0.0.3',name:'Nodo test',ports:[0x352],outputs:[0x352],bindIndex:2})
   assert.equal(parsePollReply(artPoll(),'2.0.0.3'),null)
 })
 test('Patch iniziale: 15 apparecchi, 8 mobili, intervalli e assegnazione automatica',()=>{

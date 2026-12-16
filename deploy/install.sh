@@ -39,7 +39,9 @@ files=(/usr/local/sbin/smart-dmx-aggiorna /usr/local/sbin/smart-dmx-annuncia-djl
   /usr/local/bin/smart-dmx-midi-xz /usr/local/sbin/smart-dmx-prepara-djlink
   /etc/systemd/system/smart-dmx.service /etc/systemd/system/smart-dmx-ota.service
   /etc/systemd/system/smart-dmx-ota.path /etc/systemd/system/smart-dmx-djlink.socket
-  /etc/systemd/system/smart-dmx-djlink@.service /etc/systemd/system/smart-dmx-djlink-prepare@.service)
+  /etc/systemd/system/smart-dmx-djlink@.service /etc/systemd/system/smart-dmx-djlink-prepare@.service
+  /etc/systemd/system/smart-dmx-power@.path /etc/systemd/system/smart-dmx-power@.service)
+power_paths=(smart-dmx-power@poweroff.path smart-dmx-power@reboot.path)
 db_files=(controller.sqlite controller.sqlite-wal controller.sqlite-shm)
 rollback() {
   local status=$?
@@ -48,6 +50,7 @@ rollback() {
     echo 'Installazione non riuscita: ripristino della versione precedente.' >&2
     if [[ "$swapped" == yes ]]; then
       systemctl stop smart-dmx
+      if [[ ! -e "$transaction/smart-dmx-power@.path" ]]; then systemctl disable --now "${power_paths[@]}"; fi
       if [[ -d "$previous" ]]; then
         rm -rf -- "$app"
         mv -- "$previous" "$app"
@@ -103,6 +106,7 @@ install -m 755 "$src/deploy/maintenance-update.sh" /usr/local/sbin/smart-dmx-agg
 install -m 755 "$src/deploy/djlink-announce.py" /usr/local/sbin/smart-dmx-annuncia-djlink
 install -m 755 "$src/deploy/midi-xz.py" /usr/local/bin/smart-dmx-midi-xz
 install -m 644 "$src/deploy/smart-dmx-ota.path" /etc/systemd/system/
+install -m 644 "$src/deploy/smart-dmx-power@.path" "$src/deploy/smart-dmx-power@.service" /etc/systemd/system/
 sed "s|@NODE@|$node_bin|g" "$src/deploy/smart-dmx-ota.service" > /etc/systemd/system/smart-dmx-ota.service
 install -m 644 "$src/deploy/smart-dmx-djlink.socket" "$src/deploy/smart-dmx-djlink@.service" \
   "$src/deploy/smart-dmx-djlink-prepare@.service" /etc/systemd/system/
@@ -120,3 +124,4 @@ if ! wait_service_health "$node_bin"; then
   exit 1
 fi
 systemctl enable --now smart-dmx-ota.path
+systemctl enable --now "${power_paths[@]}"

@@ -2,6 +2,14 @@
 
 Installa **Raspberry Pi OS Lite (64-bit)** su un Raspberry Pi 4 o 5. Il Pi esegue DEA SMART DMX come servizio. Telefono, iPad o PC aprono il controller dal browser collegandosi al Wi-Fi del Pi. Durante lo show la porta Ethernet collega il nodo Art-Net. Quando serve aggiornare, puoi collegare la stessa porta a un router con DHCP e Internet.
 
+### Spegnimento, riavvio e recupero dello show
+
+Apri **Raspberry Pi** nell’app e scegli **Spegni** o **Riavvia**. Entrambi chiedono conferma. Da SSH puoi usare `sudo poweroff` e `sudo reboot`. Per uno spegnimento programmato usa uno di questi comandi e attendi l’arresto del Pi prima di togliere corrente.
+
+Abilita **Attiva ripristino automatico** nella stessa pagina per salvare lo stato Live nel database locale. Al riavvio di Raspberry Pi OS vengono recuperati show, pad toggle, scene applicate, livelli, blackout e vista di controllo. Gli effetti ripartono dalla loro configurazione, con una nuova fase. Fumo, Flash, Tutto On, strobo a pressione, calibrazione, test DMX e pad in coda richiedono un nuovo comando.
+
+Se Art-Net era acceso in unicast, il Pi attende fino a 90 secondi che il nodo configurato confermi tutti gli universi del patch. Durante l’attesa la barra laterale mostra **In attesa** e dalla pagina **Raspberry Pi** puoi annullare il ripristino. Con un nodo silenzioso, il broadcast legacy o un checkpoint incompatibile, Art-Net va riattivato a mano. Il riavvio del solo servizio parte in simulazione. Dopo la riconnessione l’iPad riabilita i comandi.
+
 ## 1. Prepara la microSD
 
 Servono il Raspberry Pi, il suo alimentatore, una microSD, un PC con lettore di schede, monitor e tastiera per la prima configurazione, un cavo Ethernet e il nodo Art-Net con la sua alimentazione.

@@ -1,4 +1,4 @@
-import { clamp, isGenericSmoke, isOptical, lookup, requireThat, number, integer, validateLayer, validateSmart, SMOKE_UNLIMITED_MAX } from './model.mjs'
+import { clamp, isGenericSmoke, isOptical, lookup, requireThat, number, integer, validateLayer, validateSmart, validateShowState, SMOKE_UNLIMITED_MAX } from './model.mjs'
 import { BeatClock, colorAt, colorHex, dimmerAt, procedural, blend } from './effects.mjs'
 import { effectPosition, isSpatialOrder, rankFixtures, slew, ease } from './movement.mjs'
 import { renderFixture } from './fixture.mjs'
@@ -209,15 +209,50 @@ export class Engine {
     if(!this.patch.some(f=>!f.demo))return 'Aggiungi almeno un apparecchio con profilo convalidato nel Patch'
     return null
   }
-  captureShow() {
+  captureShow(includePads=true) {
     const clock=this.clock.source==='djlink'?(this.djLinkFallback??this.project.music):this.clock
     return {projectId:this.projectId,showState:structuredClone({
       version:1,base:this.base,smart:this.smart,master:this.master,
       clock:{bpm:clock.bpm,source:clock.source==='simulation'?'simulation':'manual'},
-      overrides:[...this.padLayers(false)].map(([group,layers])=>[group,Object.fromEntries(
+      overrides:[...(includePads?this.padLayers(false):this.overrides)].map(([group,layers])=>[group,Object.fromEntries(
         Object.entries(layers).map(([key,{value,order}])=>[key,{value,order}])
       )]),levels:[...this.levels],groupColor:this.groupColor
     })}
+  }
+  captureRecovery() {
+    return {...this.captureShow(false),live:this.live,blackout:this.blackout,view:this.liveV2?'live2':'live',
+      pads:[...this.activePads].filter(([,state])=>!state.press&&state.pad.mode!=='flash')
+        .map(([slot,state])=>({slot,duration:state.duration,layers:[...state.layers]}))}
+  }
+  restoreRecovery(saved,now) {
+    requireThat(saved.projectId===this.projectId&&typeof saved.live==='boolean'&&typeof saved.blackout==='boolean'&&
+      ['live','live2'].includes(saved.view)&&Array.isArray(saved.pads),'Ripristino show non valido')
+    validateShowState(saved.showState,this.project.zones)
+    const pads=new Map()
+    let order=0
+    for(const {slot,duration,layers} of saved.pads){
+      const pad=this.project.livePads?.find(item=>item.slot===slot&&item.mode!=='flash')
+      requireThat(pad&&!pads.has(slot)&&number(duration,0,15000),'Pad salvato non valido')
+      validateShowState({...saved.showState,overrides:layers},this.project.zones)
+      const scopes=new Map()
+      for(const [group,entries] of layers){
+        requireThat(group==='all'||this.project.groups.some(item=>item.id===group),'Gruppo del pad salvato non valido')
+        for(const [key,entry] of Object.entries(entries)){
+          if(!scopes.has(key))scopes.set(key,new Set())
+          scopes.get(key).add(group)
+          order=Math.max(order,entry.order)
+        }
+      }
+      pads.set(slot,{pad,duration,layers:new Map(layers),scopes,until:now,press:null})
+    }
+    const config=this.config
+    this.configure({...config,projects:{...config.projects,[this.projectId]:{...this.project,showState:saved.showState}}},now,true)
+    this.config=config
+    this.project=config.projects[this.projectId]
+    this.liveV2=saved.view==='live2'
+    this.activePads=pads
+    this.revision=Math.max(this.revision,order)
+    this.blackout=!saved.live?saved.blackout:true
   }
   command(c,now,client) {
     const p=this.project
