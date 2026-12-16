@@ -1,19 +1,14 @@
 # Changelog
 
-## 0.3.0-beta.2
+## 0.3.0
 
-Beta: versione di collaudo, pubblicata come pre-release.
+Promossa dalla 0.3.0-beta.2, con lo stesso codice.
 
 - Safari su iPad (iPadOS 26) a volte lascia il collegamento con il controller bloccato: l’app ora ricarica da sola la pagina dopo 8 secondi, al massimo una volta ogni 30 secondi.
 - Il journal del Pi registra collegamenti dei dispositivi, errori dell’interfaccia e, in Live, la regolarità del motore (frame, transizioni, beat).
 - Dopo un aggiornamento del controller l’app aperta su iPad o PC si ricarica da sola: il server comunica la sua versione al collegamento e una pagina rimasta della versione precedente non resta bloccata su “Connessione al controller”.
 - Un errore dell’interfaccia nel gestire i messaggi del controller compare come avviso, invece di lasciare l’app bloccata senza spiegazioni.
 - Strobo dimmer più regolare: ogni lampo resta acceso almeno due frame e non viene mai saltato quando i frame Art-Net arrivano irregolari.
-
-## 0.3.0-beta.1
-
-Beta: versione di collaudo, pubblicata come pre-release.
-
 - Il pulsante Fumo nella barra in alto resta “Fumo” mentre emette e diventa solo verde: il testo “Fumo attivo” allargava la barra.
 - Gli ordini spaziali di movimento, colore e dimmer seguono le righe della griglia del palco (12 × 8). Da sinistra a destra, dal centro e dall’esterno si distribuiscono dentro ogni riga, con le righe in parallelo. Davanti/dietro fa un passo per riga. I fari nella stessa cella contano come un solo punto.
 - Un effetto dato a più gruppi insieme si distribuisce su tutti i loro fari come un unico gruppo, anche dopo il ripristino dello show.
