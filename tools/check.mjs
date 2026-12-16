@@ -18,7 +18,7 @@ async function checkFolder(folder) {
   return count
 }
 let count=0
-for(const folder of ['server','public','test','tools'])count+=await checkFolder(folder)
+for(const folder of ['server','public','test','tools','e2e'])count+=await checkFolder(folder)
 const manifest=JSON.parse(await readFile('public/manifest.webmanifest','utf8'))
 for(const item of manifest.icons)await access('public'+item.src)
 const sw=await readFile('public/sw.js','utf8')

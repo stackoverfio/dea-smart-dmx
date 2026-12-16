@@ -618,7 +618,8 @@ function preview(f,pos,identify,force=false) {
   return command({type:'preview',fixture:f,x:pos[0],y:pos[1],identify}).catch(err=>{if(force)show(err.message,true)})
 }
 function stopPreview(){
-  if(s.client)command({type:'preview',value:false}).catch(()=>{})
+  // Spegnere l'anteprima è sempre sicuro: va inviato alla vista che ha il controllo, anche uscendo dall'altra.
+  if(s.client)command({type:'preview',value:false},{...commandContext(),view:s.desk.view}).catch(()=>{})
 }
 function stopCalibrationLoop(){
   clearInterval(previewTimer);previewTimer=null

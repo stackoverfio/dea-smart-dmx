@@ -4,6 +4,8 @@
 
 - Con Art-Net acceso restano bloccati solo patch, profili usati dal patch, limiti assoluti e destinazione Art-Net. Fumo, libreria fixture e il resto delle impostazioni si modificano dal vivo.
 - Con Art-Net acceso si può passare a uno show con lo stesso patch e la stessa destinazione: conferma e dissolvenza di 2 secondi, senza blackout. Gli show con un impianto diverso restano caricabili solo in simulazione.
+- Test dell’interfaccia con Playwright (solo sviluppo, il Pi resta senza dipendenze): `npm run e2e` apre il controller in simulazione su iPad e desktop e controlla tutte le pagine, BPM e patch. Gira anche in CI.
+- Uscendo dalla Live mentre il controllo è su Manuale, lo spegnimento dell’anteprima non viene più rifiutato dal controller.
 
 ## 0.3.0
 
