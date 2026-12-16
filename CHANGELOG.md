@@ -1,6 +1,8 @@
 # Changelog
 
-## Non rilasciato
+## 0.4.0-beta.1
+
+Beta: versione di collaudo, pubblicata come pre-release.
 
 - Con Art-Net acceso restano bloccati solo patch, profili usati dal patch, limiti assoluti e destinazione Art-Net. Fumo, libreria fixture e il resto delle impostazioni si modificano dal vivo.
 - Con Art-Net acceso si può passare a uno show con lo stesso patch e la stessa destinazione: conferma e dissolvenza di 2 secondi, senza blackout. Gli show con un impianto diverso restano caricabili solo in simulazione.
