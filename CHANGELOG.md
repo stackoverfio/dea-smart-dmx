@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Navigazione raggruppata: Live (Live, Manuale, LiveSim), Show (Smart Show, Preset, Stage), Setup (Patch, Calibrazione, Fixture), Sistema (Impostazioni, Monitor DMX, Raspberry Pi).
 - Top bar su una riga anche su iPad: stato e dettagli del collegamento al tocco, Reset solo icona, CPU del Pi nascosta finché la barra laterale è aperta.
 - Logo solo nella barra laterale; la barra contratta resta come colonna di icone con il simbolo invece di sparire (su telefono il simbolo resta in alto).
 - Fumo: il pulsante dice sempre “Fumo”, verde quando è attivo e attenuato durante il raffreddamento (secondi nel suggerimento).
