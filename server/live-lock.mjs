@@ -2,21 +2,22 @@
 // patch (universo, indirizzo, profilo, modo, limiti assoluti), profili usati dal patch e destinazione Art-Net.
 // Tutto il resto (fumo, libreria non usata, cambio show con lo stesso impianto) si può fare dal vivo.
 
-/** @param {any} config @param {string} [projectId] */
+/** @param {import('../types/model.js').Config} config @param {string} [projectId] */
 export function outputKey(config,projectId=config.active) {
   const p=config.projects[projectId]
   const s=p.settings
-  const used=new Set(p.patch.map(/** @param {any} f */f=>f.profile))
+  const used=new Set(p.patch.map(f=>f.profile))
   return JSON.stringify([
     [s.ip,s.broadcast===true,s.rate,s.manualUnicast??null],
-    p.patch.map(/** @param {any} f */f=>[f.id,f.universe,f.address,f.profile,f.mode,f.calibration?.limits??null])
-      .sort(/** @param {any[]} a @param {any[]} b */(a,b)=>String(a[0]).localeCompare(String(b[0]))),
-    config.fixtures.filter(/** @param {any} profile */profile=>used.has(profile.id))
-      .sort(/** @param {any} a @param {any} b */(a,b)=>String(a.id).localeCompare(String(b.id)))
+    p.patch.map(f=>[f.id,f.universe,f.address,f.profile,f.mode,f.calibration?.limits??null])
+      .sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),
+    config.fixtures.filter(profile=>used.has(profile.id))
+      .sort((a,b)=>String(a.id).localeCompare(String(b.id)))
   ])
 }
 
-/** Show caricabili con Art-Net acceso: stesso patch e stessa destinazione dello show attivo. @param {any} config */
+/** Show caricabili con Art-Net acceso: stesso patch e stessa destinazione dello show attivo.
+ * @param {import('../types/model.js').Config} config */
 export function liveShows(config) {
   const current=outputKey(config)
   return Object.keys(config.projects).filter(id=>id===config.active||outputKey(config,id)===current)
@@ -24,7 +25,7 @@ export function liveShows(config) {
 
 /**
  * Motivo del rifiuto, o null se la nuova configurazione può essere applicata mentre Art-Net trasmette.
- * @param {any} previous @param {any} next @param {{restore?:boolean,recovery?:boolean}} [options]
+ * @param {import('../types/model.js').Config} previous @param {import('../types/model.js').Config} next @param {{restore?:boolean,recovery?:boolean}} [options]
  */
 export function liveChangeError(previous,next,{restore=false,recovery=false}={}) {
   if(recovery&&(restore||next.active!==previous.active||outputKey(next)!==outputKey(previous)))

@@ -1,4 +1,4 @@
-import { $, button, escape, field, getMode, getProject, icon, input, select, sortedUnique } from './ui.mjs'
+import { $, button, escape, field, getMode, getProject, input, select, sortedUnique } from './ui.mjs'
 
 const slots=512, columns=16
 
