@@ -60,6 +60,7 @@ function padEditor(s) {
     '<a class="small-link" href="#presets">Gestisci preset '+icon('right',14)+'</a></div></section>'
 }
 
+const fadeLabel=ms=>ms?(Math.round(ms/100)/10).toLocaleString('it-IT')+' s':'0 s'
 function padsView(s) {
   const project=getProject(s), bank=s.padBank??0, editing=Boolean(s.padEditMode||s.padEdit)
   const pads=padBanks[bank].map(slot=>{
@@ -72,8 +73,10 @@ function padsView(s) {
     const hint=pad?(ready?groupNames.join(' · ')+' · '+included:'Da configurare'):'Configura'
     const flash=pad?.mode==='flash'
     const timing=ready?(flash?'Flash':timingOptions.find(([value])=>value===pad.timing)?.[1]):''
+    const fade=ready&&!flash?Math.max(0,...pad.entries.map(item=>project.presets.find(preset=>preset.id===item.preset)?.fade??0)):0
     const content='<span class="v2-pad-top">'+
       (pad?.shortcut?'<kbd class="v2-pad-key">'+escape(padShortcutLabel(pad.shortcut))+'</kbd>':'')+
+      (ready&&!flash?'<span class="v2-pad-fade" title="Dissolvenza">'+icon('clock',11)+' '+fadeLabel(fade)+'</span>':'')+
       '<span class="v2-pad-state">'+escape(timing)+'</span></span>'+
       '<strong>'+escape(pad?.name??'Pad libero')+'</strong><small>'+escape(hint)+'</small>'
     return button(!editing&&ready?(flash?'v2-pad-flash':'v2-pad-fire'):'v2-pad-edit',content,{
@@ -150,8 +153,11 @@ export function liveV2View(s) {
   const tab=s.liveTab??'controls'
   const controls=!s.padEdit&&tab==='controls'?liveControls(s,true):null
   const sections=[['v2-air','In onda'],['v2-pads','Look'],['v2-controls','Controlli']]
-  return '<div class="live-v2"><div class="page-title"><div><h1>Live</h1><p>'+escape(project.name)+'</p></div>'+
-    '<div class="title-actions"><a class="small-link" href="#live">Manuale</a>'+
+  return '<div class="live-v2'+(s.liveSplit?' live-split':'')+'"><div class="page-title"><div><h1>Live</h1><p>'+escape(project.name)+'</p></div>'+
+    '<div class="title-actions">'+
+    '<button type="button" class="ghost live-split-toggle" data-act="live-split" aria-pressed="'+Boolean(s.liveSplit)+
+    '" title="Pad e controlli affiancati su questo dispositivo">'+icon('split',16)+' Affiancata</button>'+
+    '<a class="small-link" href="#live">Manuale</a>'+
     '<a class="small-link" href="#livesim" target="_blank" rel="noopener">'+icon('beam',17)+' LiveSim '+icon('external',13)+'</a></div></div>'+
     '<nav class="v2-jump" aria-label="Sezioni Live">'+sections.map(([id,label])=>button('v2-jump',label,{value:id})).join('')+'</nav>'+
     onAirView(s)+padsView(s)+(s.padEdit?

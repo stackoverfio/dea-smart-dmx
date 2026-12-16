@@ -531,6 +531,20 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .v2-layer-notice,.v2-desk-gate p{color:var(--muted);margin:8px 0 12px}
 .topbar [inert]{opacity:.64}
 @media(max-width:1140px){.v2-pads{grid-template-columns:repeat(6,minmax(0,1fr))}}
+/* Nuova Live affiancata: pad a sinistra, controlli a destra sempre visibili (da 900 px in su). */
+.v2-pad-fade{display:inline-flex;align-items:center;gap:3px;color:var(--muted);white-space:nowrap}
+.live-split-toggle{min-height:36px;font-size:12px}
+@media(min-width:901px){
+  .live-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,40%);column-gap:14px;align-items:start}
+  .live-split>*{grid-column:1;min-width:0}
+  .live-split>#v2-controls,.live-split>.v2-pad-workspace{grid-column:2;grid-row:1/span 4;position:sticky;top:0;max-height:calc(var(--content-height) - 110px);overflow:auto}
+  .live-split .v2-pads{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .live-split .v2-pad{min-height:88px}
+  .live-split #v2-controls .v2-tabs{flex-wrap:wrap}
+  .live-split .group-bar{flex-direction:column;align-items:stretch;gap:8px}
+  .live-split .v2-sync{grid-template-columns:minmax(0,1fr)}
+  .live-split .group-dimmer{width:auto}
+}
 @media(max-width:900px){.v2-pads{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:720px){
   .v2-sync{grid-template-columns:minmax(0,1fr);gap:4px;padding:6px}

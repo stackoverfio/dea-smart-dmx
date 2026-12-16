@@ -47,6 +47,8 @@ try {
   const saved=Number(localStorage.getItem('smart-dmx-transition'))
   if(localStorage.getItem('smart-dmx-transition')!==null&&Number.isInteger(saved)&&saved>=0&&saved<=3000)s.transition=saved
 }catch{}
+// Nuova Live: pad e controlli affiancati, scelta per dispositivo.
+try {s.liveSplit=localStorage.getItem('smart-dmx-live-split')==='on'}catch{s.liveSplit=false}
 let toastTimer,hold,drag,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let holdRequest=Promise.resolve()
 let lastOutputWarning=''
@@ -533,6 +535,11 @@ const actions={
   },
   'v2-bank':value=>{s.padBank=Number(value);closePadEditor();render()},
   'v2-jump':id=>document.getElementById(id)?.scrollIntoView({block:'start'}),
+  'live-split':()=>{
+    s.liveSplit=!s.liveSplit
+    try {localStorage.setItem('smart-dmx-live-split',s.liveSplit?'on':'off')}catch{}
+    render()
+  },
   'v2-tab':tab=>{s.liveTab=tab;render();$('[data-act=v2-tab][aria-pressed=true]')?.focus({preventScroll:true})},
   'v2-quick-color':async value=>{
     const [group,token]=value.split('/')

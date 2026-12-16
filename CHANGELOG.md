@@ -1,5 +1,10 @@
 # Changelog
 
+## Non rilasciato
+
+- Nuova Live affiancata (pulsante “Affiancata” nella Live, scelta per dispositivo): pad 4×4 a sinistra e controlli sempre visibili a destra, da 900 px in su. La Live classica resta disponibile.
+- Ogni pad mostra la dissolvenza accanto alla partenza.
+
 ## 0.4.0-beta.3
 
 Beta: versione di collaudo, pubblicata come pre-release.
