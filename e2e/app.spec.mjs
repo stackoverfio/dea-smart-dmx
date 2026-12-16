@@ -41,3 +41,18 @@ test('Patch: modifica, verifica indirizzo, griglia DMX e aggiunta fari',async({a
   await app.locator('[data-act=batch-open]').click()
   await expect(app.locator('#batch-patch')).toBeVisible()
 })
+
+test('Wizard Crea show: patch guidato e calibrazione per gruppo',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#shows')
+  await app.locator('[data-act=wizard-open]').click()
+  await app.locator('[data-field="wizard.name"]').fill('Prova wizard')
+  await app.locator('[data-field="wizard.0.profile"]').selectOption('amazon-moving-head-9ch')
+  await app.locator('[data-field="wizard.0.count"]').fill('3')
+  await app.locator('[data-act=wizard-next]').click()
+  await expect(app.locator('[data-act=wizard-cal-head]')).toHaveCount(3)
+  await app.locator('[data-act=wizard-cal-head]').nth(1).click()
+  await expect(app.locator('.cal-targets h2')).toContainText('2 / 3')
+  await app.locator('[data-act=wizard-next]').click()
+  await expect(app.locator('[aria-current=step]')).toHaveText('Stage')
+  await app.locator('[data-act=wizard-cancel]').click()
+})
