@@ -17,6 +17,7 @@ import { transferGroupZone } from './group-zone.mjs'
 import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
 import { renderUpdateStatus } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
+import { api, controllerConnection } from './controller-connection.mjs'
 
 const navigation=[
   ['live2','Live','grid'],['live','Manuale','live'],['livesim','LiveSim','beam'],['patch','Patch','patch'],
@@ -36,7 +37,7 @@ try {
   const saved=localStorage.getItem('smart-dmx-sidebar')
   if(saved==='open'||saved==='closed')s.sidebarCollapsed=saved==='closed'
 }catch{}
-let socket,retry,toastTimer,hold,drag,previewTimer,lastPreview=0,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
+let toastTimer,hold,drag,previewTimer,lastPreview=0,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let calibrationRelease=Promise.resolve()
 let holdRequest=Promise.resolve()
 let lastOutputWarning=''
@@ -53,19 +54,6 @@ const show=(text,bad=false)=>{
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},3800)
 }
 const safe=fn=>Promise.resolve().then(fn).catch(err=>show(err.message,true))
-// Una richiesta bloccata non deve trattenere i comandi successivi: oltre il timeout viene annullata.
-async function api(url,method='GET',payload,timeout=10000) {
-  let response
-  try{
-    response=await fetch(url,{method,headers:payload===undefined?{}:{'Content-Type':'application/json'},
-      body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(timeout)})
-  }catch(error){
-    throw new Error(error?.name==='TimeoutError'?'Il controller non risponde':'Controller non raggiungibile')
-  }
-  const json=await response.json().catch(()=>({}))
-  if(!response.ok){throw Object.assign(new Error(json.error??'Errore del server ('+response.status+')'),{status:response.status})}
-  return json
-}
 const isLiveView=()=>s.page==='live'||s.page==='live2'
 const deskLocked=()=>isLiveView()&&s.page!==s.desk.view
 const monitorOnly=()=>deskLocked()||s.page==='livesim'
@@ -115,144 +103,85 @@ async function mutate(fn) {
   render()
 }
 function renderLogin(message='') {
-  $('#connection-overlay')?.close()
+  connection.hideOverlay()
   app.innerHTML='<div class="login"><div class="login-panel"><div class="brand">'+brandContent+'</div><h1>Apri il controller</h1>'+
     '<p>Accedi con la tua password o con la chiave generata dal server.</p><form id="login-form"><label class="field"><span>Password o chiave del server</span>'+
     '<input type="password" name="key" autocomplete="current-password" required></label>'+
     '<button class="primary" type="submit">Accedi '+icon('right',17)+'</button></form><p id="login-error" role="status">'+e(message)+'</p></div></div>'
 }
-let lastSocketMessage=0, reconnects=0, reconnectRequest=false
-function updateConnectionOverlay(){
-  const overlay=$('#connection-overlay')
-  if(!(overlay instanceof HTMLDialogElement))return
-  if(!s.config||s.online||document.hidden){
-    if(overlay.open)overlay.close()
-    return
+const connection=controllerConnection(s,{
+  onConfig:applyConfig,
+  onMessage:handleControllerMessage,
+  onDisconnect:releaseDisconnectedControls,
+  onExpired:()=>{s.config=null;renderLogin('Sessione terminata.')}
+})
+function handleControllerMessage(type,value){
+  if(type==='hello'){
+    s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
+    s.pioneerMidi=value.pioneerMidi
+    connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
+    applyDesk(value.desk,true)
+    applyConfig(value); render()
   }
-  $('#connection-title').textContent=s.connected?'Connessione persa':'Connessione al controller'
-  if(!overlay.open)overlay.showModal()
-}
-function scheduleReconnect(){
-  clearTimeout(retry)
-  if(document.hidden)return
-  const delay=Math.min(5000,1000*2**Math.min(reconnects++,3))
-  retry=setTimeout(retryConnection,delay)
-}
-async function retryConnection(){
-  if(!s.config||s.online||document.hidden||socket||reconnectRequest)return
-  clearTimeout(retry)
-  reconnectRequest=true
-  updateConnectionOverlay()
-  try{
-    const config=await api('/api/config','GET',undefined,3000)
-    if(!socket&&!document.hidden){applyConfig(config);connect()}
-  }catch(err){
-    if(err.status===401){s.config=null;renderLogin('Sessione terminata.');return}
-    scheduleReconnect()
-  }finally{reconnectRequest=false}
-}
-function connect() {
-  clearTimeout(retry)
-  if(socket){
-    const previous=socket
-    previous.onmessage=previous.onclose=null
-    if(previous.readyState<=WebSocket.OPEN)previous.close()
+  if(type==='desk'){
+    applyDesk(value)
+    if(isLiveView()||s.page==='livesim')render()
+    else updateTelemetry()
   }
-  socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws')
-  updateConnectionOverlay()
-  lastSocketMessage=Date.now()
-  const current=socket
-  socket.onmessage=event=>{
-    if(current!==socket)return
-    lastSocketMessage=Date.now()
-    const {type,value}=JSON.parse(event.data)
-    if(type==='hello'){
-      reconnects=0
-      s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
-      s.pioneerMidi=value.pioneerMidi
-      current.send(s.page==='simulator'?'dmx:1':'dmx:0')
-      applyDesk(value.desk,true)
-      applyConfig(value); render()
-    }
-    if(type==='desk'){
-      applyDesk(value)
-      if(isLiveView()||s.page==='livesim')render()
-      else updateTelemetry()
-    }
-    if(type==='config'){applyConfig(value); if(draftRevision===undefined)render();else updateTelemetry()}
-    if(type==='auth')updateAuth(value)
-    if(type==='hostControls'){s.hostControls=value;updateTelemetry()}
-    if(type==='pioneerMidi'){
-      s.pioneerMidi=value
-      if(s.page==='settings')updatePioneerSettings(s)
-    }
-    if(type==='dmxFrames'&&s.page==='simulator'){s.dmxFrames=value;updatePages(s)}
-    if(type==='updates'){
-      const previous=s.updates?.release?.tag
-      s.updates=value
-      const tab=$('[data-act=settings-section][data-value=updates]')
-      if(tab)tab.innerHTML=icon('power',18)+' Aggiornamenti'+(value.release?' · '+e(value.release.tag):'')
-      renderUpdateStatus(s)
-      if(value.release&&previous!==value.release.tag)show('Aggiornamento disponibile · '+value.release.tag)
-    }
-    if(type==='host'){
-      s.host=value
-      updateHostView(s)
-      if(s.page==='settings')updatePages(s)
-    }
-    if(type==='status'){
-      const previousMode=s.status?.net.mode
-      const wasBlackout=s.status?.blackout
-      s.status=value
-      if(previousMode&&previousMode!==value.net.mode){
-        releaseCalibration()
-        if(value.net.mode==='live'&&s.cal?.tool==='limits'){
-          s.cal.tool='zone'
-          if(drag?.xy)drag=null
-        }
-      }
-      if(!wasBlackout&&value.blackout&&s.cal?.identify){
-        s.cal.identify=false
-        if(s.calControl?.point)s.calControl.point.identify=false
-      }
-      if(s.page==='patch'&&previousMode&&value.net.mode!==previousMode)render()
-      else updateTelemetry()
-      const fingerprint=JSON.stringify([value.overrides,value.base,value.smart,value.levels,value.groupColor,value.net.mode,value.blackout])
-      if(lastFingerprint && fingerprint!==lastFingerprint){
-        clearTimeout(renderTimer)
-        renderTimer=setTimeout(()=>{
-          if(!drag&&!hold&&!padPresses.size&&!swatchPress&&!colorEditor&&!s.padEdit&&rangePointer==null&&!$(':focus-visible:is(input,select,textarea)')&&!$('details[open]:not(#show-menu)')&&['live','live2','smart','shows'].includes(s.page))render()
-        },160)
-      }
-      lastFingerprint=fingerprint
-    }
+  if(type==='config'){applyConfig(value); if(draftRevision===undefined)render();else updateTelemetry()}
+  if(type==='auth')updateAuth(value)
+  if(type==='hostControls'){s.hostControls=value;updateTelemetry()}
+  if(type==='pioneerMidi'){
+    s.pioneerMidi=value
+    if(s.page==='settings')updatePioneerSettings(s)
   }
-  socket.onclose=()=>socketLost(current)
+  if(type==='dmxFrames'&&s.page==='simulator'){s.dmxFrames=value;updatePages(s)}
+  if(type==='updates'){
+    const previous=s.updates?.release?.tag
+    s.updates=value
+    const tab=$('[data-act=settings-section][data-value=updates]')
+    if(tab)tab.innerHTML=icon('power',18)+' Aggiornamenti'+(value.release?' · '+e(value.release.tag):'')
+    renderUpdateStatus(s)
+    if(value.release&&previous!==value.release.tag)show('Aggiornamento disponibile · '+value.release.tag)
+  }
+  if(type==='host'){
+    s.host=value
+    updateHostView(s)
+    if(s.page==='settings')updatePages(s)
+  }
+  if(type==='status'){
+    const previousMode=s.status?.net.mode
+    const wasBlackout=s.status?.blackout
+    s.status=value
+    if(previousMode&&previousMode!==value.net.mode){
+      releaseCalibration()
+      if(value.net.mode==='live'&&s.cal?.tool==='limits'){
+        s.cal.tool='zone'
+        if(drag?.xy)drag=null
+      }
+    }
+    if(!wasBlackout&&value.blackout&&s.cal?.identify){
+      s.cal.identify=false
+      if(s.calControl?.point)s.calControl.point.identify=false
+    }
+    if(s.page==='patch'&&previousMode&&value.net.mode!==previousMode)render()
+    else updateTelemetry()
+    const fingerprint=JSON.stringify([value.overrides,value.base,value.smart,value.levels,value.groupColor,value.net.mode,value.blackout])
+    if(lastFingerprint && fingerprint!==lastFingerprint){
+      clearTimeout(renderTimer)
+      renderTimer=setTimeout(()=>{
+        if(!drag&&!hold&&!padPresses.size&&!swatchPress&&!colorEditor&&!s.padEdit&&rangePointer==null&&!$(':focus-visible:is(input,select,textarea)')&&!$('details[open]:not(#show-menu)')&&['live','live2','smart','shows'].includes(s.page))render()
+      },160)
+    }
+    lastFingerprint=fingerprint
+  }
 }
-function socketLost(current){
-  if(current!==socket)return
-  if(document.hidden){pauseSocket();return}
-  current.onmessage=current.onclose=null
-  socket=null
-  if(current.readyState<=WebSocket.OPEN)current.close()
-  s.client=null;s.online=false
+function releaseDisconnectedControls(){
   colorEditor?.close()
   updateHostView(s)
   releaseCalibration()
   releaseHold(false);releasePadPresses(false);updateTelemetry()
-  scheduleReconnect()
 }
-// Su iPad un socket può morire senza evento close (cambio Wi-Fi, risveglio): lo stato arriva ogni 90 ms,
-// quindi un silenzio di 10 s, o di 15 s durante la connessione, indica un collegamento perso. Soglie più
-// basse su un Wi-Fi lento provocano riconnessioni a catena.
-function checkSocket(){
-  if(!socket||!s.config||document.hidden)return
-  const silence=Date.now()-lastSocketMessage
-  if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000){
-    socketLost(socket)
-  }
-}
-setInterval(checkSocket,1000)
 // La scheda Dispositivi si aggiorna da sola finché è aperta.
 async function loadDevices(){
   if(s.page!=='settings'||s.settingsSection!=='devices'||!s.online)return
@@ -266,7 +195,7 @@ function route() {
   const hash=location.hash.slice(1)
   s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live'
   if(s.page!=='simulator')s.dmxFrames=null
-  if(socket?.readyState===WebSocket.OPEN)socket.send(s.page==='simulator'?'dmx:1':'dmx:0')
+  connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
   document.title=isLiveView()?deskName(s.page)+' — '+brandName:s.page==='livesim'?'LiveSim — '+brandName:brandName
   draftRevision=undefined
   if(s.page!=='live2'){s.padEdit=null;s.padEditMode=false}
@@ -331,7 +260,7 @@ function render() {
   updateTelemetry()
 }
 function updateTelemetry() {
-  updateConnectionOverlay()
+  connection.updateOverlay()
   updateHostControls(s)
   renderUpdateStatus(s)
   renderDevices(s)
@@ -1998,31 +1927,10 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
   if(ev instanceof PointerEvent && ev.pointerId===swatchPress?.id)cancelSwatchPress()
 })
 window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releaseHold();releasePadPresses();cancelSwatchPress()})
-// Con l'app in background (altra scheda, altra app, iPad bloccato) la connessione si chiude: niente stato
-// inviato a un dispositivo che nessuno guarda. La sessione resta valida e al ritorno l'app si ricollega da sola.
-function pauseSocket(){
-  clearTimeout(retry)
-  const current=socket
-  socket=null
-  if(current){
-    current.onmessage=current.onclose=null
-    if(current.readyState<=WebSocket.OPEN)current.close()
-  }
-  s.client=null;s.online=false
-  updateConnectionOverlay()
-}
-function resumeSocket(){
-  if(socket||!s.config||document.hidden)return
-  reconnects=0
-  void retryConnection()
-}
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest();pauseSocket()}
-  else if(!socket)resumeSocket()
-  else{lastSocketMessage=Math.min(lastSocketMessage,Date.now()-9000);checkSocket()}
+  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest();connection.pause()}
+  else connection.visible()
 })
-window.addEventListener('pagehide',pauseSocket)
-window.addEventListener('pageshow',ev=>{if(ev.persisted)resumeSocket()})
 window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();stopWizardTest();route()})
 let loadRetry,loadAttempts=0
 async function load(){
@@ -2033,7 +1941,7 @@ async function load(){
     s.status=status
     s.universe=sortedUnique(p().patch.map(v=>v.universe))[0]
     loadAttempts=0
-    route();connect()
+    route();connection.start()
   }catch(err){
     if(err.status===401){renderLogin('');return}
     if(err.status){renderLogin(err.message);return}
@@ -2049,9 +1957,6 @@ function renderUnreachable(){
     '<button type="button" class="primary" id="retry-load">Riprova ora</button></div></div>'
   $('#retry-load')?.addEventListener('click',()=>{loadAttempts=0;load()})
 }
-$('#connection-overlay')?.addEventListener('cancel',ev=>ev.preventDefault())
-$('#connection-retry')?.addEventListener('click',()=>{reconnects=0;void retryConnection()})
-window.addEventListener('offline',()=>{if(socket)socketLost(socket)})
-window.addEventListener('online',()=>{if(!s.config){loadAttempts=0;load()}else void retryConnection()})
+window.addEventListener('online',()=>{if(!s.config){loadAttempts=0;load()}else void connection.retry()})
 load()
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{})

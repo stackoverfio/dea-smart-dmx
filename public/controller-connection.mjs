@@ -1,0 +1,116 @@
+import { $ } from './ui.mjs'
+
+// Una richiesta bloccata scade senza trattenere i comandi successivi.
+export async function api(url,method='GET',payload=undefined,timeout=10000){
+  let response
+  try{
+    response=await fetch(url,{method,headers:payload===undefined?{}:{'Content-Type':'application/json'},
+      body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(timeout)})
+  }catch(error){
+    throw new Error(error?.name==='TimeoutError'?'Il controller non risponde':'Controller non raggiungibile')
+  }
+  const json=await response.json().catch(()=>({}))
+  if(!response.ok)throw Object.assign(new Error(json.error??'Errore del server ('+response.status+')'),{status:response.status})
+  return json
+}
+
+export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onExpired}){
+  const overlay=$('#connection-overlay')
+  const title=$('#connection-title')
+  let socket, retryTimer
+  let lastMessage=0, reconnects=0, retrying=false
+
+  function hideOverlay(){
+    if(overlay instanceof HTMLDialogElement&&overlay.open)overlay.close()
+  }
+  function updateOverlay(){
+    if(!state.config||state.online||document.hidden){hideOverlay();return}
+    if(title)title.textContent=state.connected?'Connessione persa':'Connessione al controller'
+    if(overlay instanceof HTMLDialogElement&&!overlay.open)overlay.showModal()
+  }
+  function closeSocket(){
+    const current=socket
+    socket=null
+    if(!current)return
+    current.onmessage=current.onclose=null
+    if(current.readyState<=WebSocket.OPEN)current.close()
+  }
+  function pause(){
+    clearTimeout(retryTimer)
+    closeSocket()
+    state.client=null
+    state.online=false
+    updateOverlay()
+  }
+  function lost(current){
+    if(current!==socket)return
+    if(document.hidden){pause();return}
+    closeSocket()
+    state.client=null
+    state.online=false
+    onDisconnect()
+    scheduleRetry()
+  }
+  function start(){
+    clearTimeout(retryTimer)
+    closeSocket()
+    const protocol=location.protocol==='https:'?'wss:':'ws:'
+    const current=new WebSocket(protocol+'//'+location.host+'/ws')
+    socket=current
+    lastMessage=Date.now()
+    updateOverlay()
+    current.onmessage=event=>{
+      if(current!==socket)return
+      lastMessage=Date.now()
+      const {type,value}=JSON.parse(event.data)
+      if(type==='hello')reconnects=0
+      onMessage(type,value)
+    }
+    current.onclose=()=>lost(current)
+  }
+  function scheduleRetry(){
+    clearTimeout(retryTimer)
+    if(document.hidden)return
+    retryTimer=setTimeout(retry,Math.min(5000,1000*2**Math.min(reconnects++,3)))
+  }
+  async function retry(){
+    if(!state.config||state.online||document.hidden||socket||retrying)return
+    clearTimeout(retryTimer)
+    retrying=true
+    updateOverlay()
+    try{
+      const config=await api('/api/config','GET',undefined,3000)
+      if(!socket&&!document.hidden){onConfig(config);start()}
+    }catch(error){
+      if(error.status===401){onExpired();return}
+      scheduleRetry()
+    }finally{retrying=false}
+  }
+  function resume(){
+    if(socket||!state.config||document.hidden)return
+    reconnects=0
+    void retry()
+  }
+  // Su iPad il socket può smettere di ricevere senza emettere close. Le soglie evitano riconnessioni a catena su Wi-Fi lento.
+  function checkSocket(){
+    if(!socket||!state.config||document.hidden)return
+    const silence=Date.now()-lastMessage
+    if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000)lost(socket)
+  }
+  function visible(){
+    if(!socket){resume();return}
+    lastMessage=Math.min(lastMessage,Date.now()-9000)
+    checkSocket()
+  }
+  function send(message){
+    if(socket?.readyState===WebSocket.OPEN)socket.send(message)
+  }
+
+  overlay?.addEventListener('cancel',event=>event.preventDefault())
+  $('#connection-retry')?.addEventListener('click',()=>{reconnects=0;void retry()})
+  window.addEventListener('offline',()=>{if(socket)lost(socket)})
+  window.addEventListener('pagehide',pause)
+  window.addEventListener('pageshow',event=>{if(event.persisted)resume()})
+  setInterval(checkSocket,1000)
+  return {start,pause,visible,retry,send,updateOverlay,hideOverlay}
+}
