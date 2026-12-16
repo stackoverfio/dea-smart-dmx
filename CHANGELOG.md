@@ -1,6 +1,8 @@
 # Changelog
 
-## Non rilasciato
+## 0.4.0-beta.3
+
+Beta: versione di collaudo, pubblicata come pre-release.
 
 - Navigazione raggruppata: Live (Live, Manuale, LiveSim), Show (Smart Show, Preset, Stage), Setup (Patch, Calibrazione, Fixture), Sistema (Impostazioni, Monitor DMX, Raspberry Pi).
 - Top bar su una riga anche su iPad: stato e dettagli del collegamento al tocco, Reset solo icona, CPU del Pi nascosta finché la barra laterale è aperta.
