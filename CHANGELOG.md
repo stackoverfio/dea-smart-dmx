@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+- Top bar su una riga anche su iPad: stato e dettagli del collegamento al tocco, Reset solo icona, CPU del Pi nascosta finché la barra laterale è aperta.
+- Logo solo nella barra laterale; la barra contratta resta come colonna di icone con il simbolo invece di sparire (su telefono il simbolo resta in alto).
+- Fumo: il pulsante dice sempre “Fumo”, verde quando è attivo e attenuato durante il raffreddamento (secondi nel suggerimento).
 - Nella Live i parametri toccati a mano (colore, dimmer, movimento) vincono sui pad, anche premuti dopo, finché premi “Rilascia manuale” in In onda o “Torna allo show” sul singolo parametro. Nella vista Manuale resta la regola di prima: vince l’ultimo comando.
 
 ## 0.4.0-beta.2
