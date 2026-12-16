@@ -9,7 +9,7 @@ import { djLinkDefaults } from './djlink-settings.mjs'
 import { updatePioneerSettings } from './pioneer-settings.mjs'
 import { hostView, hostWidget, updateHostControls, updateHostView } from './host-view.mjs'
 import { filterPatchCatalog } from './patch-batch.mjs'
-import { bindDmxDrag, dmxDestination, dmxFixtures, patchUniverse } from './patch-dmx.mjs'
+import { addressCheck, addressCheckView, bindDmxDrag, dmxDestination, dmxFixtures, patchUniverse } from './patch-dmx.mjs'
 import { calibrationView, startCalibration, moving, calibrationGroups, calibrationFixtures, toggleCalibrationSelection,
   remember, normalize, changeZone, drawCalibration, corners, setHandle, zoneCenter, moveCalibrationCenter,
   calibrationPathPoint, calibrationLoopDuration } from './calibration.mjs'
@@ -545,6 +545,14 @@ const activeMode=()=>s.fixtureDraft?.modes.find(m=>m.id===s.modeDraft)??s.fixtur
 const presetDraft=()=>s.presetDraft??={name:'',fade:700,keys:['move','color','dim','optics']}
 const projectName=()=>$('#location-name').value.trim()
 const assignment=f=>api('/api/auto-address','POST',{fixture:f})
+// Aggiorna solo la verifica dell'indirizzo, senza ridisegnare il form mentre si scrive.
+function updatePatchAddressCheck(){
+  const node=$('#patch-address-check'), draft=s.patchDraft
+  if(!node||!draft||!getMode(s,draft))return
+  node.outerHTML=addressCheckView(s,draft)
+  const save=$('[data-act=patch-save]')
+  if(save instanceof HTMLButtonElement)save.disabled=!addressCheck(s,draft).ok
+}
 function requirePatchEditable() {
   if(s.status?.net.mode==='live')throw new Error('Passa in simulazione prima di modificare il Patch.')
 }
@@ -1547,7 +1555,7 @@ async function change(el) {
       s.patchDraft[name]=value
       if(name==='profile'){
         s.patchDraft.mode=s.config.fixtures.find(v=>v.id===value).modes[0].id;render()
-      }
+      }else if(['address','universe','mode','name'].includes(name))updatePatchAddressCheck()
       break
     case 'group':s.groupDraft[name]=value;break
     case 'fixture':s.fixtureDraft[name]=value;break

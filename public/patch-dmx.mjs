@@ -37,6 +37,42 @@ export function dmxFixtures(s,universe) {
   }).sort((a,b)=>a.address-b.address)
 }
 
+/** Canali liberi di un universo, come intervalli [inizio, fine]. @param {{address:number,size:number}[]} fixtures */
+export function freeRanges(fixtures) {
+  const ranges=[]
+  let next=1
+  for(const f of [...fixtures].sort((a,b)=>a.address-b.address)){
+    if(f.address>next)ranges.push([next,f.address-1])
+    next=Math.max(next,f.address+f.size)
+  }
+  if(next<=slots)ranges.push([next,slots])
+  return ranges
+}
+
+/** Verifica l'indirizzo del faro in modifica rispetto agli altri fari dello stesso universo. */
+export function addressCheck(s,draft) {
+  const mode=getMode(s,draft)
+  const size=mode?.footprint??1, start=draft.address, end=start+size-1
+  const others=dmxFixtures(s,draft.universe).filter(f=>f.id!==draft.id)
+  const outside=!Number.isInteger(start)||start<1||end>slots
+  const conflicts=others.filter(f=>f.address<=end&&f.address+f.size-1>=start)
+  const free=freeRanges(others).find(([a,b])=>b-a+1>=size)
+  return {size,start,end,outside,conflicts,others,firstFree:free?.[0]??null,ok:!outside&&!conflicts.length}
+}
+
+const bar=(start,size,className,title)=>'<i class="'+className+'" style="left:'+((start-1)/5.12)+'%;width:'+(size/5.12)+'%" title="'+escape(title)+'"></i>'
+export function addressCheckView(s,draft) {
+  const c=addressCheck(s,draft)
+  const text=c.outside?'Il faro deve stare tra 1 e 512: con '+c.size+' canali l’ultimo indirizzo possibile è '+(slots-c.size+1)+'.':
+    c.conflicts.length?'Sovrapposto a '+c.conflicts.map(f=>f.name+' ('+f.address+'–'+(f.address+f.size-1)+')').join(', ')+'.':
+    'Canali '+c.start+'–'+c.end+' liberi.'
+  return '<div class="patch-address-check'+(c.ok?'':' conflict')+'" id="patch-address-check" role="status">'+
+    '<div class="patch-address-bar" aria-hidden="true">'+c.others.map(f=>bar(f.address,f.size,'',f.name+' · '+f.address+'–'+(f.address+f.size-1))).join('')+
+    (c.outside?'':bar(c.start,c.size,'draft',draft.name??''))+'</div>'+
+    '<small><strong>Universo '+escape(String(draft.universe))+' · '+c.start+'–'+c.end+'</strong> · '+c.size+' canali. '+escape(text)+
+    (!c.ok&&c.firstFree?' Primo indirizzo libero: '+c.firstFree+'.':'')+'</small></div>'
+}
+
 const position=seg=>'grid-row:'+seg.row+';grid-column:'+seg.column+'/span '+seg.length
 const label=f=>f.name+' · '+f.address+'–'+(f.address+f.size-1)
 function segmentButtons(f,selected,blocked) {
@@ -73,7 +109,9 @@ export function dmxPatchView(s) {
     (blocked?'Passa in simulazione per spostare o rimuovere i fari.':'Trascina un blocco o selezionalo per impostare l’indirizzo.')+
     '</div><div id="patch-dmx-board" aria-label="Canali DMX da 1 a 512" data-universe="'+universe+'">'+grid+
     fixtures.map(f=>segmentButtons(f,selected?.id,blocked)).join('')+'</div>'+
-    (fixtures.length?'':'<p class="empty">Nessun faro patchato in questo universo.</p>')+'</section>'
+    (fixtures.length?'<p class="patch-free"><strong>Canali liberi</strong> '+(freeRanges(fixtures).map(([a,b])=>
+      '<span>'+a+(b>a?'–'+b:'')+' <small>('+(b-a+1)+')</small></span>').join('')||'nessuno')+'</p>':
+      '<p class="empty">Nessun faro patchato in questo universo.</p>')+'</section>'
 }
 
 function addressAt(board,x,y) {
