@@ -1,7 +1,11 @@
 # Changelog
 
-## Non rilasciato
+## 0.3.0-beta.2
 
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Safari su iPad (iPadOS 26) a volte lascia il collegamento con il controller bloccato: l’app ora ricarica da sola la pagina dopo 8 secondi, al massimo una volta ogni 30 secondi.
+- Il journal del Pi registra collegamenti dei dispositivi, errori dell’interfaccia e, in Live, la regolarità del motore (frame, transizioni, beat).
 - Dopo un aggiornamento del controller l’app aperta su iPad o PC si ricarica da sola: il server comunica la sua versione al collegamento e una pagina rimasta della versione precedente non resta bloccata su “Connessione al controller”.
 - Un errore dell’interfaccia nel gestire i messaggi del controller compare come avviso, invece di lasciare l’app bloccata senza spiegazioni.
 - Strobo dimmer più regolare: ogni lampo resta acceso almeno due frame e non viene mai saltato quando i frame Art-Net arrivano irregolari.
