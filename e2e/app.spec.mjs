@@ -33,6 +33,17 @@ test('Nella Live un colore toccato a mano si rilascia con Rilascia manuale',asyn
   await expect(release).toBeHidden()
 })
 
+test('La Live affiancata resta scelta dopo il ricaricamento',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#live2')
+  const toggle=app.locator('[data-act=live-split]')
+  await toggle.click()
+  await expect(app.locator('.live-v2.live-split')).toBeVisible()
+  await app.reload()
+  await expect(app.locator('.live-v2.live-split')).toBeVisible()
+  await app.locator('[data-act=live-split]').click()
+  await expect(app.locator('.live-v2.live-split')).toHaveCount(0)
+})
+
 test('Il patch mostra i fari del rig',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#patch')
   await expect(app.getByText('Spot 1').first()).toBeVisible()
