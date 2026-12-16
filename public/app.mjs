@@ -1,4 +1,4 @@
-import { $, $$, icon, escape as e, button, field, input, getProject, getMode, readField, sortedUnique } from './ui.mjs'
+import { $, $$, icon, escape as e, button, field, getProject, getMode, readField, sortedUnique } from './ui.mjs'
 import { liveView, scopedLayer, updateLive, getGroupColorDraft } from './live.mjs'
 import { effectColorSlots, paletteEffects, replacePalette } from './color-palette.mjs'
 import { liveV2View, updateLiveV2, padEntryKeys, padReady, padShortcutLabel } from './live-v2.mjs'
@@ -8,11 +8,8 @@ import { djLinkDefaults } from './djlink-settings.mjs'
 import { updatePioneerSettings } from './pioneer-settings.mjs'
 import { hostView, hostWidget, updateHostControls, updateHostView } from './host-view.mjs'
 import { filterPatchCatalog } from './patch-batch.mjs'
-import { patchUniverse } from './patch-dmx.mjs'
-import { calibrationView, startCalibration, moving, calibrationGroups, calibrationFixtures, toggleCalibrationSelection,
-  remember, normalize, changeZone, drawCalibration, corners, setHandle, zoneCenter, moveCalibrationCenter,
-  calibrationPathPoint, calibrationLoopDuration } from './calibration.mjs'
-import { transferGroupZone } from './group-zone.mjs'
+import { calibrationView, moving,
+  remember, normalize, changeZone, drawCalibration, corners, setHandle, zoneCenter, moveCalibrationCenter } from './calibration.mjs'
 import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
 import { pickInstaller, renderUpdateStatus, uploadInstaller } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
@@ -366,7 +363,6 @@ function updateTelemetry() {
 }
 const draft=()=>{draftRevision??=s.revision}
 const cfgUpdate=async(message,fn)=>{await mutate(fn);show(message)}
-const open=(name)=>{location.hash=name}
 async function showAction(action,options={},message='Show salvato') {
   const response=await api('/api/shows','POST',{action,revision:s.revision,...options})
   applyConfig(response)
@@ -733,7 +729,7 @@ const actions={
   'show-copy':()=>showAction('copy',{name:$('[data-field=show-name]').value},'Copia dello show salvata'),
   'show-load':id=>{
     const live=s.status?.net.mode==='live'
-    if(live&&!confirm('Passare allo show «'+(s.config.projects[id]?.name??'')+'» con Art-Net acceso? Le luci sfumano in 2 secondi.'))return
+    if(live&&!confirm('Passare allo show «'+(s.config.projects[id]?.name??'')+'» con Art-Net acceso? Le luci sfumano in 2 secondi.'))return undefined
     return showAction('load',{id},live?'Show caricato con dissolvenza':'Show caricato in blackout')
   }
 }
@@ -1113,6 +1109,7 @@ app.addEventListener('input',ev=>{
 function sendHold(payload,context,owner){
   const request=holdRequest.catch(()=>{}).then(()=>{
     if(!owner||hold===owner)return command(payload,context)
+    return undefined
   })
   holdRequest=request
   return request
@@ -1165,7 +1162,7 @@ function queuePadPress(press,phase){
   const slot=payload.slot
   const prior=padPressRequests.get(slot)??Promise.resolve()
   const request=prior.catch(()=>{}).then(()=>{
-    if(phase==='press'&&padPresses.get(press.key)!==press)return
+    if(phase==='press'&&padPresses.get(press.key)!==press)return undefined
     return command({...payload,phase},context)
   })
   padPressRequests.set(slot,request)

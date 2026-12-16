@@ -8,7 +8,7 @@ npm.cmd run check
 npm.cmd run dev
 ```
 
-`npm run check` esegue lint, typecheck e la suite Node come in CI. Durante lo sviluppo puoi eseguire un singolo file con `node --test test/live-safety.test.mjs`. La distribuzione serve i moduli ES direttamente. `npm run build` resta un alias del controllo sintattico e degli asset PWA. I test HTTP/WS richiedono loopback TCP locale. Il test Art-Net di rete richiede UDP locale e la porta 6454 libera. La frequenza e i tick in ritardo compaiono nel Monitor DMX.
+`npm run check` esegue lint, typecheck e la suite Node come in CI. Il typecheck usa `tsconfig.json` (JS con JSDoc, opzioni rigide come `noImplicitReturns` e `noUnusedLocals`); le forme condivise di config, show, patch e profili stanno in `types/model.d.ts` e si importano con `/** @param {import('../types/model.js').Config} config */`. Durante lo sviluppo puoi eseguire un singolo file con `node --test test/live-safety.test.mjs`. La distribuzione serve i moduli ES direttamente. `npm run build` resta un alias del controllo sintattico e degli asset PWA. I test HTTP/WS richiedono loopback TCP locale. Il test Art-Net di rete richiede UDP locale e la porta 6454 libera. La frequenza e i tick in ritardo compaiono nel Monitor DMX.
 
 `npm run e2e` esegue i test dell’interfaccia in `e2e/` con Playwright (dipendenza solo di sviluppo). Ogni file avvia un controller in simulazione con il rig demo su porta libera e dati temporanei, accede con la chiave e prova il layout iPad orizzontale e desktop. Un errore JavaScript o una risposta HTTP 4xx/5xx dopo l’accesso fanno fallire il test. La prima volta installa il browser con `npx playwright install chromium`.
 

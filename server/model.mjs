@@ -305,6 +305,11 @@ export function validateConfig(c) {
     validateProject(p,c.fixtures)
   }
 }
+/**
+ * Canali occupati (1) e liberi (0) di un universo, escluso eventualmente un fixture.
+ * @param {import('../types/model.js').Project} project @param {import('../types/model.js').FixtureProfile[]} fixtures
+ * @param {number} universe @param {string} [ignoreId]
+ */
 export function universeSlots(project,fixtures,universe,ignoreId) {
   const slots=new Uint8Array(512)
   for(const f of project.patch){
@@ -313,6 +318,7 @@ export function universeSlots(project,fixtures,universe,ignoreId) {
   }
   return slots
 }
+/** @param {Uint8Array} slots @param {number} size @param {number} [start] @returns {number|null} */
 export function firstFreeAddress(slots,size,start=1) {
   for(let i=start-1;i+size<=512;i++) if(!slots.subarray(i,i+size).includes(1)) return i+1
   return null

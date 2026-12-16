@@ -1,7 +1,6 @@
 import { escape as e, icon, slider, select, field, button, panel, chip, toggle, input, getProject, getMode, multi, capNames, sortedUnique, pct, fixtureThumb, liveLock } from './ui.mjs'
 import { batchPatchView } from './patch-batch.mjs'
 import { addressCheck, addressCheckView, dmxPatchView } from './patch-dmx.mjs'
-import { scopedLayer } from './live.mjs'
 import { stageBoard } from './stage-board.mjs'
 import { updateDjLinkSettings } from './djlink-settings.mjs'
 import { pioneerSettings, updatePioneerSettings } from './pioneer-settings.mjs'
