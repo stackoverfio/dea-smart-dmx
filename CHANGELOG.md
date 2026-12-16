@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Il pulsante Fumo nella barra in alto resta “Fumo” mentre emette e diventa solo verde: il testo “Fumo attivo” allargava la barra.
 - Gli ordini spaziali di movimento, colore e dimmer seguono le righe della griglia del palco (12 × 8). Da sinistra a destra, dal centro e dall’esterno si distribuiscono dentro ogni riga, con le righe in parallelo. Davanti/dietro fa un passo per riga. I fari nella stessa cella contano come un solo punto.
 - Un effetto dato a più gruppi insieme si distribuisce su tutti i loro fari come un unico gruppo, anche dopo il ripristino dello show.
 
