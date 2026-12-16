@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+## 0.2.8
+
 - Aggiornamento Raspberry da PowerShell con un comando per generare il pacchetto, trasferirlo e verificare il servizio.
 - La pagina **Raspberry Pi** offre spegnimento, riavvio e ripristino dello show attivabile dall’operatore. L’uscita Art-Net riparte dopo la conferma del nodo.
 - L’app mostra un overlay quando perde il controller. I comandi si riattivano dopo la riconnessione.
