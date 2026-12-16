@@ -1,0 +1,30 @@
+:root{color-scheme:dark;--bg:#111012;--rail:#161416;--panel:#1b191c;--surface:#252226;--stroke:#343037;--muted:#a1a8b7;--faint:#7d8698;--text:#f0f3f8;--accent:#ff5366;--accent-hover:#ff7887;--accent-soft:#382027;--accent-border:#a64e5f;--accent-text:#ffd5dc;--red:#ff6677;--status-on:#68dca4;--rounded:13px;font:14px/1.45 Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:root{
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-right:env(safe-area-inset-right,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);
+  --viewport-height:100vh;
+  --content-height:calc(var(--viewport-height) - var(--safe-top) - var(--safe-bottom));
+}
+@supports(height:100dvh){:root{--viewport-height:100dvh}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);min-width:320px}
+#app{padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);background:var(--rail)}
+button,input,select,textarea{font:inherit}
+button,select{cursor:pointer}
+a{color:inherit;text-decoration:none}
+button{color:var(--text);border:1px solid var(--stroke);border-radius:8px;min-height:40px;padding:0 12px;background:var(--surface);font-weight:620;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px;touch-action:manipulation}
+button:hover,a.small-link:hover{border-color:#566174;background:#282e39}
+button:active{filter:brightness(.92)}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input,select,textarea{color:var(--text);background:#13161c;border:1px solid #343946;border-radius:8px;min-height:40px;padding:8px 11px;width:100%;min-width:0}
+input[type="range"]{accent-color:var(--accent);padding:0;min-height:25px;border:0;background:transparent;cursor:pointer;margin:0}
+input[type="checkbox"]{accent-color:var(--accent);width:18px;height:18px;min-height:0;margin:0}
+input[type="file"]{min-width:0;max-width:100%}
+textarea{resize:vertical;font-family:ui-monospace,monospace;font-size:12px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(27px,3vw,39px);line-height:1.04;letter-spacing:-.043em;font-weight:720}
+h2{font-size:16px;line-height:1.1;letter-spacing:-.016em}
+small{color:var(--muted)}
