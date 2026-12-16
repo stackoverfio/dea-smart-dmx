@@ -86,17 +86,6 @@ async function temperature(){
   return null
 }
 
-async function pioneerAnnouncement(now){
-  if(!linux)return null
-  const raw=await read('/run/smart-dmx-djlink-active.json')
-  if(!raw)return null
-  try{
-    const active=JSON.parse(raw)
-    if(active.endsAt>now)return active
-  }catch{}
-  return null
-}
-
 export class HostMonitor {
   constructor(path){
     this.path=path
@@ -117,9 +106,9 @@ export class HostMonitor {
       this.networkKey=networkKey
       this.nextNetwork=now+4000
     }
-    const [temp,space,mem,model,pioneerActive]=await Promise.all([
+    const [temp,space,mem,model]=await Promise.all([
       temperature(),statfs(this.path).catch(()=>null),linux?read('/proc/meminfo'):null,
-      this.model===null&&linux?read('/proc/device-tree/model'):this.model,pioneerAnnouncement(now)
+      this.model===null&&linux?read('/proc/device-tree/model'):this.model
     ])
     this.model=model??''
     const memoryTotal=totalmem(), available=mem?.match(/^MemAvailable:\s+(\d+)\s+kB/m)?.[1]
@@ -128,7 +117,7 @@ export class HostMonitor {
       cpu,cores:cpus().length,temperature:temp,load:linux?loadavg():null,
       memory:{total:memoryTotal,available:available?Number(available)*1024:freemem()},
       disk:space?{total:space.blocks*space.bsize,used:(space.blocks-space.bfree)*space.bsize,available:space.bavail*space.bsize}:null,
-      interfaces:this.network,pioneerActive
+      interfaces:this.network
     }
     return this.reading
   }

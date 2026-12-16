@@ -604,8 +604,6 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .pioneer-header img{width:clamp(115px,30vw,158px);height:auto;filter:brightness(0) invert(1)}
 .pioneer-header span{color:var(--muted);font-weight:620}
 .pioneer-tabs{margin-bottom:12px}
-.pioneer-command{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0}
-.pioneer-command code{background:var(--surface);padding:10px 12px;border-radius:8px;overflow-wrap:anywhere;user-select:text}
 .pioneer-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px}
 .pioneer-level{border:1px solid var(--stroke);border-radius:8px;padding:10px;min-width:0}
 .pioneer-level>div{display:flex;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}

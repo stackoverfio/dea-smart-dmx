@@ -2,6 +2,11 @@
 
 ## Non rilasciato
 
+- Clock: un solo menu **Sorgente** (Interna / Tap, Simulazione, Pioneer XDJ‑XZ) con scelta del deck e riga di stato. Le impostazioni salvate vengono lette come prima.
+- Se il segnale Pioneer cade, il clock tiene l’ultimo BPM invece di tornare al valore manuale. TAP o BPM manuale riprendono il comando.
+- La porta USB della XDJ‑XZ viene riconosciuta dal MAC e proposta in Impostazioni → Pioneer. Diagnosi con indicazioni su cosa fare.
+- Sospesa la prova Pro DJ Link attiva: tolti scheda, comando `smart-dmx-annuncia-djlink` e installazione. Resta la sola ricezione.
+
 ## 0.2.9
 
 - Corretto l’aggiornamento OTA avviato da un Raspberry con la 0.2.7. Il servizio può leggere il codice e gli asset estratti con permessi restrittivi.

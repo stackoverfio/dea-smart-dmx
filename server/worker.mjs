@@ -113,10 +113,11 @@ function tick() {
 function step(now) {
   djLink.update(now)
   const link=engine.project.djLink
-  const levels=link?.follow&&link.midiClock&&midi?.state==='listening'&&midi.name===link.midiInput?
+  // Con deck Automatico i fader MIDI scelgono il deck; senza MIDI vale la selezione Pro DJ Link.
+  const levels=link?.follow&&!link.player&&midi?.state==='listening'&&midi.name===link.midiInput?
     mixerLevels(midi.values):null
   const receivedBpm=djLink.monitor.clock(now,link?.player,levels)
-  engine.useDjLinkTempo(now,link?.follow?receivedBpm:null,djLink.monitor.midiBeat??null)
+  engine.useDjLinkTempo(now,link?.follow?receivedBpm:null,djLink.monitor.midiBeat??null,Boolean(link?.follow))
   if((engine.live||wizardTest||recoveryPending)&&!transport.socket&&now>=restartAt){
     // Porta UDP non aperta (per esempio EADDRINUSE o rete non pronta): nuovo tentativo ogni 2 s.
     restartAt=now+2000

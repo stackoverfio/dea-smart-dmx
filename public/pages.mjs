@@ -5,6 +5,7 @@ import { scopedLayer } from './live.mjs'
 import { stageBoard } from './stage-board.mjs'
 import { updateDjLinkSettings } from './djlink-settings.mjs'
 import { pioneerSettings, updatePioneerSettings } from './pioneer-settings.mjs'
+import { clockSettings, updateClockSettings } from './clock-settings.mjs'
 import { updateSettings } from './update-settings.mjs'
 import { devicesSettings } from './devices-settings.mjs'
 const title=(name,summary,tools='')=>'<div class="page-title"><div><h1>'+name+'</h1><p>'+summary+'</p></div><div class="title-actions">'+tools+'</div></div>'
@@ -147,7 +148,7 @@ export function presetView(s) {
     row(primary('preset-save','Salva controlli live')+action('preset-reset','Nuovo')))+'</div></div>'
 }
 export function settingsView(s) {
-  const p=getProject(s), v=s.settingsDraft??p.settings, music=s.musicDraft??p.music
+  const p=getProject(s), v=s.settingsDraft??p.settings
   const section=s.settingsSection??'network'
   const sections=[['network','Rete DMX','link'],['pioneer','Pioneer','link'],['music','Clock','clock'],['show','Show e backup','shows'],
     ['security','Sicurezza','power'],['devices','Dispositivi','link'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','power']]
@@ -161,10 +162,7 @@ export function settingsView(s) {
   }else if(section==='pioneer'){
     content=pioneerSettings(s)
   }else if(section==='music'){
-    content=panel('Clock musicale','clock','<div class="two">'+
-      field('Sorgente interna',select('music.source',music.source,[['manual','Interna / Tap'],['simulation','Simulazione musicale']]))+
-      field('BPM iniziale',num('music.bpm',music.bpm,30,300,.1))+'</div>'+
-      '<div class="two">'+field('Fase beat',num('phase-input',s.phase??0,0,.99,.01))+row(action('beat','Imposta fase'))+'</div>')
+    content=clockSettings(s)
   }else if(section==='show'){
     content=panel('Impianto attivo','shows',field('Show attivo',select('location-select',s.config.active,Object.entries(s.config.projects).map(([id,p])=>[id,p.name])))+
       field('Nome location','<input id="location-name" maxlength="96" value="'+e(p.name)+'">')+
@@ -250,6 +248,7 @@ export function updatePages(s) {
   if(s.page==='settings'){
     updatePioneerSettings(s)
     updateDjLinkSettings(s)
+    updateClockSettings(s)
     const n=document.querySelector('#net-detail')
     const scan=t.net.discovery, busy=s.discoveryPending||scan?.running===true, live=t.net.mode==='live'
     const trigger=document.querySelector('[data-act=artnet-discover]')

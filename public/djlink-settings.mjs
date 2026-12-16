@@ -1,7 +1,15 @@
-import { escape, field, getProject, panel, toggle } from './ui.mjs'
+import { button, escape, field, getProject, panel } from './ui.mjs'
 import { interfaceLabels } from './host-view.mjs'
 
 export const djLinkDefaults={interface:'',follow:false,player:0,midiInput:'',midiClock:false}
+
+// Prefisso MAC Pioneer DJ: la XDJ-XZ via USB crea un'interfaccia Ethernet con questo prefisso,
+// anche quando Linux le assegna un nome diverso (eth1, eth2…).
+export const isXdjInterface=info=>/^c8:3d:fc:/i.test(info?.mac??'')
+
+export function detectedXdj(interfaces){
+  return interfaces.find(info=>info.eligible&&isXdjInterface(info))??null
+}
 
 export function djLinkInterfaceOptions(interfaces,selected,mac){
   if(mac)selected=interfaces.find(info=>info.mac?.toLowerCase()===mac.toLowerCase())?.name??mac
@@ -9,29 +17,35 @@ export function djLinkInterfaceOptions(interfaces,selected,mac){
     (disabled?' disabled':'')+'>'+escape(label)+'</option>'
   return option('','Ricezione disattivata')+interfaces.map(info=>{
     const address=info.addresses.find(a=>a.family==='IPv4')?.cidr
-    const label=[info.name,interfaceLabels[info.role],address,info.speed?info.speed+' Mbit/s':'',info.carrier===false?'Link assente':'']
+    const label=[info.name,isXdjInterface(info)?'XDJ‑XZ':'',interfaceLabels[info.role],address,info.speed?info.speed+' Mbit/s':'',info.carrier===false?'Link assente':'']
     return option(info.name,label.filter(Boolean).join(' · '),!info.eligible)
   }).join('')+(selected&&!interfaces.some(info=>info.name===selected)?
     option(selected,selected+' · Interfaccia assente',true):'')
 }
 
-function playerOptions(devices,selected){
+export function deckOptions(devices,selected){
   const players=new Map([[1,'Deck 1'],[2,'Deck 2']])
   for(const device of devices)if(device.player>2&&device.player<=6)players.set(device.player,'Deck '+device.player)
   if(selected&&!players.has(selected))players.set(selected,'Dispositivo '+selected)
-  return [[0,'Automatico'],...[...players].sort(([a],[b])=>a-b)].map(([id,label])=>
+  return [[0,'Automatico · fader MIDI'],...[...players].sort(([a],[b])=>a-b)].map(([id,label])=>
     '<option value="'+id+'"'+(id===selected?' selected':'')+'>'+escape(label)+'</option>').join('')
+}
+
+function detectedHint(s,link){
+  if(link.interface||link.interfaceMac)return ''
+  const xdj=detectedXdj(s.host?.interfaces??[])
+  return xdj?'<p class="empty" id="djlink-detected"><strong>XDJ‑XZ rilevata su '+escape(xdj.name)+'</strong> '+
+    button('djlink-use-detected','Usa questa',{value:xdj.name,className:'ghost'})+'</p>':''
 }
 
 export function djLinkSettings(s){
   const link=s.djLinkDraft??getProject(s).djLink??djLinkDefaults
-  const devices=s.status?.djLink?.devices??[]
-  return panel('Pro DJ Link passivo','link',
+  return panel('Pro DJ Link · sola ricezione','link',
+    '<p class="empty">Collega la XDJ‑XZ via USB: lo stesso cavo porta Pro DJ Link e MIDI. '+
+    'La sorgente del clock e il deck da seguire si scelgono in <strong>Impostazioni → Clock</strong>.</p>'+
+    detectedHint(s,link)+
     field('Interfaccia di ascolto','<select id="djlink-interfaces" data-field="djlink.interface" aria-label="Interfaccia di ascolto">'+
       djLinkInterfaceOptions(s.host?.interfaces??[],link.interface,link.interfaceMac)+'</select>')+
-    field('Dispositivo','<select id="djlink-player" data-field="djlink.player" aria-label="Dispositivo Pro DJ Link">'+
-      playerOptions(devices,link.player)+'</select>')+
-    toggle('djlink.follow',link.follow,'Usa i BPM ricevuti per Music Sync')+
     '<div id="djlink-detail"></div>')
 }
 
@@ -74,9 +88,27 @@ function deviceCard(device,selected){
       deviceFields(intervalLabels.map((label,i)=>[label,device.intervals[i]==null?null:device.intervals[i]+' ms'])):'')+
     '</article>'
 }
-const names={idle:'Scegli un’interfaccia USB e salva per iniziare',unsupported:'Ricezione disponibile sul Raspberry Pi',
-  blocked:'Interfaccia riservata o già configurata per la rete',missing:'Adattatore Pioneer scollegato',
-  connecting:'Apertura ricevitore…',error:'Ricevitore non disponibile',listening:'In ascolto'}
+// Stato e cosa fare, in parole semplici.
+const names={idle:['Nessuna interfaccia scelta','Collega la XDJ‑XZ via USB, scegli l’interfaccia e premi Salva Pioneer.'],
+  unsupported:['Ricezione disponibile solo sul Raspberry Pi',''],
+  blocked:['Interfaccia non utilizzabile','È già usata per la rete DMX o per l’hotspot: scegli la porta USB della XDJ‑XZ.'],
+  missing:['XDJ‑XZ non trovata','Controlla il cavo USB e che la console sia accesa.'],
+  connecting:['Apertura del ricevitore…',''],
+  error:['Ricevitore non disponibile','Riprova tra qualche secondo. Se resta così, esporta la diagnosi.'],
+  listening:['In ascolto','']}
+
+export function djLinkState(dj,clock,selected){
+  const [state,hint]=names[dj.state]??['','']
+  if(dj.state!=='listening')return [state,hint]
+  if(dj.carrier===false)return ['Interfaccia presente ma senza collegamento','Controlla il cavo USB e che la console sia accesa.']
+  if(selected){
+    if(clock?.source==='djlink')return ['Clock agganciato · Deck '+selected.player,'']
+    return ['BPM ricevuti · Clock non collegato','Per usarli scegli Pioneer in Impostazioni → Clock.']
+  }
+  if(clock?.source==='held')return ['Segnale perso · Il clock tiene l’ultimo BPM','Avvia un brano sul deck o premi TAP.']
+  if(dj.packetAgeMs===null)return ['Collegato · Nessun pacchetto dalla console','Verifica che la XDJ‑XZ sia accesa e collegata via USB.']
+  return ['Console vista · In attesa dei beat','Avvia un brano analizzato con rekordbox sul deck da seguire.']
+}
 
 function updateSelect(node,options){
   if(node.dataset.options===options)return
@@ -89,22 +121,14 @@ export function updateDjLinkSettings(s){
   const detail=document.querySelector('#djlink-detail'), list=document.querySelector('#djlink-interfaces')
   if(list instanceof HTMLSelectElement){
     const link=s.djLinkDraft??getProject(s).djLink??djLinkDefaults
-    const interfaces=s.host?.interfaces??[]
-    const player=document.querySelector('#djlink-player')
-    updateSelect(list,djLinkInterfaceOptions(interfaces,link.interface,link.interfaceMac))
-    if(player)updateSelect(player,playerOptions(status?.djLink?.devices??[],link.player))
+    updateSelect(list,djLinkInterfaceOptions(s.host?.interfaces??[],link.interface,link.interfaceMac))
   }
   if(!detail||!status?.djLink)return
   const dj=status.djLink
   const selected=dj.devices.find(d=>d.key===dj.selected)
-  let state=names[dj.state]??''
-  if(dj.state==='listening'){
-    if(dj.carrier===false)state='Adattatore pronto · Cavo scollegato o link assente'
-    else if(selected)state=status.clock.source==='djlink'?'Clock sincronizzato':'BPM disponibili · Sola diagnosi'
-    else if(dj.packetAgeMs===null)state='Link Ethernet attivo · In attesa di pacchetti'
-    else state='Traffico ricevuto · In attesa di beat validi del dispositivo scelto'
-  }
-  detail.innerHTML='<p class="empty"><strong>'+escape(state)+'</strong>'+(dj.error?' · '+escape(dj.error):'')+'</p>'+
+  const [state,hint]=djLinkState(dj,status.clock,selected)
+  detail.innerHTML='<p class="empty"><strong>'+escape(state)+'</strong>'+(dj.error?' · '+escape(dj.error):'')+
+    (hint?'<br>'+escape(hint):'')+'</p>'+
     (dj.mixerOnAir?'<p class="empty">On Air dal mixer · '+escape(dj.mixerOnAir.join(', ')||'Nessun canale')+'</p>':'')+
     '<dl class="djlink-counters"><dt>UDP 50000</dt><dd>'+dj.ports[50000]+'</dd><dt>UDP 50001</dt><dd>'+dj.ports[50001]+
     '</dd><dt>UDP 50002</dt><dd>'+dj.ports[50002]+'</dd><dt>Ultimo pacchetto</dt><dd>'+seconds(dj.packetAgeMs)+
