@@ -157,7 +157,7 @@ Il BPM può venire da:
 
 - **Interno / Tap.** Inserisci il valore o batti **TAP** a tempo. Il pulsante accanto riallinea la fase sul beat.
 - **Simulazione musicale.** Per le prove senza musica.
-- **Pioneer XDJ-XZ.** Con un adattatore Ethernet USB il controller legge BPM e fase dalla console via Pro DJ Link, in sola ricezione. Con il cavo USB legge anche i fader, per seguire il deck che sta suonando. Configurazione e collaudo in [DJLINK_SETUP.md](DJLINK_SETUP.md).
+- **Pioneer XDJ-XZ.** Con un adattatore Ethernet USB il controller legge BPM e fase dalla console via Pro DJ Link, in sola ricezione. Con il cavo USB legge anche i fader, per seguire il deck che sta suonando. La sorgente si sceglie in **Impostazioni → Clock → Sorgente**; con Pioneer scegli anche il deck (Automatico dai fader o un deck fisso). Se il segnale cade, il clock tiene l’ultimo BPM finché non premi TAP. Configurazione e collaudo in [DJLINK_SETUP.md](DJLINK_SETUP.md).
 
 Il controller non analizza l’audio: senza console il tempo è quello impostato a mano.
 
@@ -177,8 +177,8 @@ Mentre trasmetti, patch, profili, limiti e rete sono bloccati per sicurezza. Per
 | Scheda | Contenuto |
 | --- | --- |
 | Rete DMX | IP del nodo, broadcast di discovery, frequenza di refresh (default 40 Hz), opzioni per nodi datati |
-| Pioneer | Pro DJ Link, ingresso USB MIDI dei fader e stato della console |
-| Clock | Sorgente del tempo, BPM iniziale e fase |
+| Pioneer | Interfaccia Pro DJ Link, ingresso USB MIDI dei fader e diagnosi della console |
+| Clock | Sorgente del tempo (Interna / Tap, Simulazione, Pioneer), deck da seguire, BPM iniziale e fase |
 | Show e backup | Show attivo, nome della location, duplicazione, esporta e ripristina backup |
 | Sicurezza | Limiti del fumo (durata e pausa), strobo manuale e relativo limite, password di accesso |
 | Dispositivi | Chi è collegato (tipo di dispositivo, IP, ultimo uso), nome di ogni dispositivo, pulsanti **Disconnetti** e **Disconnetti tutti gli altri**, durata delle sessioni senza uso (1, 3, 7, 14 o 30 giorni, predefinito 7). Un dispositivo collegato non viene mai disconnesso per inattività. |

@@ -13,6 +13,10 @@
 - Il preset automatico “Strobo” usa il nuovo effetto (sedicesime a tempo).
 - Aggiornamento del Raspberry da file in Impostazioni → Aggiornamenti: si sceglie l’installer (e il suo .sha256) dal PC o dall’iPad, l’app verifica impronta, contenuto e versione, mostra l’avanzamento e installa con backup e ripristino automatico. Non servono SSH né sudo.
 - Canale aggiornamenti **Stabile / Beta** in Impostazioni → Aggiornamenti. Stabile (predefinito) propone solo le versioni collaudate; Beta anche le pre-release pubblicate su GitHub. Le versioni beta (`0.3.0-beta.1`) sono riconosciute anche nell’aggiornamento da file.
+- Clock: un solo menu **Sorgente** (Interna / Tap, Simulazione, Pioneer XDJ‑XZ) con scelta del deck e riga di stato. Le impostazioni salvate vengono lette come prima.
+- Se il segnale Pioneer cade, il clock tiene l’ultimo BPM invece di tornare al valore manuale. TAP o BPM manuale riprendono il comando.
+- La porta USB della XDJ‑XZ viene riconosciuta dal MAC e proposta in Impostazioni → Pioneer. Diagnosi con indicazioni su cosa fare.
+- Sospesa la prova Pro DJ Link attiva: tolti scheda, comando `smart-dmx-annuncia-djlink` e installazione. Resta la sola ricezione.
 
 ## 0.2.9
 

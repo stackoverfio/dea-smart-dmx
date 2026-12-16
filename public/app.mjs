@@ -318,7 +318,7 @@ function updateTelemetry() {
   $('#connection-led').classList.toggle('lost',!s.online||Boolean(outputWarning))
   if(t){
     if(document.activeElement!==$('#bpm'))$('#bpm').value=t.clock.bpm.toFixed(1)
-    const clockSource=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK'})[t.clock.source]??'MANUALE'
+    const clockSource=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK',held:'LINK PERSO'})[t.clock.source]??'MANUALE'
     const deck=t.clock.source==='djlink'?t.djLink?.devices.find(device=>device.key===t.djLink.selected)?.player:null
     $('#bpm-source').textContent=deck?clockSource+' · '+deck+(t.djLink.selectedByMidi?' MIDI':''):clockSource
     // Safari non mette a fuoco lo slider al tocco: mentre il dito è sul fader il valore resta quello locale.
@@ -1141,18 +1141,14 @@ const actions={
     render()
     $('[data-act=pioneer-section][aria-pressed=true]')?.focus({preventScroll:true})
   },
-  'pioneer-copy':async()=>{
-    const node=$('#pioneer-command')
-    if(!node)return
-    if(navigator.clipboard){
-      try{await navigator.clipboard.writeText(node.textContent);show('Comando copiato');return}catch{}
-    }
-    const selection=window.getSelection(), range=document.createRange()
-    if(!selection)return
-    range.selectNodeContents(node)
-    selection.removeAllRanges()
-    selection.addRange(range)
-    show(document.execCommand('copy')?'Comando copiato':'Comando selezionato. Usa Copia.')
+  'djlink-use-detected':name=>{
+    const adapter=s.host?.interfaces.find(info=>info.name===name&&info.eligible)
+    if(!adapter)return
+    const draft=s.djLinkDraft??=clone(p().djLink??djLinkDefaults)
+    draft.interface=adapter.name
+    delete draft.interfaceMac
+    if(adapter.mac)draft.interfaceMac=adapter.mac
+    render()
   },
   'install-update':async()=>{
     const tag=s.updates?.release?.tag
@@ -1201,7 +1197,7 @@ const actions={
   }),
   'djlink-report':()=>download('diagnosi-pro-dj-link.json',{
     date:new Date().toISOString(),settings:p().djLink??djLinkDefaults,clock:s.status?.clock,
-    receiver:s.status?.djLink,active:s.host?.pioneerActive,midi:s.pioneerMidi
+    receiver:s.status?.djLink,midi:s.pioneerMidi
   }),
   'artnet-discover':async()=>{
     const broadcast=$('[data-field="settings.discovery"]').value.trim()
@@ -1505,6 +1501,19 @@ async function change(el) {
       }
       break
     case 'music':(s.musicDraft??=clone(p().music))[name]=value;break
+    case 'clock':{
+      // Sorgente unica: Pioneer imposta djLink.follow, le altre la sorgente interna.
+      const link=s.djLinkDraft??=clone(p().djLink??djLinkDefaults)
+      if(name==='source'){
+        link.follow=value==='pioneer'
+        if(value!=='pioneer')(s.musicDraft??=clone(p().music)).source=value
+        render()
+      }else if(name==='deck'){
+        link.player=Number(value)
+        link.midiClock=link.player===0
+      }
+      break
+    }
     case 'djlink':{
       const draft=s.djLinkDraft??=clone(p().djLink??djLinkDefaults)
       draft[name]=name==='player'?Number(value):value

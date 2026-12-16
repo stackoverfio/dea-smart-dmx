@@ -116,19 +116,22 @@ export class Engine {
     }
   }
   transition(now,duration,onlyColor=false,padScopes=null) { this.fade={now,duration,onlyColor,padScopes,from:new Map(this.previous)} }
-  useDjLinkTempo(now,bpm,midiBeat=null){
+  // following: Pioneer scelto come sorgente. Con bpm null e following attivo il segnale è perso:
+  // il clock tiene l'ultimo BPM ('held') finché non arriva un TAP, un BPM manuale o il segnale.
+  useDjLinkTempo(now,bpm,midiBeat=null,following=bpm!==null){
     if(!midiBeat)this.lastDjLinkBeat=null
+    const linked=this.clock.source==='djlink'||this.clock.source==='held'
     if(bpm===null){
-      if(this.clock.source==='djlink'){
+      if(linked&&!following){
         const fallback=this.djLinkFallback??this.project.music
         this.clock.set(now,fallback.bpm,fallback.source)
         this.musicSimulationAt=now; this.musicSimulationStep=0
-      }
-      this.djLinkFallback=null
+      }else if(this.clock.source==='djlink')this.clock.set(now,this.clock.bpm,'held')
+      if(!following||!linked)this.djLinkFallback=null
       return
     }
     if(this.clock.source!=='djlink'){
-      this.djLinkFallback={bpm:this.clock.bpm,source:this.clock.source}
+      if(this.clock.source!=='held'||!this.djLinkFallback)this.djLinkFallback={bpm:this.clock.bpm,source:this.clock.source}
       this.clock.set(now,bpm,'djlink')
     }else if(Math.abs(this.clock.bpm-bpm)>=.01)this.clock.set(now,bpm,'djlink')
     if(midiBeat&&(midiBeat.key!==this.lastDjLinkBeat?.key||midiBeat.at!==this.lastDjLinkBeat?.at)){
@@ -223,7 +226,7 @@ export class Engine {
     return null
   }
   captureShow(includePads=true) {
-    const clock=this.clock.source==='djlink'?(this.djLinkFallback??this.project.music):this.clock
+    const clock=['djlink','held'].includes(this.clock.source)?(this.djLinkFallback??this.project.music):this.clock
     return {projectId:this.projectId,showState:structuredClone({
       version:1,base:this.base,smart:this.smart,master:this.master,
       clock:{bpm:clock.bpm,source:clock.source==='simulation'?'simulation':'manual'},
