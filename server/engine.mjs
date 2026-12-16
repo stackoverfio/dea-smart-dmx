@@ -214,12 +214,22 @@ export class Engine {
       for(const [group,entries] of pad.layers){
         const layers={...merged.get(group)}
         for(const [key,entry] of Object.entries(entries)){
-          if(!layers[key]||layers[key].order<entry.order)layers[key]=entry
+          if(!layers[key]||!this.manualWins(layers[key])&&layers[key].order<entry.order)layers[key]=entry
         }
         merged.set(group,layers)
       }
     }
     return merged
+  }
+  // Nella Live (vista pad) un parametro toccato a mano vince sui pad, anche premuti dopo, finché si rilascia.
+  // Nella vista Manuale resta la regola classica: vince l'ultimo comando.
+  manualWins(entry){
+    return this.liveV2&&entry?.manual===true
+  }
+  wins(option,winner){
+    if(!winner)return true
+    const a=this.manualWins(option), b=this.manualWins(winner)
+    return a!==b?a:option.order>winner.order
   }
   liveReady() {
     return this.liveBlock()===null
@@ -328,7 +338,8 @@ export class Engine {
         }
         const order=++this.revision
         const span=scopes.length>1&&!scopes.includes('all')?scopes.toSorted():undefined
-        for(const g of scopes) this.overrides.set(g,{...this.overrides.get(g),[c.key]:{value:c.value,order,...(span&&{span})}})
+        const manual=this.liveV2?{manual:true}:{}
+        for(const g of scopes) this.overrides.set(g,{...this.overrides.get(g),[c.key]:{value:c.value,order,...(span&&{span}),...manual}})
         break
       }
       case 'clearOverrides':
@@ -345,6 +356,18 @@ export class Engine {
           if(entry)delete entry[c.key]
         }
         break
+      case 'releaseManual': {
+        const restore=(p.showState?.base??p.base)
+        this.transition(now,duration)
+        for(const [group,entries] of this.overrides){
+          for(const [key,entry] of Object.entries(entries)){
+            if(entry.manual!==true)continue
+            delete entries[key]
+            if(group==='all')this.base[key]=structuredClone(restore[key])
+          }
+        }
+        break
+      }
       case 'resetLive': {
         this.base=structuredClone(p.showState?.base??p.base)
         this.overrides.clear()
@@ -555,7 +578,7 @@ export class Engine {
         let winner=overrides.get('all')?.[key], rank=ranks
         for(const g of groups){
           const option=overrides.get(g)?.[key]
-          if(option && (!winner || option.order>winner.order)){
+          if(option && this.wins(option,winner)){
             winner=option
             rank=(option.span&&this.rankSpan(option.span)?.get(f.id))??this.groupRanks.get(g)?.get(f.id)??ranks
           }

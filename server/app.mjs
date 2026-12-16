@@ -519,7 +519,7 @@ async function handle(req,res) {
       const view=input.view??'live'
       const deskMatches=view===desk.view && (input.deskRevision===desk.revision ||
         input.deskRevision===undefined && view==='live')
-      if(!deskMatches || (['livePad','cancelLivePad','releaseLayer'].includes(input.command?.type) && (view!=='live2'||!client))){
+      if(!deskMatches || (['livePad','cancelLivePad','releaseLayer','releaseManual'].includes(input.command?.type) && (view!=='live2'||!client))){
         json(res,409,{error:'Comando rifiutato. Il controllo è su '+(desk.view==='live2'?'Live':'Manuale')+'.'});return
       }
       const mode=input.command?.type==='mode'

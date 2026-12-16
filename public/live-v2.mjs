@@ -115,7 +115,9 @@ function onAirView(s) {
   const groups=project.groups.length?project.groups:[{id:'all',name:'Tutte le luci'}]
   const editing=s.padEdit?.entries.filter((entry,index)=>!index||entry.preset)??[]
   return '<section class="panel v2-on-air" id="v2-air" aria-labelledby="v2-on-air-title"><div class="v2-section-head">'+
-    '<h2 id="v2-on-air-title">'+icon('activity',19)+' In onda</h2><strong id="v2-output-state"></strong></div>'+
+    '<h2 id="v2-on-air-title">'+icon('activity',19)+' In onda</h2><strong id="v2-output-state"></strong>'+
+    '<button type="button" class="ghost" id="v2-release-manual" data-act="v2-release-manual" hidden'+(s.client?'':' disabled')+
+    ' title="I parametri toccati a mano vincono sui pad finché li rilasci">Rilascia manuale</button></div>'+
     '<div class="v2-air-rows">'+groups.map(group=>'<article data-air-group="'+escape(group.id)+'"'+
       (editing.some(entry=>entry.keys.length&&(entry.group==='all'||entry.group===group.id))?' class="pad-involved"':'')+
       '><h3>'+escape(group.name)+'<span data-air-level></span></h3>'+
@@ -215,6 +217,8 @@ export function updateLiveV2(s) {
     }
   }
   document.querySelector('#v2-output-state').textContent=status.blackout?'Blackout':status.net.mode==='live'?'Art-Net':'Simulazione'
+  const manual=Object.values(status.overrides??{}).some(entries=>Object.values(entries??{}).some(entry=>entry?.manual===true))
+  document.getElementById('v2-release-manual')?.toggleAttribute('hidden',!manual)
   if(s.padEdit||(s.liveTab??'controls')!=='controls')return
   const key=s.live2Layer??'color'
   const selectedIds=new Set(s.groups.flatMap(groupIds))

@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Nella Live i parametri toccati a mano (colore, dimmer, movimento) vincono sui pad, anche premuti dopo, finché premi “Rilascia manuale” in In onda o “Torna allo show” sul singolo parametro. Nella vista Manuale resta la regola di prima: vince l’ultimo comando.
+
 ## 0.4.0-beta.2
 
 Beta: versione di collaudo, pubblicata come pre-release.

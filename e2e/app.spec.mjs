@@ -21,6 +21,18 @@ test('Il BPM impostato arriva al controller e resta dopo il ricaricamento',async
   await expect(app.locator('#bpm')).toHaveValue('131.0')
 })
 
+test('Nella Live un colore toccato a mano si rilascia con Rilascia manuale',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#live2')
+  await app.getByRole('button',{name:'Usa Live'}).click()
+  const release=app.locator('#v2-release-manual')
+  await expect(release).toBeHidden()
+  await app.locator('[data-act=v2-tab][data-value=colors]').click()
+  await app.locator('[data-act=v2-quick-color]').first().click()
+  await expect(release).toBeVisible()
+  await release.click()
+  await expect(release).toBeHidden()
+})
+
 test('Il patch mostra i fari del rig',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#patch')
   await expect(app.getByText('Spot 1').first()).toBeVisible()
