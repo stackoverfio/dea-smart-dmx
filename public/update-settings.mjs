@@ -1,4 +1,31 @@
-import { button, escape, panel } from './ui.mjs'
+import { button, escape, field, panel } from './ui.mjs'
+
+const mb=bytes=>(bytes/1048576).toFixed(bytes<1048576?2:1)+' MB'
+
+// Sezione per installare un pacchetto scelto dal PC o dall'iPad, senza SSH.
+function uploadSection(s,update,pending,armed){
+  if(!update||update.state==='unsupported')return ''
+  const progress=s.updateProgress, upload=update.upload
+  const busy=Boolean(progress)||update.receiving
+  const intro='<h3>Aggiorna da file</h3><p class="empty">Scegli Installa-Smart-DMX-Raspberry.sh dalla release. '+
+    'Seleziona insieme anche il file .sha256 per verificare l’integrità del download.</p>'
+  if(progress){
+    const ratio=progress.total?Math.round(progress.loaded/progress.total*100):0
+    return intro+'<p role="status">'+(ratio<100?'Caricamento '+ratio+'% · '+mb(progress.loaded)+' di '+mb(progress.total):
+      'Verifica del pacchetto sul Raspberry…')+'</p><progress max="100" value="'+ratio+'"></progress>'
+  }
+  if(upload){
+    return intro+'<p role="status">Pacchetto pronto · versione '+escape(upload.version)+' · '+mb(upload.size)+'</p>'+
+      '<p class="empty">'+(upload.verified?'SHA-256 confermato dal file .sha256.':'SHA-256 non confrontato: nessun file .sha256 scelto.')+
+      ' Impronta '+escape(upload.sha256.slice(0,12))+'…'+escape(upload.sha256.slice(-8))+'</p>'+
+      (upload.version===update.installed?'<p class="empty">È la stessa versione già installata: verrà reinstallata.</p>':'')+
+      button('install-upload','Installa '+escape(upload.tag),{className:'primary',disabled:pending||armed||!s.online})+' '+
+      button('discard-upload','Annulla',{disabled:pending})+
+      (armed?'<p class="empty">Spegni Art-Net e chiudi la prova del wizard prima di installare.</p>':'')
+  }
+  return intro+(armed?'<p class="empty">Spegni Art-Net e chiudi la prova del wizard prima di caricare un aggiornamento.</p>':
+    field('Pacchetto di aggiornamento','<input id="update-file" type="file" multiple'+(pending||busy||!s.online?' disabled':'')+'>'))
+}
 
 export function updateSettings(){
   return panel('Aggiornamenti Raspberry Pi','power','<div id="update-status"></div>')
@@ -10,7 +37,7 @@ export function renderUpdateStatus(s){
   const update=s.updates, release=update?.release
   const pending=update?.job?.state==='pending'
   const armed=s.status?.net.mode==='live'||Boolean(s.status?.wizardTest)
-  const states={offline:'Collega una LAN con DHCP e Internet alla porta Ethernet del Pi.',
+  const states={offline:'Per scaricare da GitHub collega una LAN con DHCP e Internet alla porta Ethernet del Pi, oppure carica il file qui sotto.',
     unsupported:'Gli aggiornamenti dall’app sono disponibili sul Raspberry Pi installato con lo script.',
     current:'Stai usando l’ultima release.',checking:'Verifica su GitHub in corso…',
     available:'È disponibile la release '+(release?.tag??''),error:update?.error}
@@ -18,12 +45,52 @@ export function renderUpdateStatus(s){
     update?.job?.state==='failed'?'Aggiornamento '+update.job.tag+' fallito. '+(update.job.error??''):
     update?.job?.state==='installed'&&update.job.tag==='v'+update.installed&&!release?'Aggiornamento '+update.job.tag+' completato.':
     states[update?.state]??'Attesa dello stato del Raspberry Pi…'
+  // Senza Internet resta comunque possibile aggiornare caricando il file.
   const html='<p role="status">'+escape(status)+'</p>'+
     (update?'<p class="empty">Versione installata · '+escape(update.installed)+'</p>':'')+
     (release?'<h3>'+escape(release.title)+'</h3>'+
       '<pre class="update-changelog">'+escape(release.changelog||'Changelog assente.')+'</pre>'+
       '<p><a href="'+escape(release.page)+'" target="_blank" rel="noopener noreferrer">Apri la release su GitHub</a></p>'+
       button('install-update','Installa aggiornamento',{className:'primary',disabled:pending||armed||!s.online})+
-      (armed?'<p class="empty">Spegni Art-Net e chiudi la prova del wizard prima di installare.</p>':''):'')
+      (armed?'<p class="empty">Spegni Art-Net e chiudi la prova del wizard prima di installare.</p>':''):'')+
+    uploadSection(s,update,pending,armed)
   if(node.dataset.content!==html){node.dataset.content=html;node.innerHTML=html}
+}
+
+// Separa installer e file .sha256 scelti insieme e restituisce l'impronta attesa, se presente.
+export async function pickInstaller(files){
+  const list=[...files]
+  const checksum=list.find(file=>/\.sha256$/i.test(file.name))
+  const installer=list.find(file=>file!==checksum)
+  if(!installer||list.length>2)throw new Error('Scegli l’installer .sh e, se vuoi, il suo file .sha256')
+  if(!/\.sh$/i.test(installer.name))throw new Error('Scegli il file Installa-Smart-DMX-Raspberry.sh')
+  let expected=null
+  if(checksum){
+    if(checksum.size>4096)throw new Error('File .sha256 non valido')
+    expected=(await checksum.text()).match(/\b[a-f0-9]{64}\b/i)?.[0]?.toLowerCase()??null
+    if(!expected)throw new Error('Il file .sha256 non contiene un’impronta valida')
+  }
+  return {installer,expected}
+}
+
+// Invia il file con avanzamento: fetch non espone il progresso del caricamento.
+export function uploadInstaller(file,expected,onProgress){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest()
+    xhr.open('PUT','/api/updates/package')
+    xhr.timeout=180000
+    xhr.setRequestHeader('Content-Type','application/octet-stream')
+    xhr.setRequestHeader('X-Installer-Name',encodeURIComponent(file.name))
+    if(expected)xhr.setRequestHeader('X-Installer-Sha256',expected)
+    xhr.upload.onprogress=event=>onProgress(event.loaded,event.lengthComputable?event.total:file.size)
+    xhr.onload=()=>{
+      let json={}
+      try{json=JSON.parse(xhr.responseText)}catch{}
+      if(xhr.status>=200&&xhr.status<300)resolve(json)
+      else reject(new Error(json.error??'Errore del server ('+xhr.status+')'))
+    }
+    xhr.onerror=()=>reject(new Error('Controller non raggiungibile'))
+    xhr.ontimeout=()=>reject(new Error('Il caricamento non è terminato in tempo'))
+    xhr.send(file)
+  })
 }

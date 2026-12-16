@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Aggiornamento del Raspberry da file in Impostazioni → Aggiornamenti: si sceglie l’installer (e il suo .sha256) dal PC o dall’iPad, l’app verifica impronta, contenuto e versione, mostra l’avanzamento e installa con backup e ripristino automatico. Non servono SSH né sudo.
+
 ## 0.2.9
 
 - Corretto l’aggiornamento OTA avviato da un Raspberry con la 0.2.7. Il servizio può leggere il codice e gli asset estratti con permessi restrittivi.
