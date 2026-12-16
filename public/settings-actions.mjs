@@ -1,0 +1,122 @@
+// Impostazioni: rete Art-Net, Pioneer e DJ Link, aggiornamenti, Raspberry Pi, location, backup e dispositivi.
+// Spostate da app.mjs senza cambi di comportamento: le dipendenze arrivano dal contesto dell'app.
+import { $ } from './ui.mjs'
+import { api } from './controller-connection.mjs'
+import { djLinkDefaults } from './djlink-settings.mjs'
+import { renderDevices } from './devices-settings.mjs'
+import { renderUpdateStatus } from './update-settings.mjs'
+import { updateHostControls } from './host-view.mjs'
+import { updatePages } from './pages.mjs'
+
+/** @param {any} ctx */
+export function settingsActions(ctx) {
+  const {cfgUpdate,clone,command,download,draft,loadDevices,p,projectName,render,renderLogin,s,show,uid}=ctx
+  const actions={
+    'settings-save':()=>cfgUpdate('Impostazioni salvate',(_,p)=>{
+      if(s.settingsDraft)p.settings=clone(s.settingsDraft)
+      if(s.musicDraft)p.music=clone(s.musicDraft)
+      if(s.djLinkDraft)p.djLink=clone(s.djLinkDraft)
+    }),
+    'settings-section':section=>{
+      s.settingsSection=section
+      render()
+      $('[data-act=settings-section][aria-pressed=true]')?.focus({preventScroll:true})
+      if(section==='devices')void loadDevices()
+    },
+    'pioneer-section':section=>{
+      s.pioneerSection=section
+      render()
+      $('[data-act=pioneer-section][aria-pressed=true]')?.focus({preventScroll:true})
+    },
+    'djlink-use-detected':name=>{
+      const adapter=s.host?.interfaces.find(info=>info.name===name&&info.eligible)
+      if(!adapter)return
+      const draft=s.djLinkDraft??=clone(p().djLink??djLinkDefaults)
+      draft.interface=adapter.name
+      delete draft.interfaceMac
+      if(adapter.mac)draft.interfaceMac=adapter.mac
+      render()
+    },
+    'install-update':async()=>{
+      const tag=s.updates?.release?.tag
+      const beta=s.updates?.release?.prerelease?' È una beta, non ancora collaudata dal vivo.':''
+      if(!tag||!confirm('Installa la release '+tag+'?'+beta+' L’app si riavvierà.'))return
+      s.updates=await api('/api/updates','POST',{tag})
+      renderUpdateStatus(s)
+    },
+    'install-upload':async()=>{
+      const upload=s.updates?.upload
+      if(!upload||!confirm('Installa la versione '+upload.version+' dal file caricato? L’app si riavvierà; in caso di errore torna alla versione precedente.'))return
+      s.updates=await api('/api/updates','POST',{sha256:upload.sha256})
+      renderUpdateStatus(s)
+    },
+    'discard-upload':async()=>{
+      s.updates=await api('/api/updates/package','DELETE')
+      renderUpdateStatus(s)
+    },
+    'pi-power':async action=>{
+      const reboot=action==='reboot'
+      const recovery=s.hostControls?.recoveryEnabled?' Con il ripristino attivo le luci possono riaccendersi al prossimo avvio.':''
+      if(!confirm((reboot?'Riavviare il Raspberry Pi?':'Spegnere il Raspberry Pi?')+' Art-Net si interromperà.'+recovery))return
+      s.piRequest=true
+      updateHostControls(s)
+      try{
+        await api('/api/host/power','POST',{action,confirm:true})
+        show(reboot?'Riavvio richiesto':'Spegnimento richiesto')
+      }finally{s.piRequest=false;updateHostControls(s)}
+    },
+    'pi-recovery':async()=>{
+      const enabled=!s.hostControls?.recoveryEnabled
+      if(enabled&&!confirm('Attivare il ripristino automatico? Dopo un riavvio il Pi potrà riaccendere Art-Net e le luci senza una nuova conferma.'))return
+      s.hostControls=await api('/api/host/recovery','PUT',{enabled,confirm:enabled})
+      updateHostControls(s)
+    },
+    'pi-recovery-cancel':async()=>{
+      await api('/api/host/recovery/cancel','POST')
+      show('Ripristino Art-Net annullato')
+    },
+    'djlink-save':()=>cfgUpdate('Impostazioni Pioneer salvate',(_,p)=>{
+      p.djLink=clone(s.djLinkDraft??p.djLink??djLinkDefaults)
+      if(!p.djLink.interfaceMac){
+        const adapter=s.host?.interfaces.find(info=>info.name===p.djLink.interface&&info.eligible)
+        if(adapter?.mac)p.djLink.interfaceMac=adapter.mac
+      }
+    }),
+    'djlink-report':()=>download('diagnosi-pro-dj-link.json',{
+      date:new Date().toISOString(),settings:p().djLink??djLinkDefaults,clock:s.status?.clock,
+      receiver:s.status?.djLink,midi:s.pioneerMidi
+    }),
+    'artnet-discover':async()=>{
+      const broadcast=$('[data-field="settings.discovery"]').value.trim()
+      s.discoveryPending=true
+      updatePages(s)
+      try {await command({type:'discoverArtNet',broadcast})}
+      finally {s.discoveryPending=false;updatePages(s)}
+    },
+    'artnet-node':ip=>{
+      if(s.status?.net.mode==='live')throw new Error('Spegni Art-Net prima di cambiare la destinazione Art-Net.')
+      const node=s.status?.net.discovery?.nodes.find(n=>n.ip===ip)
+      if(!node)throw new Error('Nodo non disponibile. Ripeti la ricerca Art-Net.')
+      draft()
+      Object.assign(s.settingsDraft??=clone(p().settings),{ip:node.ip,discovery:node.broadcast,broadcast:false,manualUnicast:false})
+      for(const key of ['ip','discovery'])$('[data-field="settings.'+key+'"]').value=s.settingsDraft[key]
+      for(const key of ['broadcast','manualUnicast'])$('[data-field="settings.'+key+'"]').checked=false
+      show('Destinazione selezionata. Premi Salva impostazioni.')
+    },
+    'location-rename':()=>{const name=projectName();return cfgUpdate('Location rinominata',(_,p)=>{p.name=name})},
+    'location-clone':()=>{const name=projectName();return cfgUpdate('Location duplicata',(c,p)=>{
+      const id=uid();c.projects[id]={...clone(p),name:(name===p.name?name.slice(0,88)+' copia':name)};c.active=id
+    })},
+    backup:()=>download('smart-dmx-backup.json',s.config),
+    logout:async()=>{await api('/api/logout','POST',{});s.config=null;s.status=null;renderLogin()},
+    'device-disconnect':async id=>{
+      if(!confirm('Disconnettere questo dispositivo? Per rientrare servirà di nuovo la password.'))return
+      s.devices=await api('/api/devices/'+id,'DELETE');renderDevices(s);show('Dispositivo disconnesso')
+    },
+    'devices-disconnect-others':async()=>{
+      if(!confirm('Disconnettere tutti gli altri dispositivi?'))return
+      s.devices=await api('/api/devices/disconnect-others','POST',{});renderDevices(s);show('Altri dispositivi disconnessi')
+    },
+  }
+  return {actions}
+}

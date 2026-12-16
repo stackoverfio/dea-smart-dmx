@@ -66,3 +66,14 @@ test('Calibrazione: scelta di tutti i fari, strumenti e salvataggio della zona',
   await app.locator('[data-act=cal-save]').click()
   await expect(app.locator('#toast')).toContainText('Zona salvata')
 })
+
+test('Impostazioni: tutte le sezioni si aprono e il salvataggio funziona',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#settings')
+  for(const section of ['network','pioneer','music','show','security','devices','updates']){
+    await app.locator('[data-act=settings-section][data-value='+section+']').click()
+    await expect(app.locator('[data-act=settings-section][data-value='+section+']')).toHaveAttribute('aria-pressed','true')
+  }
+  await app.locator('[data-act=settings-section][data-value=network]').click()
+  await app.locator('[data-act=settings-save]').first().click()
+  await expect(app.locator('#toast')).toContainText('Impostazioni salvate')
+})
