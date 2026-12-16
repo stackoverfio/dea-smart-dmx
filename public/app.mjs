@@ -4,7 +4,7 @@ import { effectColorSlots, paletteEffects, replacePalette } from './color-palett
 import { liveV2View, updateLiveV2, padEntryKeys, padReady, padShortcutLabel } from './live-v2.mjs'
 import { beamPreviewView, updateBeamPreview } from './beam-preview.mjs'
 import { liveLoadable, showMenu, showsView } from './shows.mjs'
-import { blankWizardItem, wizardHeads } from './show-wizard.mjs'
+import { blankWizardItem, wizardCalIds, wizardHeads } from './show-wizard.mjs'
 import { djLinkDefaults } from './djlink-settings.mjs'
 import { updatePioneerSettings } from './pioneer-settings.mjs'
 import { hostView, hostWidget, updateHostControls, updateHostView } from './host-view.mjs'
@@ -13,7 +13,7 @@ import { bindDmxDrag, dmxDestination, dmxFixtures, patchUniverse } from './patch
 import { calibrationView, startCalibration, moving, calibrationGroups, calibrationFixtures, toggleCalibrationSelection,
   remember, normalize, changeZone, drawCalibration, corners, setHandle, zoneCenter, moveCalibrationCenter,
   calibrationPathPoint, calibrationLoopDuration } from './calibration.mjs'
-import { transferGroupZone } from './group-zone.mjs'
+import { transferGroupPoint, transferGroupZone } from './group-zone.mjs'
 import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
 import { pickInstaller, renderUpdateStatus, uploadInstaller } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
@@ -384,6 +384,26 @@ function selectWizardHead(id){
   wizard.cal=head?{id:head.id,zone:'Dancefloor',tool:'zone',pointer:null,
     draft:wizard.calibrations[head.id]??=clone(head.calibration)}:null
 }
+// La zona del faro guida si riporta sulle altre teste scelte, adattata ai loro limiti.
+function syncWizardGroup(wizard){
+  const cal=wizard.cal
+  if(!cal)return
+  for(const head of wizardHeads(s)){
+    if(head.id===cal.id||!wizardCalIds(s).includes(head.id))continue
+    const target=wizard.calibrations[head.id]??=clone(head.calibration)
+    target.zones[cal.zone]=transferGroupZone(cal.draft,target,cal.zone)
+  }
+}
+function toggleWizardTargets(ids){
+  const wizard=s.showWizard
+  if(!ids.length||!wizard?.cal)return
+  const next=toggleCalibrationSelection(wizardCalIds(s),ids)
+  if(!next.length)return
+  wizard.calIds=next
+  if(!next.includes(wizard.cal.id))selectWizardHead(next[0])
+  queueWizardTest(wizard)
+  render()
+}
 function drawWizardCalibration(){
   const cal=s.showWizard?.cal
   if(!cal)return
@@ -404,10 +424,15 @@ function wizardTestCommand(action,wizard){
   const context={client:wizard.testClient,revision:s.revision}
   if(action==='stop')return api('/api/shows/test','POST',{...context,action})
   const cal=wizard.step===1?wizard.cal:null
+  syncWizardGroup(wizard)
+  const group=cal?.pointer?wizardHeads(s).filter(f=>f.id!==cal.id&&wizardCalIds(s).includes(f.id)).map(f=>{
+    const [x,y]=transferGroupPoint(cal.draft.limits,(wizard.calibrations[f.id]??f.calibration).limits,cal.pointer)
+    return {id:f.id,x,y}
+  }):[]
   const setup={
     items:wizard.items.filter(item=>item.profile&&item.mode&&Number.isInteger(item.count)&&item.count>0&&Number.isInteger(item.universe)),
     calibrations:wizard.calibrations,
-    point:cal?.pointer?{id:cal.id,x:cal.pointer[0],y:cal.pointer[1]}:null
+    point:cal?.pointer?{id:cal.id,x:cal.pointer[0],y:cal.pointer[1],group}:null
   }
   const signature=JSON.stringify(setup)
   if(action==='update'&&wizard.testSignature===signature)return api('/api/shows/test','POST',{...context,action:'renew'})
@@ -446,6 +471,7 @@ async function stopWizardTest(wizard=s.showWizard){
 async function submitWizard(finish) {
   const wizard=s.showWizard
   if(!wizard||wizard.pending)return
+  syncWizardGroup(wizard)
   if(!finish&&wizard.step>0){
     wizard.step++
     queueWizardTest(wizard)
@@ -1300,6 +1326,12 @@ const actions={
     render()
     await runWizardTest(wizard,'start')
   },
+  'wizard-cal-head':id=>toggleWizardTargets([id]),
+  'wizard-cal-all':()=>toggleWizardTargets(wizardHeads(s).map(f=>f.id)),
+  'wizard-cal-group':id=>{
+    const members=s.showWizard?.preview?.groups.find(g=>g.id===id)?.members??[]
+    toggleWizardTargets(wizardHeads(s).filter(f=>members.includes(f.id)).map(f=>f.id))
+  },
   'wizard-cal-tool':tool=>{s.showWizard.cal.tool=tool;drawWizardCalibration()},
   'wizard-cal-center':()=>{
     s.showWizard.cal.pointer=null
@@ -1356,7 +1388,7 @@ async function change(el) {
     }else if(name==='name')wizard.name=value
     else {
       const item=wizard.items[Number(name)]
-      if(item[part]!==value){wizard.calibrations={};wizard.cal=null}
+      if(item[part]!==value){wizard.calibrations={};wizard.cal=null;wizard.calIds=null}
       item[part]=value
       if(part==='profile'){
         const profile=s.config.fixtures.find(p=>p.id===value)

@@ -16,8 +16,10 @@ export class WizardTest {
     requireThat(fixtures.every(f=>!profiles.find(p=>p.id===f.profile).demo||f.channels.every(c=>!isOptical(c))),
       'La prova Art-Net richiede profili luce reali')
     if(point!==null&&point!==undefined){
-      requireThat(fixtures.some(f=>f.id===point.id&&f.channels.some(c=>c.kind==='pan'||c.kind==='tilt'))&&
-        number(point.x,0,1)&&number(point.y,0,1),'Posizione di prova non valida')
+      const valid=/** @param {any} p */p=>fixtures.some(f=>f.id===p?.id&&f.channels.some(c=>c.kind==='pan'||c.kind==='tilt'))&&
+        number(p.x,0,1)&&number(p.y,0,1)
+      requireThat(valid(point)&&(point.group===undefined||Array.isArray(point.group)&&point.group.length<=512&&point.group.every(valid)),
+        'Posizione di prova non valida')
     }
     this.project=project
     this.fixtures=fixtures
@@ -37,7 +39,8 @@ export class WizardTest {
       const current=this.positions.get(f.id)
       const start=current?.address===f.address&&current.universe===f.universe&&current.mode===f.mode&&current.profile===f.profile?
         current.position:center
-      const target=this.point?.id===f.id?[this.point.x,this.point.y]:center
+      const point=this.point?.id===f.id?this.point:this.point?.group?.find(/** @param {any} p */p=>p.id===f.id)
+      const target=point?[point.x,point.y]:center
       const position=slew(start,target,l,dt,Math.min(.24,maxSpeed),smoothing)
       positions[f.id]=position
       this.positions.set(f.id,{address:f.address,universe:f.universe,mode:f.mode,profile:f.profile,position})

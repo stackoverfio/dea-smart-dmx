@@ -6,6 +6,7 @@
 - Con Art-Net acceso si può passare a uno show con lo stesso patch e la stessa destinazione: conferma e dissolvenza di 2 secondi, senza blackout. Gli show con un impianto diverso restano caricabili solo in simulazione.
 - Test dell’interfaccia con Playwright (solo sviluppo, il Pi resta senza dipendenze): `npm run e2e` apre il controller in simulazione su iPad e desktop e controlla tutte le pagine, BPM e patch. Gira anche in CI.
 - Uscendo dalla Live mentre il controllo è su Manuale, lo spegnimento dell’anteprima non viene più rifiutato dal controller.
+- Wizard Crea show: la calibrazione si fa per gruppo come nella pagina Calibrazione (Tutte le teste, gruppi, singoli fari, faro guida). Zona e centro si riportano sulle teste scelte adattati ai loro limiti, e la prova muove tutto il gruppo.
 
 ## 0.3.0
 
