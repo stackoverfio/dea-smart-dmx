@@ -10,14 +10,19 @@ export function showMenu(s,open) {
   const {active}=s.config, project=getProject(s)
   const items=sortedShows(s.config).map(([id,show])=>id===active?
     '<li class="show-menu-active">'+icon('check',16)+'<strong>'+escape(show.name)+'</strong></li>':
-    '<li><button type="button" data-show-load data-act="show-load" data-value="'+escape(id)+'" title="Carica in blackout">'+
+    '<li><button type="button" data-show-load data-act="show-load" data-value="'+escape(id)+'" title="'+escape(loadTitle(s,id))+'">'+
     escape(show.name)+'</button></li>').join('')
   return '<details id="show-menu" class="show-menu"'+(open?' open':'')+'><summary title="'+escape(project.name)+'">'+
     icon('shows',19)+'<span>Show</span><i class="show-chevron">'+icon('left',12)+'</i></summary>'+
-    '<div class="show-menu-panel"><small id="show-menu-status" hidden>Passa in simulazione per cambiare show.</small>'+
+    '<div class="show-menu-panel"><small id="show-menu-status" hidden>Art-Net acceso: cambi show con dissolvenza di 2 s solo tra show con lo stesso patch.</small>'+
     '<ul aria-label="Show salvati">'+items+'</ul><a href="#shows"'+(s.page==='shows'?' aria-current="page"':'')+
     '>Gestisci show</a></div></details>'
 }
+
+/** Con Art-Net acceso il server indica gli show con lo stesso impianto, caricabili con dissolvenza. */
+export const liveLoadable=(s,id)=>s.liveShows?.includes(id)===true
+const loadTitle=(s,id)=>s.status?.net.mode!=='live'?'Carica in blackout':
+  liveLoadable(s,id)?'Passa a questo show con dissolvenza di 2 s':'Patch o destinazione Art-Net diversi: spegni Art-Net per caricarlo'
 
 export function showsView(s) {
   const {active}=s.config
@@ -32,8 +37,8 @@ export function showsView(s) {
       '<small>'+meta(show)+'</small>'+
       '<small>'+(show.savedAt?'Ultimo salvataggio '+escape(dateFormat.format(new Date(show.savedAt))):'Configurazione impianto')+'</small></div>'+
       button('show-load',current?'Ricarica':'Carica',{value:id,className:current?'ghost':'action',
-        disabled:transmitting||(current&&!show.showState),
-        title:transmitting?'Passa in simulazione prima di cambiare show':'Carica in blackout'})+'</li>'
+        disabled:transmitting&&!liveLoadable(s,id)||(current&&!show.showState),
+        title:loadTitle(s,id)})+'</li>'
   }).join('')
   return '<div class="page-title"><div><h1>Show</h1><p>Impianti e impostazioni live salvati</p></div>'+
     '<div class="title-actions"><a class="small-link" href="#'+s.desk.view+'">'+icon('live',16)+' Controllo attivo</a></div></div>'+
@@ -42,7 +47,7 @@ export function showsView(s) {
       '<a class="small-link" href="#live2">'+icon('grid',16)+' Apri Live</a>'+
       '<a class="small-link" href="#livesim" target="_blank" rel="noopener">'+icon('beam',16)+' Apri LiveSim</a></div></div>':'')+
     '<div class="detail-grid"><div>'+panel('Libreria show','shows','<ul class="show-list">'+cards+'</ul>'+
-      (transmitting?'<p class="empty">Passa in simulazione prima di caricare o ricaricare uno show.</p>':''))+'</div><div>'+
+      (transmitting?'<p class="empty">Art-Net acceso: puoi passare con dissolvenza di 2 s agli show con lo stesso patch e la stessa destinazione. Per gli altri spegni Art-Net.</p>':''))+'</div><div>'+
     panel('Show attivo','live','<p class="show-active-name">'+escape(p.name)+'</p><p class="empty">'+meta(p)+'</p>'+
       '<p class="empty">Salva impostazioni, effetti correnti e livelli dei gruppi insieme al patch.</p>'+
       '<div class="row wrap">'+button('show-save','Salva show attivo',{className:'primary'})+

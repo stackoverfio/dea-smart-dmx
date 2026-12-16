@@ -1,3 +1,4 @@
+import { liveChangeError, liveShows } from './live-lock.mjs'
 import http from 'node:http'
 import https from 'node:https'
 import { Worker } from 'node:worker_threads'
@@ -229,14 +230,7 @@ function dispatch(command,client) {
     worker.postMessage({type:'command',id,command,client})
   })
 }
-function physicalConfig(c) {
-  const p=c.projects[c.active]
-  const {smokeLimitsEnabled,...lockedSettings}=p.settings
-  return JSON.stringify([c.active,c.fixtures,lockedSettings,p.patch.map(f=>[
-    f.id,f.universe,f.address,f.profile,f.mode,f.calibration.limits
-  ]).sort((a,b)=>a[0].localeCompare(b[0]))])
-}
-const snapshot=()=>({config,revision,auth:authStatus(),desk,hostControls:hostControls()})
+const snapshot=()=>({config,revision,auth:authStatus(),desk,hostControls:hostControls(),liveShows:liveShows(config)})
 function replace(c,expected,restore=false) {
   requireThat(!powerPending,'Spegnimento o riavvio in corso')
   requireThat(!modeChange,'Attendere il cambio della modalità')
@@ -252,8 +246,10 @@ function replace(c,expected,restore=false) {
   }
   updateLegacyCatalog(c)
   updatePatchDefaults(c,config)
-  requireThat(!(live||modeChange||recoveryGuard) || !restore && physicalConfig(c)===physicalConfig(config),
-    'Spegni Art-Net o annulla il ripristino prima di cambiare il patch, i limiti assoluti o le impostazioni Art-Net')
+  if(live||recoveryGuard){
+    const error=liveChangeError(config,c,{restore,recovery:recoveryGuard})
+    requireThat(!error,error??'')
+  }
   requireThat(storage.save(c,revision),'Revisione del database non più attuale')
   config=c; revision++
   selectMidi()
