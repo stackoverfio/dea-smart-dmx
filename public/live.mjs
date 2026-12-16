@@ -3,12 +3,12 @@ import { paletteEffects, effectColorSlots, spatialColorEffects } from './color-p
 const words={Static:'Fermo',Circle:'Cerchio','Figure Eight':'Figura a otto','Horizontal Sweep':'Sweep X','Vertical Sweep':'Sweep Y',
   Wave:'Onda',Fan:'Ventaglio',Square:'Quadrato',Diamond:'Rombo',Spiral:'Spirale',Bounce:'Rimbalzo',Cross:'Croce',
   Solid:'Fisso','Two Color':'Due colori',Rainbow:'Arcobaleno','Color Chase':'Sequenza','Color Bounce':'Rimbalzo',
-  'Color Wave':'Onda','Random Palette':'Casuale',Alternating:'Alternato',Fade:'Dissolvenza',Pulse:'Impulso',Chase:'Sequenza',Sparkle:'Scintille'}
+  'Color Wave':'Onda','Random Palette':'Casuale',Alternating:'Alternato',Fade:'Dissolvenza',Pulse:'Impulso',Chase:'Sequenza',Sparkle:'Scintille',Strobe:'Strobo'}
 const effectIcons={Static:'target',Circle:'circle','Figure Eight':'eight','Horizontal Sweep':'horizontal','Vertical Sweep':'vertical',
   Wave:'wave',Fan:'fan',Square:'square',Diamond:'diamond',Spiral:'spiral',Bounce:'bounce','Random Smooth':'shuffle',Cross:'cross',
   Lissajous:'lissajous',Solid:'solid','Two Color':'split',Rainbow:'rainbow','Color Chase':'chase','Color Bounce':'bounce',
   'Color Wave':'wave','Random Palette':'shuffle',Alternating:'alternate',Fade:'fade',Off:'off',Pulse:'pulse',Chase:'chase',
-  Sparkle:'sparkle',Random:'shuffle','Beat Pulse':'clock'}
+  Sparkle:'sparkle',Random:'shuffle','Beat Pulse':'clock',Strobe:'strobe'}
 export function scopedLayer(s,key) {
   const saved=s.padEdit?.entries[s.padEdit.activeEntry]?.values?.[key]
   if(saved)return saved
@@ -42,6 +42,7 @@ const spatialLabels={
 }
 const spatialOrders=distributions.map(key=>[key,spatialLabels[key]])
 const colorOrders=spatialOrders.filter(([key])=>!['Mirrored','Odd Even','Random'].includes(key))
+const dimShape={Pulse:['Morbidezza',.01,1],'Beat Pulse':['Coda',.01,1],Chase:['Larghezza',.01,1],Strobe:['Durata lampo',.05,.9]}
 function palette(c,s) {
   const usesPalette=paletteEffects.includes(c.fx), slots=usesPalette?effectColorSlots(c):[]
   return '<div class="swatches" role="group" aria-label="Palette">'+c.palette.map((color,i)=>
@@ -97,11 +98,13 @@ export function liveControls(s,v2=false) {
   const has=(...k)=>channels.some(c=>k.includes(c.kind))
   const smoke=p.patch.filter(f=>getMode(s,f)?.channels.some(c=>c.kind==='smoke'))
   const groups='<section class="live-targets" aria-label="Gruppi da controllare"><div class="live-target-meta"><strong>Gruppi</strong><span>'+
-    target.length+(target.length===1?' apparecchio selezionato':' apparecchi selezionati')+'</span></div>'+
+    target.length+(target.length===1?' apparecchio selezionato':' apparecchi selezionati')+
+    (s.groups.length>1&&!s.groups.includes('all')?' · effetti distribuiti insieme, riga per riga':'')+'</span></div>'+
     '<div class="group-bar"><div class="group-buttons">'+[['all','Tutte le luci'],...p.groups.map(g=>[g.id,g.name])].map(([id,n])=>
       '<button class="live-group" type="button" data-act="group" data-value="'+escape(id)+'" aria-pressed="'+s.groups.includes(id)+'">'+
       icon(id==='all'?'grid':'live',17)+'<span>'+escape(n)+'</span></button>').join('')+'</div>'+
-    '<div class="group-dimmer">'+slider('groupLevel',t?.levels[s.groups[0]]??1,'Dimmer gruppo',0,1,.01)+'</div></div></section>'
+    '<div class="group-dimmer">'+slider('groupLevel',t?.levels[s.groups[0]]??1,'Dimmer gruppo',0,1,.01)+
+    slider('liveTransition',(s.transition??350)/1000,'Transizione effetti',0,3,.1,v=>Number(v).toFixed(1)+' s')+'</div></div></section>'
   const faderLane=(key,value)=>'<div class="live-fader-lane">'+fx(key,value)+'<div class="live-faders">'+speed(key,value)+'</div></div>'
   const withSettings=(key,title,body,settings,extra='')=>v2?
     '<div class="v2-layer-body"><div>'+body+'</div><section class="v2-layer-settings"><div class="v2-section-head"><h3>'+
@@ -133,13 +136,14 @@ export function liveControls(s,v2=false) {
   const dimEffects=fx('dim',dim)+'<div class="live-faders dim-faders">'+slider('dim.min',dim.min,'Minimo',0,dim.max)+
     slider('dim.max',dim.max,'Massimo',dim.min,1)+speed('dim',dim)+'</div>'
   const dimSettings=field('Ordine dei fari',select('dim.distribution',dim.distribution,spatialOrders))+
-    '<div class="two">'+slider('dim.spread',dim.spread,'Distribuzione fase')+slider('dim.fade',dim.fade,'Forma',.01,1)+'</div>'+
+    '<div class="two">'+slider('dim.spread',dim.spread,'Distribuzione fase')+(dimShape[dim.fx]?
+      slider('dim.fade',dim.fade,dimShape[dim.fx][0],dimShape[dim.fx][1],dimShape[dim.fx][2]):'')+'</div>'+
     '<div class="row">'+toggle('dim.reverse',dim.reverse,'Inverti')+'</div>'
   const dimField=musicSync('dim',dim,v2)+withSettings('dim','Distribuzione e forma',dimEffects,dimSettings)
   const optical=['gobo','goboRotation','prism','prismRotation','zoom','focus','frost'].filter(k=>has(k))
   const opticalControls='<div class="two">'+(optical.length?optical:Object.keys(optics)).map(k=>slider('optics.'+k,optics[k]??0,k)).join('')+'</div>'
   const tools='<div class="momentaries">'+button('hold',icon('bolt',16)+' Flash gruppo',{value:'flash',className:'action',disabled:t?.blackout})+
-    button('hold',icon('sparkle',16)+' Strobe',{value:'strobe',className:'action',disabled:!p.settings.strobeEnabled||!has('strobe','shutter')||t?.blackout,title:'Tenere premuto'})+'</div>'+
+    button('hold',icon('sparkle',16)+' Strobe',{value:'strobe',className:'action',disabled:!has('strobe','shutter')||t?.blackout,title:'Tenere premuto'})+'</div>'+
     (smoke.length>1?field('Macchina del fumo',select('smoke-fixture',s.smokeFixture||smoke[0].id,smoke.map(f=>[f.id,f.name]))):'')+
     '<small id="momentary-info">Tieni premuto per l’attivazione.</small>'+
     (optical.length?opticalControls:'')+
@@ -178,7 +182,7 @@ export function updateLive(s) {
   const smokeLabel=document.querySelector('#top-smoke-label')
   if(smokeLabel)smokeLabel.textContent=t.smoke?'Fumo attivo':cooldown>0?'Fumo · '+cooldown+' s':'Fumo'
   const stro=document.querySelector('[data-act=hold][data-value=strobe]')
-  if(stro instanceof HTMLButtonElement)stro.disabled=t.blackout||!s.client||!getProject(s).settings.strobeEnabled||
+  if(stro instanceof HTMLButtonElement)stro.disabled=t.blackout||!s.client||
     !getProject(s).patch.filter(f=>s.groups.includes('all')||getProject(s).groups.some(g=>s.groups.includes(g.id)&&g.members.includes(f.id)))
       .some(f=>getMode(s,f)?.channels.some(c=>c.kind==='strobe'||c.kind==='shutter'&&c.ranges.some(r=>r.role==='strobe')))
   for(const el of document.querySelectorAll('[data-act=hold][data-value=flash]')){

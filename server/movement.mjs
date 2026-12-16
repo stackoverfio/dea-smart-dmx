@@ -64,22 +64,49 @@ export function slew(previous, target, limits, dt, maxSpeed, smoothing) {
     return clamp(start+step,lo,hi)
   })
 }
-const spatialOrders={
-  'Left to Right': f=>f.x,
-  'Right to Left': f=>-f.x,
-  'Front to Back': f=>-f.y,
-  'Back to Front': f=>f.y,
-  'Center Out': f=>Math.abs(f.x-.5),
-  'Outside In': f=>-Math.abs(f.x-.5),
-  'Radial': f=>Math.atan2(f.y-.5,f.x-.5)
+// Griglia del palco (12 colonne × 8 righe, come nella pagina Palco). I fari nella stessa cella contano come un solo punto.
+export const STAGE_COLUMNS=12, STAGE_ROWS=8
+const cell=(v,n)=>Math.min(n-1,Math.max(0,Math.floor(v*n)))
+export const stageRow=f=>cell(f.y,STAGE_ROWS)
+const stageColumn=f=>cell(f.x,STAGE_COLUMNS)
+// Ordini orizzontali: calcolati dentro ogni riga, e tutte le righe girano in parallelo.
+// Il punteggio usa il centro della colonna, così i fari nella stessa cella hanno lo stesso rango.
+const center=f=>(stageColumn(f)+.5)/STAGE_COLUMNS
+const rowOrders={
+  'Left to Right': f=>center(f),
+  'Right to Left': f=>-center(f),
+  'Center Out': f=>Math.abs(center(f)-.5),
+  'Outside In': f=>-Math.abs(center(f)-.5)
 }
+// Ordini davanti/dietro: un passo per riga occupata.
+const depthOrders={
+  'Front to Back': f=>-stageRow(f),
+  'Back to Front': f=>stageRow(f)
+}
+const spatialOrders={...rowOrders,...depthOrders,'Radial': f=>Math.atan2(f.y-.5,f.x-.5)}
 export const isSpatialOrder=order=>Object.hasOwn(spatialOrders,order)
+// Rango in [0,1) e posizione intera (slot) di ogni faro; i punteggi uguali condividono lo stesso passo.
+function steps(list,score,ranks,name){
+  const values=[...new Set(list.map(score))].sort((a,b)=>a-b)
+  for(const f of list){
+    const slot=values.indexOf(score(f))
+    const entry=ranks.get(f.id)
+    entry[name]=slot/values.length
+    entry.slots[name]=slot
+  }
+}
 export function rankFixtures(list) {
   const count=Math.max(1,list.length)
-  const ranks=new Map(list.map((f,i)=>[f.id,{Sync:0,Progressive:i/count,'Odd Even':i%2*.5,Mirrored:0,Random:hash(i),count}]))
-  for(const [name,score] of Object.entries(spatialOrders)){
-    const ordered=list.toSorted((a,b)=>score(a)-score(b))
-    ordered.forEach((f,i)=>{ranks.get(f.id)[name]=i/count})
+  const ranks=new Map(list.map((f,i)=>[f.id,{Sync:0,Progressive:i/count,'Odd Even':i%2*.5,Mirrored:0,Random:hash(i),count,slots:{}}]))
+  const rows=new Map()
+  for(const f of list){
+    const row=stageRow(f)
+    if(!rows.has(row))rows.set(row,[])
+    rows.get(row).push(f)
   }
+  for(const [name,score] of Object.entries(rowOrders))for(const row of rows.values())steps(row,score,ranks,name)
+  for(const [name,score] of Object.entries(depthOrders))steps(list,score,ranks,name)
+  const radial=list.toSorted((a,b)=>spatialOrders.Radial(a)-spatialOrders.Radial(b))
+  radial.forEach((f,i)=>{const entry=ranks.get(f.id);entry.Radial=i/count;entry.slots.Radial=i})
   return ranks
 }

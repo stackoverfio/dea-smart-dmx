@@ -37,6 +37,12 @@ try {
   const saved=localStorage.getItem('smart-dmx-sidebar')
   if(saved==='open'||saved==='closed')s.sidebarCollapsed=saved==='closed'
 }catch{}
+// Durata della dissolvenza quando si cambia effetto in Live, salvata sul dispositivo.
+s.transition=350
+try {
+  const saved=Number(localStorage.getItem('smart-dmx-transition'))
+  if(localStorage.getItem('smart-dmx-transition')!==null&&Number.isInteger(saved)&&saved>=0&&saved<=3000)s.transition=saved
+}catch{}
 let toastTimer,hold,drag,previewTimer,lastPreview=0,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let calibrationRelease=Promise.resolve()
 let holdRequest=Promise.resolve()
@@ -447,7 +453,7 @@ async function submitWizard(finish) {
       wizard.preview=result
       wizard.signature=signature
       wizard.revision=revision
-      wizard.pads=result.presets.filter(p=>p.fx==='Solid'||p.fx==='Wave').map(p=>p.id)
+      wizard.pads=result.presets.filter(p=>p.fx==='Solid'||p.fx==='Pulse').map(p=>p.id)
       wizard.selected=null
       wizard.step=1
       selectWizardHead(wizard.cal?.id)
@@ -866,7 +872,7 @@ const actions={
     const [key,fx]=value.split('/')
     const next={...scopedLayer(s,key),fx}
     if(key==='color')delete next.emitter
-    await liveLayer(key,next);render()
+    await liveLayer(key,next,s.groups,s.transition);render()
   },
   'music-sync':async key=>{
     if(!['color','dim','move'].includes(key))return
@@ -1460,6 +1466,11 @@ async function change(el) {
   if(key==='patch-copies'){s.copies=value;return}
   if(key==='master'||key==='bpm')return command({type:key,value})
   if(key==='groupLevel')return command({type:'groupLevel',groups:s.groups,value})
+  if(key==='liveTransition'){
+    s.transition=Math.round(Math.min(3,Math.max(0,Number(value)))*10)*100
+    try {localStorage.setItem('smart-dmx-transition',String(s.transition))}catch{}
+    return
+  }
   if(scope==='raw')return command({type:'raw',fixture:s.rawFixture??p().patch[0]?.id,index:Number(name),value})
   if(['move','color','dim','optics','smart'].includes(scope)){
     if(['division','bars'].includes(name))value=Number(value)
