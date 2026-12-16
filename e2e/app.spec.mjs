@@ -55,3 +55,14 @@ test('Wizard Crea show: patch guidato e calibrazione per gruppo',async({app})=>{
   await app.locator('[data-act=wizard-next]').click()
   await expect(app.locator('[aria-current=step]')).toHaveText('Stage')
 })
+
+test('Calibrazione: scelta di tutti i fari, strumenti e salvataggio della zona',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#calibration')
+  await app.locator('[data-act=cal-add-all]').click()
+  await expect(app.locator('[data-act=cal-add-all]')).toHaveAttribute('aria-pressed','true')
+  await app.locator('[data-act=cal-tool][data-value=draw]').click()
+  await app.locator('[data-act=cal-test]').click()
+  await app.locator('[data-act=cal-stop]').click()
+  await app.locator('[data-act=cal-save]').click()
+  await expect(app.locator('#toast')).toContainText('Zona salvata')
+})

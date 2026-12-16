@@ -17,6 +17,7 @@ import { patchView, fixtureView, stageView, smartView, presetView, settingsView,
 import { pickInstaller, renderUpdateStatus, uploadInstaller } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
 import { patchActions } from './patch-actions.mjs'
+import { calibrationActions } from './calibration-actions.mjs'
 import { wizardActions } from './wizard-actions.mjs'
 import { api, controllerConnection, report } from './controller-connection.mjs'
 
@@ -47,8 +48,7 @@ try {
   const saved=Number(localStorage.getItem('smart-dmx-transition'))
   if(localStorage.getItem('smart-dmx-transition')!==null&&Number.isInteger(saved)&&saved>=0&&saved<=3000)s.transition=saved
 }catch{}
-let toastTimer,hold,drag,previewTimer,lastPreview=0,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
-let calibrationRelease=Promise.resolve()
+let toastTimer,hold,drag,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let holdRequest=Promise.resolve()
 let lastOutputWarning=''
 let swatchPress=null,colorEditor=null
@@ -83,7 +83,7 @@ function applyConfig(data) {
   s.liveShows=data.liveShows??[]
   applyDesk(data.desk)
   if(s.config?.active!==data.config.active){
-    releaseCalibration()
+    calibrationPage.releaseCalibration()
     Object.assign(s,{groups:['all'],cal:null,calIds:null,calLead:null,groupColorDraft:null,stage:null,patchDraft:null,patchBatch:null,patchUniverse:0,dmxSelected:null,dmxAddress:null,groupDraft:null,settingsDraft:null,musicDraft:null,presetDraft:null})
     draftRevision=undefined
     s.padEdit=null;s.padEditMode=false;s.padBank=0
@@ -101,7 +101,7 @@ function applyConfig(data) {
   if(s.calIds||s.cal){
     const available=new Set(moving(s).map(f=>f.id))
     if(s.calIds)s.calIds=s.calIds.filter(id=>available.has(id))
-    if(s.cal&&!available.has(s.cal.id)){releaseCalibration();s.cal=s.calLead=null}
+    if(s.cal&&!available.has(s.cal.id)){calibrationPage.releaseCalibration();s.cal=s.calLead=null}
   }
 }
 async function mutate(fn) {
@@ -185,7 +185,7 @@ function controllerMessage(type,value){
     const wasBlackout=s.status?.blackout
     s.status=value
     if(previousMode&&previousMode!==value.net.mode){
-      releaseCalibration()
+      calibrationPage.releaseCalibration()
       if(value.net.mode==='live'&&s.cal?.tool==='limits'){
         s.cal.tool='zone'
         if(drag?.xy)drag=null
@@ -210,7 +210,7 @@ function controllerMessage(type,value){
 function releaseDisconnectedControls(){
   colorEditor?.close()
   updateHostView(s)
-  releaseCalibration()
+  calibrationPage.releaseCalibration()
   releaseHold(false);releasePadPresses(false);updateTelemetry()
 }
 // La scheda Dispositivi si aggiorna da sola finché è aperta.
@@ -234,7 +234,7 @@ function route() {
   if(s.page==='fixtures'){s.fixtureDraft=null}
   if(s.page==='settings'){s.settingsDraft=null;s.musicDraft=null;s.djLinkDraft=null}
   if(s.page==='stage'){s.stage=s.stageSelected=s.stageLayout=s.stageLayoutName=null}
-  if(s.page==='calibration'){s.cal=null;stopPreview()}
+  if(s.page==='calibration'){s.cal=null;calibrationPage.stopPreview()}
   render()
 }
 function header() {
@@ -412,103 +412,6 @@ const projectName=()=>$('#location-name').value.trim()
 const assignment=f=>api('/api/auto-address','POST',{fixture:f})
 // Aggiorna solo la verifica dell'indirizzo, senza ridisegnare il form mentre si scrive.
 const snapStage=()=>s.stage.map(v=>({...v}))
-function ensureCleanCal(next){
-  if(s.cal?.dirty&&!confirm('Cambiare apparecchio senza salvare le modifiche della calibrazione?'))return
-  releaseCalibration()
-  draftRevision=undefined
-  startCalibration(s,next);render()
-}
-function toggleCalTargets(ids){
-  if(!ids.length)return
-  const next=toggleCalibrationSelection(calibrationFixtures(s).map(f=>f.id),ids)
-  if(s.cal&&!next.includes(s.cal.id)){
-    if(s.cal.dirty&&!confirm('Togliere il faro guida senza salvare le modifiche della calibrazione?'))return
-    releaseCalibration()
-    draftRevision=undefined
-    s.calIds=next
-    startCalibration(s)
-  }else s.calIds=next
-  render()
-}
-function preview(f,pos,identify,force=false) {
-  if(!s.client)return
-  const now=performance.now()
-  if(!force && now-lastPreview<65)return
-  lastPreview=now
-  return command({type:'preview',fixture:f,x:pos[0],y:pos[1],identify}).catch(err=>{if(force)show(err.message,true)})
-}
-function stopPreview(){
-  // Spegnere l'anteprima è sempre sicuro: va inviato alla vista che ha il controllo, anche uscendo dall'altra.
-  if(s.client)command({type:'preview',value:false},{...commandContext(),view:s.desk.view}).catch(()=>{})
-}
-function stopCalibrationLoop(){
-  clearInterval(previewTimer);previewTimer=null
-  if(s.cal)s.cal.loopRunning=false
-}
-function calibrationPoint(position,force=false) {
-  const c=s.cal, now=performance.now()
-  if(!c||!s.client||document.hidden||(!force&&now-lastPreview<65))return
-  lastPreview=now
-  if(!s.calControl){
-    const current={id:c.id,client:s.client,ready:false,request:null,point:null,timer:null}
-    s.calControl=current
-    current.timer=setInterval(()=>sendCalibration(current),650)
-  }
-  s.calControl.point={x:position[0],y:position[1],identify:c.identify}
-  sendCalibration(s.calControl)
-}
-function sendCalibration(current){
-  if(s.calControl!==current||current.request)return
-  const point=current.point
-  current.point=null
-  const action=!current.ready?'start':point?'move':'renew'
-  current.request=calibrationRelease.then(async()=>{
-    if(s.calControl!==current)return
-    await command({type:'calibration',action,fixture:current.id,...point})
-    current.ready=true
-  }).catch(err=>{
-    if(s.calControl===current){releaseCalibration();show(err.message,true)}
-  }).finally(()=>{
-    current.request=null
-    if(s.calControl!==current)return
-    drawCalibration(s)
-    if(current.point)sendCalibration(current)
-  })
-}
-function releaseCalibration(){
-  stopCalibrationLoop()
-  const current=s.calControl
-  if(!current)return
-  s.calControl=null
-  clearInterval(current.timer)
-  if(s.cal?.id===current.id)s.cal.pointer=null
-  calibrationRelease=(current.request??calibrationRelease).then(async()=>{
-    if(current.client===s.client)await command({type:'calibration',action:'release',fixture:current.id})
-  }).catch(()=>{})
-  drawCalibration(s)
-}
-function testPath(){
-  const c=s.cal
-  if(!c||!s.online||document.hidden)return
-  stopCalibrationLoop()
-  c.loopRunning=true
-  let phase=0, previous=performance.now()
-  const advance=()=>{
-    if(s.cal!==c||!s.online||s.page!=='calibration'||document.hidden){
-      stopCalibrationLoop()
-      return
-    }
-    const now=performance.now(), zone=c.draft.zones[c.zone]
-    const period=calibrationLoopDuration(zone,c.shape,c.draft.maxSpeed)
-    phase=(phase+Math.min(now-previous,250)/period)%1
-    previous=now
-    c.pointer=calibrationPathPoint(zone,c.shape,phase)
-    drawCalibration(s)
-    calibrationPoint(c.pointer,true)
-  }
-  advance()
-  if(c.loopRunning)previewTimer=setInterval(advance,85)
-}
 function editSwatch(index){
   if(colorEditor||!isLiveView()||deskLocked())return
   const color=scopedLayer(s,'color').palette[index]
@@ -617,7 +520,9 @@ async function savePad(){
   render()
   show('Pad salvato')
 }
-const patchPage=patchActions({activeMode,app,applyConfig,assignment,cfgUpdate,clone,download,draft,p,preview,render,replaceItem,s,safe,show,uid})
+const clearDraft=()=>{draftRevision=undefined}
+const calibrationPage=calibrationActions({cfgUpdate,clearDraft,clone,command,commandContext,draft,p,render,s,show})
+const patchPage=patchActions({activeMode,app,applyConfig,assignment,cfgUpdate,clone,download,draft,p,preview:calibrationPage.preview,render,replaceItem,s,safe,show,uid})
 const wizardPage=wizardActions({applyConfig,clone,render,s,show})
 const actions={
   'take-live-desk':async()=>{
@@ -710,7 +615,7 @@ const actions={
     releaseHold(false)
     releasePadPresses(false)
     const {ok,...state}=await command({type:'resetLive'})
-    if(s.calControl)releaseCalibration()
+    if(s.calControl)calibrationPage.releaseCalibration()
     if(s.status)Object.assign(s.status,state)
     show('Reset master · Dimmer Off e posizione fissa')
     render()
@@ -778,94 +683,10 @@ const actions={
     show('Preset richiamato')
   },
   ...patchPage.actions,
-  'cal-add-fixture':id=>toggleCalTargets([id]),
-  'cal-add-all':()=>toggleCalTargets(moving(s).map(f=>f.id)),
-  'cal-add-group':id=>toggleCalTargets(calibrationGroups(s).find(g=>g.id===id)?.heads.map(f=>f.id)??[]),
-  'cal-tool':tool=>{
-    if(tool==='limits'&&s.status?.net.mode==='live')return
-    s.cal.tool=tool
-    drawCalibration(s)
-  },
-  'group-color-run':async()=>{
-    const value={...getGroupColorDraft(s),enabled:true}
-    await command({type:'groupColor',value})
-    s.groupColorDraft=value
-    show('Gioco colore A/B attivo')
-  },
-  'group-color-stop':async()=>{
-    await command({type:'groupColor',value:null})
-    show('Gioco colore A/B fermato')
-  },
-  'cal-full':async()=>{
-    const xy=$('.xy-panel')
-    if(document.fullscreenElement){await document.exitFullscreen();return}
-    if(xy.requestFullscreen){await xy.requestFullscreen().catch(()=>xy.classList.toggle('full'))}
-    else xy.classList.toggle('full')
-  },
-  'cal-save':async()=>{
-    const c=s.cal, selected=new Set(calibrationFixtures(s).map(f=>f.id))
-    if(c.saving)return
-    normalize(c)
-    const calibration=clone(c.draft), zone=c.zone
-    c.saving=true
-    drawCalibration(s)
-    try {
-      await cfgUpdate(selected.size>1?'Zona salvata per '+selected.size+' fari':'Calibrazione salvata',(_,project)=>{
-        for(const f of project.patch){
-          if(f.id===c.id)f.calibration=calibration
-          else if(selected.has(f.id))f.calibration.zones[zone]=transferGroupZone(calibration,f.calibration,zone)
-        }
-      })
-      if(JSON.stringify(c.draft)===JSON.stringify(calibration))c.dirty=false
-      else if(s.cal===c)draft()
-    } finally {
-      c.saving=false
-      drawCalibration(s)
-    }
-  },
-  'cal-center':()=>{
-    const c=s.cal, pos=c.pointer??s.status?.fixture.find(f=>f.id===c.id)?.position
-    if(!pos)return
-    remember(c);draft()
-    moveCalibrationCenter(c,...pos)
-    normalize(c);render()
-  },
-  'cal-toggle':()=>{
-    if(s.calControl){releaseCalibration();return}
-    const c=s.cal,z=c.draft.zones[c.zone]
-    calibrationPoint(s.status?.fixture.find(f=>f.id===c.id)?.position??zoneCenter(z),true)
-  },
-  'cal-test':testPath,
-  'cal-stop':()=>{
-    stopCalibrationLoop()
-    const position=s.status?.fixture.find(f=>f.id===s.cal?.id)?.position
-    if(position&&s.calControl){s.cal.pointer=position;calibrationPoint(position,true)}
-    drawCalibration(s)
-  },
-  'cal-corner':h=>{
-    stopCalibrationLoop()
-    const c=s.cal
-    c.pointer=corners(c.draft.zones[c.zone],h)
-    calibrationPoint(c.pointer,true)
-  },
-  'cal-undo':()=>{const c=s.cal;if(!c.undo.length)return;c.redo.push(clone(c.draft));c.draft=c.undo.pop();changeZone(c,c.zone);render()},
-  'cal-redo':()=>{const c=s.cal;if(!c.redo.length)return;c.undo.push(clone(c.draft));c.draft=c.redo.pop();changeZone(c,c.zone);render()},
-  'cal-copy':()=>{s.calClipboard=clone(s.cal.draft);show('Calibrazione copiata');render()},
-  'cal-paste':()=>{
-    const fixture=id=>p().patch.find(f=>f.id===id)
-    const c=s.cal,mode=getMode(s,fixture(c.id))
-    if(!mode.channels.some(v=>v.kind==='pan'||v.kind==='tilt'))throw new Error('Apparecchio senza capacità di movimento')
-    remember(c);draft()
-    const l=c.draft.limits
-    c.draft={...clone(s.calClipboard),limits:l};changeZone(c,c.zone);normalize(c);render()
-  },
-  'zone-add':()=>{const name=$('#new-zone').value.trim();return cfgUpdate('Zona creata',(_,p)=>{
-    if(!name||p.zones.includes(name))throw new Error('Usa un nuovo nome di zona')
-    p.zones.push(name)
-  }).then(()=>{changeZone(s.cal,name);render()})},
+  ...calibrationPage.actions,
   'stage-save':()=>cfgUpdate('Posizioni salvate',(_,p)=>p.patch.forEach(f=>Object.assign(f,s.stage.find(v=>v.id===f.id)??{}))),
   'stage-select':id=>{s.stageSelected=id;render();$('[data-stage][aria-pressed=true]')?.focus()},
-  'stage-identify':()=>preview(s.stageSelected,s.status?.fixture.find(f=>f.id===s.stageSelected)?.position??[.5,.5],true,true),
+  'stage-identify':()=>calibrationPage.preview(s.stageSelected,s.status?.fixture.find(f=>f.id===s.stageSelected)?.position??[.5,.5],true,true),
   'layout-save':async()=>{
     const name=$('#layout-name').value.trim(), id=uid()
     await cfgUpdate('Layout salvato',(_,p)=>p.layouts.push({id,name,positions:snapStage()}))
@@ -1118,10 +939,10 @@ async function change(el) {
       case 'cal-zone':changeZone(s.cal,value);render();return
       case 'cal-shape':
         s.cal.shape=value
-        if(s.cal.loopRunning)testPath()
+        if(s.cal.loopRunning)calibrationPage.testPath()
         else drawCalibration(s)
         return
-      case 'cal-fixture':ensureCleanCal(value);return
+      case 'cal-fixture':calibrationPage.ensureCleanCal(value);return
       case 'stage-select':s.stageSelected=value;render();return
       case 'layout-select':{
         const l=p().layouts.find(v=>v.id===value)
@@ -1151,7 +972,7 @@ async function change(el) {
   if(key==='cal-identify'){
     const c=s.cal
     c.identify=value
-    calibrationPoint(c.pointer??s.status?.fixture.find(f=>f.id===c.id)?.position??zoneCenter(c.draft.zones[c.zone]),true)
+    calibrationPage.calibrationPoint(c.pointer??s.status?.fixture.find(f=>f.id===c.id)?.position??zoneCenter(c.draft.zones[c.zone]),true)
     return
   }
   if(key==='cal-symmetric'){s.cal.symmetric=value;return}
@@ -1523,7 +1344,7 @@ app.addEventListener('pointerdown',ev=>{
     if(!point)return
     const handle=ev.target.closest('[data-handle]')?.dataset.handle
     const h=handle??(c.tool==='draw'?'draw':'point')
-    if(!wizard&&h==='point')stopCalibrationLoop()
+    if(!wizard&&h==='point')calibrationPage.stopCalibrationLoop()
     const zone=c.draft.zones[c.zone], region=c.tool==='limits'?c.draft.limits:zone
     const origin=zoneCenter(zone)
     const anchor=h==='center'?origin:handle?corners(region,h):point
@@ -1558,7 +1379,7 @@ function pointer(ev,force=false){
       return
     }
     if(c.loopRunning)c.pointer=loopTarget
-    else calibrationPoint(c.pointer,force)
+    else calibrationPage.calibrationPoint(c.pointer,force)
     drawCalibration(s)
   }else{
     const {fixture:f,startX,startY,x,y,width,height}=drag
@@ -1702,10 +1523,10 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
 })
 window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releaseHold();releasePadPresses();cancelSwatchPress()})
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();wizardPage.stopWizardTest();connection.pause()}
+  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();calibrationPage.stopPreview();calibrationPage.releaseCalibration();cancelSwatchPress();wizardPage.stopWizardTest();connection.pause()}
   else connection.visible()
 })
-window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();wizardPage.stopWizardTest();route()})
+window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();calibrationPage.stopPreview();calibrationPage.releaseCalibration();wizardPage.stopWizardTest();route()})
 let loadRetry,loadAttempts=0
 async function load(){
   clearTimeout(loadRetry)
