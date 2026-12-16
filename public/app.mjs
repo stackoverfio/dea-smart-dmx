@@ -4,19 +4,20 @@ import { effectColorSlots, paletteEffects, replacePalette } from './color-palett
 import { liveV2View, updateLiveV2, padEntryKeys, padReady, padShortcutLabel } from './live-v2.mjs'
 import { beamPreviewView, updateBeamPreview } from './beam-preview.mjs'
 import { liveLoadable, showMenu, showsView } from './shows.mjs'
-import { blankWizardItem, wizardCalIds, wizardHeads } from './show-wizard.mjs'
 import { djLinkDefaults } from './djlink-settings.mjs'
 import { updatePioneerSettings } from './pioneer-settings.mjs'
 import { hostView, hostWidget, updateHostControls, updateHostView } from './host-view.mjs'
 import { filterPatchCatalog } from './patch-batch.mjs'
-import { addressCheck, addressCheckView, bindDmxDrag, dmxDestination, dmxFixtures, patchUniverse } from './patch-dmx.mjs'
+import { patchUniverse } from './patch-dmx.mjs'
 import { calibrationView, startCalibration, moving, calibrationGroups, calibrationFixtures, toggleCalibrationSelection,
   remember, normalize, changeZone, drawCalibration, corners, setHandle, zoneCenter, moveCalibrationCenter,
   calibrationPathPoint, calibrationLoopDuration } from './calibration.mjs'
-import { transferGroupPoint, transferGroupZone } from './group-zone.mjs'
+import { transferGroupZone } from './group-zone.mjs'
 import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
 import { pickInstaller, renderUpdateStatus, uploadInstaller } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
+import { patchActions } from './patch-actions.mjs'
+import { wizardActions } from './wizard-actions.mjs'
 import { api, controllerConnection, report } from './controller-connection.mjs'
 
 addEventListener('error',event=>report('error',(event.error?.stack??event.message)+' @ '+event.filename+':'+event.lineno))
@@ -359,7 +360,7 @@ function updateTelemetry() {
   if(isLiveView())updateLive(s)
   if(s.page==='live2')updateLiveV2(s)
   if(s.page==='calibration')drawCalibration(s)
-  if(s.page==='shows'&&s.showWizard?.step===1)drawWizardCalibration()
+  if(s.page==='shows'&&s.showWizard?.step===1)wizardPage.drawWizardCalibration()
   updatePages(s)
 }
 const draft=()=>{draftRevision??=s.revision}
@@ -377,142 +378,6 @@ const download=(name,value)=>{
   const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
   Object.assign(document.createElement('a'),{href,download:name}).click()
   setTimeout(()=>URL.revokeObjectURL(href),1000)
-}
-function selectWizardHead(id){
-  const wizard=s.showWizard
-  const head=wizardHeads(s).find(f=>f.id===id)??wizardHeads(s)[0]
-  wizard.cal=head?{id:head.id,zone:'Dancefloor',tool:'zone',pointer:null,
-    draft:wizard.calibrations[head.id]??=clone(head.calibration)}:null
-}
-// La zona del faro guida si riporta sulle altre teste scelte, adattata ai loro limiti.
-function syncWizardGroup(wizard){
-  const cal=wizard.cal
-  if(!cal)return
-  for(const head of wizardHeads(s)){
-    if(head.id===cal.id||!wizardCalIds(s).includes(head.id))continue
-    const target=wizard.calibrations[head.id]??=clone(head.calibration)
-    target.zones[cal.zone]=transferGroupZone(cal.draft,target,cal.zone)
-  }
-}
-function toggleWizardTargets(ids){
-  const wizard=s.showWizard
-  if(!ids.length||!wizard?.cal)return
-  const next=toggleCalibrationSelection(wizardCalIds(s),ids)
-  if(!next.length)return
-  wizard.calIds=next
-  if(!next.includes(wizard.cal.id))selectWizardHead(next[0])
-  queueWizardTest(wizard)
-  render()
-}
-function drawWizardCalibration(){
-  const cal=s.showWizard?.cal
-  if(!cal)return
-  for(const tool of $$('[data-act=wizard-cal-tool]'))tool.setAttribute('aria-pressed',String(tool.dataset.value===cal.tool))
-  const storeCenter=$('[data-act=wizard-cal-store-center]')
-  if(storeCenter)storeCenter.disabled=!cal.pointer
-  for(const [axis,value] of ['x','y'].map(axis=>[axis,cal.draft.zones[cal.zone][axis]])){
-    const input=$('[data-field=wizard-center-'+axis+']')
-    if(input instanceof HTMLInputElement&&input!==document.activeElement){
-      input.value=String(value)
-      input.parentElement.querySelector('output').value=Math.round(value*100)+'%'
-    }
-  }
-  const position=s.status?.wizardTest?.positions[cal.id]
-  drawCalibration({cal,online:s.online,status:{net:{mode:'simulation'},fixture:position?[{id:cal.id,position}]:[]}})
-}
-function wizardTestCommand(action,wizard){
-  const context={client:wizard.testClient,revision:s.revision}
-  if(action==='stop')return api('/api/shows/test','POST',{...context,action})
-  const cal=wizard.step===1?wizard.cal:null
-  syncWizardGroup(wizard)
-  const group=cal?.pointer?wizardHeads(s).filter(f=>f.id!==cal.id&&wizardCalIds(s).includes(f.id)).map(f=>{
-    const [x,y]=transferGroupPoint(cal.draft.limits,(wizard.calibrations[f.id]??f.calibration).limits,cal.pointer)
-    return {id:f.id,x,y}
-  }):[]
-  const setup={
-    items:wizard.items.filter(item=>item.profile&&item.mode&&Number.isInteger(item.count)&&item.count>0&&Number.isInteger(item.universe)),
-    calibrations:wizard.calibrations,
-    point:cal?.pointer?{id:cal.id,x:cal.pointer[0],y:cal.pointer[1],group}:null
-  }
-  const signature=JSON.stringify(setup)
-  if(action==='update'&&wizard.testSignature===signature)return api('/api/shows/test','POST',{...context,action:'renew'})
-  return api('/api/shows/test','POST',{...context,action,...setup}).then(result=>{
-    wizard.testSignature=signature
-    return result
-  })
-}
-function queueWizardTest(wizard,delay=90){
-  clearTimeout(wizard.testTimer)
-  if(wizard.testing&&!wizard.testRequest)wizard.testTimer=setTimeout(()=>runWizardTest(wizard,'update'),delay)
-}
-async function runWizardTest(wizard,action){
-  if(!wizard.testing)return
-  const request=wizardTestCommand(action,wizard)
-  wizard.testRequest=request
-  try{await request}
-  catch(error){
-    if(wizard.testing){
-      await stopWizardTest(wizard)
-      render()
-      show(error.message,true)
-    }
-  }finally{
-    wizard.testRequest=null
-    queueWizardTest(wizard,750)
-  }
-}
-async function stopWizardTest(wizard=s.showWizard){
-  if(!wizard?.testing)return
-  wizard.testing=false
-  clearTimeout(wizard.testTimer)
-  await wizard.testRequest?.catch(()=>{})
-  await wizardTestCommand('stop',wizard).catch(()=>{})
-}
-async function submitWizard(finish) {
-  const wizard=s.showWizard
-  if(!wizard||wizard.pending)return
-  syncWizardGroup(wizard)
-  if(!finish&&wizard.step>0){
-    wizard.step++
-    queueWizardTest(wizard)
-    render()
-    return
-  }
-  const {name,items}=wizard
-  const signature=JSON.stringify([name.trim(),items])
-  if(!finish&&wizard.preview&&wizard.signature===signature&&wizard.revision===s.revision){
-    wizard.step=1
-    render()
-    return
-  }
-  const revision=finish?wizard.revision:s.revision
-  wizard.pending=true
-  render()
-  try{
-    if(finish)await stopWizardTest(wizard)
-    const result=await api('/api/shows','POST',{action:'guided',revision,name,items,
-      ...(finish?{positions:wizard.preview.patch.map(({id,x,y})=>({id,x,y})),
-        calibrations:wizard.calibrations,pads:wizard.preview.presets.filter(v=>wizard.pads.includes(v.id)).map(v=>v.id)}:{preview:true})})
-    if(finish){
-      applyConfig(result)
-      s.showWizard=null
-      s.showName=''
-      s.guidedShow=result.showId
-      show(result.showId===result.config.active?'Show creato in blackout':'Show creato nella libreria')
-    }else{
-      wizard.preview=result
-      wizard.signature=signature
-      wizard.revision=revision
-      wizard.pads=result.presets.filter(p=>p.fx==='Solid'||p.fx==='Pulse').map(p=>p.id)
-      wizard.selected=null
-      wizard.step=1
-      selectWizardHead(wizard.cal?.id)
-      queueWizardTest(wizard)
-    }
-  }finally{
-    wizard.pending=false
-    render()
-  }
 }
 const replaceItem=(list,item)=>{
   const idx=list.findIndex(v=>v.id===item.id)
@@ -546,85 +411,6 @@ const presetDraft=()=>s.presetDraft??={name:'',fade:700,keys:['move','color','di
 const projectName=()=>$('#location-name').value.trim()
 const assignment=f=>api('/api/auto-address','POST',{fixture:f})
 // Aggiorna solo la verifica dell'indirizzo, senza ridisegnare il form mentre si scrive.
-function updatePatchAddressCheck(){
-  const node=$('#patch-address-check'), draft=s.patchDraft
-  if(!node||!draft||!getMode(s,draft))return
-  node.outerHTML=addressCheckView(s,draft)
-  const save=$('[data-act=patch-save]')
-  if(save instanceof HTMLButtonElement)save.disabled=!addressCheck(s,draft).ok
-}
-function requirePatchEditable() {
-  if(s.status?.net.mode==='live')throw new Error('Spegni Art-Net prima di modificare il patch.')
-}
-async function movePatchedFixture(id,address,revision=s.revision) {
-  requirePatchEditable()
-  if(revision!==s.revision)throw new Error('Il Patch è cambiato. Seleziona di nuovo il faro.')
-  const fixtures=dmxFixtures(s,patchUniverse(s).universe)
-  const f=fixtures.find(f=>f.id===id)
-  if(!f)throw new Error('Faro assente dall’universo selezionato.')
-  const result=dmxDestination(fixtures,f,address)
-  if(!result.ok)throw new Error(result.reason)
-  s.dmxSelected=id
-  s.dmxAddress=null
-  if(address===f.address){render();return}
-  await cfgUpdate(f.name+' spostato su '+address+'–'+result.end,(_,p)=>{
-    p.patch.find(f=>f.id===id).address=address
-  })
-  if(s.patchDraft?.id===id){
-    s.patchDraft.address=address
-    render()
-  }
-}
-async function removePatchedFixture(id) {
-  requirePatchEditable()
-  const fixture=p().patch.find(f=>f.id===id)
-  if(!fixture||!confirm('Rimuovere '+fixture.name+' dal Patch?'))return
-  await cfgUpdate(fixture.name+' rimosso',(_,p)=>{
-    p.patch=p.patch.filter(f=>f.id!==id)
-    p.groups.forEach(g=>{g.members=g.members.filter(x=>x!==id)})
-    p.layouts.forEach(l=>{l.positions=l.positions.filter(x=>x.id!==id)})
-  })
-  if(s.patchDraft?.id===id)s.patchDraft=null
-  if(s.dmxSelected===id){s.dmxSelected=null;s.dmxAddress=null}
-  render()
-}
-bindDmxDrag(app,{getState:()=>s,show,move:(id,address,revision)=>safe(()=>movePatchedFixture(id,address,revision))})
-function invalidateBatch(b) {
-  b.preview=null;b.error='';b.generation++
-  const preview=$('[data-act=batch-preview]'), commit=$('[data-act=batch-commit]')
-  if(preview instanceof HTMLButtonElement)preview.disabled=b.pending||s.status?.net.mode==='live'||!b.items.length||
-    b.items.some(i=>!i.mode||!Number.isInteger(i.count)||i.count<1||i.count>256)
-  if(commit instanceof HTMLButtonElement){commit.disabled=true;commit.textContent='Conferma aggiunta'}
-  $('.batch-plan')?.remove()
-  $('.batch-error')?.remove()
-}
-async function submitBatch(commit) {
-  const b=s.patchBatch
-  if(!b||b.pending)return
-  if(commit&&!b.preview)return
-  const generation=b.generation
-  const revision=commit?b.preview.revision:s.revision
-  b.pending=true;render()
-  try{
-    const reply=await api('/api/patch-batch','POST',{commit,revision,universe:b.universe,items:b.items})
-    if(commit){
-      applyConfig(reply)
-      if(s.patchBatch===b)s.patchBatch=null
-      show(reply.placements.length===1?'Faro aggiunto':reply.placements.length+' fari aggiunti')
-    }else if(s.patchBatch===b&&b.generation===generation){
-      if(reply.revision!==s.revision)b.error='Il patch è cambiato. Aggiorna l’anteprima degli indirizzi.'
-      else {b.preview=reply;b.error=''}
-    }
-  }catch(err){
-    if(s.patchBatch===b){
-      b.preview=null
-      if(b.generation===generation)b.error=err.message
-    }else show(err.message,true)
-  }finally{
-    b.pending=false
-    render()
-  }
-}
 const snapStage=()=>s.stage.map(v=>({...v}))
 function ensureCleanCal(next){
   if(s.cal?.dirty&&!confirm('Cambiare apparecchio senza salvare le modifiche della calibrazione?'))return
@@ -831,6 +617,8 @@ async function savePad(){
   render()
   show('Pad salvato')
 }
+const patchPage=patchActions({activeMode,app,applyConfig,assignment,cfgUpdate,clone,download,draft,p,preview,render,replaceItem,s,safe,show,uid})
+const wizardPage=wizardActions({applyConfig,clone,render,s,show})
 const actions={
   'take-live-desk':async()=>{
     const desk=await api('/api/live-desk','PUT',{view:s.page,revision:s.desk.revision,client:s.client})
@@ -989,97 +777,7 @@ const actions={
     await command({type:'preset',id,groups:preset?.group?[preset.group]:s.groups})
     show('Preset richiamato')
   },
-  'batch-open':()=>{
-    s.patchBatch??={items:[],universe:s.patchDraft?.universe??0,query:'',preview:null,error:'',pending:false,generation:0}
-    render()
-    $('#batch-patch')?.scrollIntoView({block:'start'})
-  },
-  'batch-close':()=>{s.patchBatch=null;render()},
-  'batch-add':id=>{
-    const b=s.patchBatch, profile=s.config.fixtures.find(p=>p.id===id)
-    if(!b||!profile||b.pending)return
-    b.items.push({profile:id,mode:profile.modes.length===1?profile.modes[0].id:'',count:1})
-    invalidateBatch(b);render()
-  },
-  'batch-remove':index=>{
-    const b=s.patchBatch
-    if(!b||b.pending)return
-    b.items.splice(Number(index),1);invalidateBatch(b);render()
-  },
-  'batch-preview':()=>submitBatch(false),
-  'batch-commit':()=>submitBatch(true),
-  'patch-display':value=>{s.patchDisplay=value;render()},
-  'dmx-select':id=>{s.dmxSelected=id;s.dmxAddress=null;render()},
-  'dmx-move':id=>movePatchedFixture(id,$('[data-field=dmx-address]')?.valueAsNumber),
-  'patch-edit':id=>{
-    s.patchDraft=clone(p().patch.find(f=>f.id===id));draft();render()
-    if(s.patchDisplay==='dmx')$('#patch-editor')?.scrollIntoView({block:'start'})
-  },
-  'patch-sort':key=>cfgUpdate('Ordine aggiornato',(_,p)=>{
-    const [id,dir]=key.split('/'),i=p.patch.findIndex(f=>f.id===id),j=i+(dir==='up'?-1:1)
-    ;[p.patch[i],p.patch[j]]=[p.patch[j],p.patch[i]]
-  }),
-  'patch-auto':async()=>{s.patchDraft.address=(await assignment(s.patchDraft)).address;render()},
-  'patch-save':()=>cfgUpdate('Apparecchio salvato',(_,p)=>replaceItem(p.patch,s.patchDraft)),
-  'patch-remove':id=>removePatchedFixture(id),
-  'patch-copy':()=>cfgUpdate('Copie aggiunte',(c,p)=>{
-    const src=s.patchDraft, width=getMode(s,src).footprint
-    const count=Math.min(32,Math.max(1,s.copies||1))
-    for(let i=0;i<count;i++){
-      const occupied=Array.from({length:512},()=>false)
-      for(const f of p.patch.filter(f=>f.universe===src.universe)){
-        occupied.fill(true,f.address-1,f.address-1+getMode({config:c},f).footprint)
-      }
-      const idx=occupied.findIndex((v,i)=>!v&&i+width<=512&&!occupied.slice(i,i+width).includes(true))
-      if(idx<0)throw new Error('Spazio insufficiente per le copie')
-      p.patch.push({...clone(src),id:uid(),name:src.name.slice(0,84)+' copia '+(i+1),address:idx+1})
-    }
-  }),
-  'patch-identify':()=>preview(s.patchDraft.id,s.status?.fixture.find(f=>f.id===s.patchDraft.id)?.position??[.5,.5],true,true),
-  'patch-cal':()=>{
-    const id=s.patchDraft.id
-    s.calLead=moving(s).some(f=>f.id===id)?id:null
-    s.calIds=s.calLead?[s.calLead]:null
-    open('calibration')
-  },
-  'patch-test':()=>{s.rawFixture=s.patchDraft.id;open('simulator')},
-  'group-new':()=>{s.groupDraft={id:uid(),name:'',members:[]};draft();render()},
-  'group-edit':id=>{
-    s.groupDraft=clone(p().groups.find(g=>g.id===id))
-    if(!s.groupDraft?.automatic)draft()
-    render()
-  },
-  'group-save':()=>cfgUpdate('Gruppo salvato',(_,p)=>replaceItem(p.groups,s.groupDraft)),
-  'group-remove':()=>cfgUpdate('Gruppo rimosso',(_,p)=>{p.groups=p.groups.filter(g=>g.id!==s.groupDraft.id)})
-    .then(()=>{s.groupDraft=null;render()}),
-  'fixture-new':()=>{
-    s.fixtureDraft={version:1,id:uid(),manufacturer:'',model:'',category:'Wash',demo:true,modes:[
-      {id:'standard',name:'Standard',footprint:1,channels:[{index:1,name:'Dimmer',kind:'dimmer',min:0,max:255,initial:0,ranges:[]}]}]}
-    s.modeDraft='standard';draft();render()
-  },
-  'fixture-edit':id=>{s.fixtureDraft=clone(s.config.fixtures.find(v=>v.id===id));s.modeDraft=s.fixtureDraft.modes[0].id;draft();render()},
-  'fixture-duplicate':()=>{s.fixtureDraft={...clone(s.fixtureDraft),id:uid(),model:s.fixtureDraft.model.slice(0,89)+' copia'};draft();render()},
-  'fixture-export':()=>download('fixture.json',s.fixtureDraft),
-  'fixture-icon-remove':()=>{delete s.fixtureDraft.icon;draft();render()},
-  'fixture-remove':()=>confirm('Rimuovere il profilo dalla libreria?')&&cfgUpdate('Profilo rimosso',c=>{
-    c.fixtures=c.fixtures.filter(f=>f.id!==s.fixtureDraft.id)
-  }).then(()=>{s.fixtureDraft=null;render()}),
-  'fixture-save':()=>cfgUpdate('Profilo salvato',c=>replaceItem(c.fixtures,s.fixtureDraft)),
-  'fixture-apply-json':async()=>{
-    const value=JSON.parse($('#fixture-json').value)
-    const {profile}=await api('/api/fixture-import','POST',{format:'native',value})
-    s.fixtureDraft=profile;s.modeDraft=profile.modes[0].id;draft();render()
-  },
-  'fixture-refresh-json':()=>{$('#fixture-json').value=JSON.stringify(s.fixtureDraft,null,2)},
-  'mode-add':()=>{const m=clone(activeMode());m.id=uid();m.name='Nuova modalità';s.fixtureDraft.modes.push(m);s.modeDraft=m.id;draft();render()},
-  'mode-remove':()=>{s.fixtureDraft.modes=s.fixtureDraft.modes.filter(m=>m.id!==activeMode().id);s.modeDraft=s.fixtureDraft.modes[0].id;draft();render()},
-  'ch-add':()=>{
-    const m=activeMode(), i=Array.from({length:512},(_,i)=>i+1).find(i=>!m.channels.some(c=>c.index===i))
-    if(!i)throw new Error('Nessuno slot disponibile')
-    m.footprint=Math.max(m.footprint,i)
-    m.channels.push({index:i,name:'Canale '+i,kind:'special',min:0,max:255,initial:0,ranges:[]});draft();render()
-  },
-  'ch-remove':i=>{activeMode().channels.splice(Number(i),1);draft();render()},
+  ...patchPage.actions,
   'cal-add-fixture':id=>toggleCalTargets([id]),
   'cal-add-all':()=>toggleCalTargets(moving(s).map(f=>f.id)),
   'cal-add-group':id=>toggleCalTargets(calibrationGroups(s).find(g=>g.id===id)?.heads.map(f=>f.id)??[]),
@@ -1311,52 +1009,7 @@ const actions={
   },
   'raw-clear':id=>command({type:'raw',fixture:id,index:null}),
   'show-save':()=>showAction('save'),
-  'wizard-open':()=>{
-    s.showWizard={step:0,name:$('[data-field=show-name]')?.value??'',items:[blankWizardItem()],pads:[],pending:false,calibrations:{}}
-    render()
-    $('[data-field="wizard.name"]')?.focus()
-  },
-  'wizard-cancel':async()=>{await stopWizardTest();s.showWizard=null;render()},
-  'wizard-add':()=>{if(s.showWizard.items.length<256)s.showWizard.items.push(blankWizardItem());render()},
-  'wizard-remove':i=>{
-    const w=s.showWizard
-    w.items.splice(Number(i),1);w.calibrations={};w.cal=null
-    queueWizardTest(w)
-    render()
-  },
-  'wizard-back':()=>{s.showWizard.step--;queueWizardTest(s.showWizard);render()},
-  'wizard-test':async()=>{
-    const wizard=s.showWizard
-    if(wizard.testing){await stopWizardTest(wizard);render();return}
-    if(!confirm('Avvia la prova Art-Net sul nodo di questo show? I fari del patch guidato si accenderanno in bianco al 50%.'))return
-    wizard.testing=true
-    wizard.testClient=s.client
-    render()
-    await runWizardTest(wizard,'start')
-  },
-  'wizard-cal-head':id=>toggleWizardTargets([id]),
-  'wizard-cal-all':()=>toggleWizardTargets(wizardHeads(s).map(f=>f.id)),
-  'wizard-cal-group':id=>{
-    const members=s.showWizard?.preview?.groups.find(g=>g.id===id)?.members??[]
-    toggleWizardTargets(wizardHeads(s).filter(f=>members.includes(f.id)).map(f=>f.id))
-  },
-  'wizard-cal-tool':tool=>{s.showWizard.cal.tool=tool;drawWizardCalibration()},
-  'wizard-cal-center':()=>{
-    s.showWizard.cal.pointer=null
-    queueWizardTest(s.showWizard)
-    drawWizardCalibration()
-  },
-  'wizard-cal-store-center':()=>{
-    const wizard=s.showWizard, cal=wizard.cal
-    if(!cal.pointer)return
-    moveCalibrationCenter(cal,...cal.pointer)
-    cal.pointer=null
-    queueWizardTest(wizard)
-    drawWizardCalibration()
-  },
-  'wizard-next':()=>submitWizard(false),
-  'wizard-finish':()=>submitWizard(true),
-  'wizard-stage-select':id=>{s.showWizard.selected=id;render();$('[data-stage][aria-pressed=true]')?.focus({preventScroll:true})},
+  ...wizardPage.actions,
   'show-new':()=>showAction('new',{name:$('[data-field=show-name]').value},'Show vuoto creato'),
   'show-copy':()=>showAction('copy',{name:$('[data-field=show-name]').value},'Copia dello show salvata'),
   'show-load':id=>{
@@ -1371,8 +1024,8 @@ async function change(el) {
   let value=readField(el)
   const [scope,name,part]=key.split('.')
   if(key==='wizard-head'){
-    selectWizardHead(value)
-    queueWizardTest(s.showWizard)
+    wizardPage.selectWizardHead(value)
+    wizardPage.queueWizardTest(s.showWizard)
     render()
     $('[data-field="wizard-head"]')?.focus()
     return
@@ -1381,8 +1034,8 @@ async function change(el) {
     const w=s.showWizard, cal=w.cal, z=cal.draft.zones[cal.zone]
     moveCalibrationCenter(cal,key==='wizard-center-x'?value:z.x,key==='wizard-center-y'?value:z.y)
     cal.pointer=null
-    queueWizardTest(w)
-    drawWizardCalibration()
+    wizardPage.queueWizardTest(w)
+    wizardPage.drawWizardCalibration()
     return
   }
   if(scope==='wizard'||scope==='wizard-pad'){
@@ -1404,7 +1057,7 @@ async function change(el) {
         render()
         $('[data-field="'+key+'"]')?.focus()
       }
-      queueWizardTest(wizard)
+      wizardPage.queueWizardTest(wizard)
     }
     return
   }
@@ -1450,7 +1103,7 @@ async function change(el) {
     if(!b||name==='query')return
     if(name==='universe')b.universe=Number.isFinite(value)?value:null
     else if(b.items[Number(part)])b.items[Number(part)][name]=Number.isNaN(value)?null:value
-    invalidateBatch(b)
+    patchPage.invalidateBatch(b)
     return
   }
   if(key==='show-name'){s.showName=value;return}
@@ -1555,7 +1208,7 @@ async function change(el) {
       s.patchDraft[name]=value
       if(name==='profile'){
         s.patchDraft.mode=s.config.fixtures.find(v=>v.id===value).modes[0].id;render()
-      }else if(['address','universe','mode','name'].includes(name))updatePatchAddressCheck()
+      }else if(['address','universe','mode','name'].includes(name))patchPage.updatePatchAddressCheck()
       break
     case 'group':s.groupDraft[name]=value;break
     case 'fixture':s.fixtureDraft[name]=value;break
@@ -1900,8 +1553,8 @@ function pointer(ev,force=false){
     const loopTarget=c.pointer
     setHandle(c,drag.h,point[0]-drag.offset[0],point[1]-drag.offset[1],drag.origin)
     if(wizard){
-      queueWizardTest(wizard,force?0:70)
-      drawWizardCalibration()
+      wizardPage.queueWizardTest(wizard,force?0:70)
+      wizardPage.drawWizardCalibration()
       return
     }
     if(c.loopRunning)c.pointer=loopTarget
@@ -1936,7 +1589,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])app.addEve
     if(drag.xy&&event==='pointerup')pointer(ev,true)
     const wasXY=drag.xy,wizard=drag.wizard
     drag=null
-    if(wasXY&&wizard)drawWizardCalibration()
+    if(wasXY&&wizard)wizardPage.drawWizardCalibration()
     else if(wasXY)drawCalibration(s)
     else render()
   }
@@ -1960,7 +1613,7 @@ app.addEventListener('keydown',ev=>{
   }
   if(ev.key==='Enter'&&ev.target.dataset.field==='dmx-address'){
     ev.preventDefault()
-    if(s.dmxSelected)safe(()=>movePatchedFixture(s.dmxSelected,ev.target.valueAsNumber))
+    if(s.dmxSelected)safe(()=>patchPage.movePatchedFixture(s.dmxSelected,ev.target.valueAsNumber))
     return
   }
   const button=ev.target.closest('[data-act=hold]')
@@ -1976,7 +1629,7 @@ window.addEventListener('keydown',ev=>{
   if(!s.online)return
   if(ev.key==='Escape'&&s.showWizard?.testing&&!ev.repeat){
     ev.preventDefault()
-    safe(async()=>{await stopWizardTest();render()})
+    safe(async()=>{await wizardPage.stopWizardTest();render()})
     return
   }
   if(monitorOnly()||!s.client||ev.defaultPrevented||ev.isComposing)return
@@ -2049,10 +1702,10 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
 })
 window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releaseHold();releasePadPresses();cancelSwatchPress()})
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();stopWizardTest();connection.pause()}
+  if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();cancelSwatchPress();wizardPage.stopWizardTest();connection.pause()}
   else connection.visible()
 })
-window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();stopWizardTest();route()})
+window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();stopPreview();releaseCalibration();wizardPage.stopWizardTest();route()})
 let loadRetry,loadAttempts=0
 async function load(){
   clearTimeout(loadRetry)

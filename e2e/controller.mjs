@@ -12,7 +12,8 @@ async function startController() {
   const data=await mkdtemp(join(tmpdir(),'smart-dmx-ui-'))
   const storage=openStorage(join(data,'controller.sqlite'))
   const seed=storage.load(), rig=demo()
-  seed.config.fixtures=rig.fixtures
+  // Profili reali di serie (per il wizard) più quelli demo del rig.
+  seed.config.fixtures=[...seed.config.fixtures.filter(f=>!rig.fixtures.some(d=>d.id===f.id)),...rig.fixtures]
   seed.config.projects[seed.config.active].patch=rig.projects.demo.patch
   seed.config.projects[seed.config.active].groups=rig.projects.demo.groups
   storage.save(seed.config,seed.revision)
