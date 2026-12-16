@@ -47,6 +47,10 @@ export const select=(key,value,list,attrs='')=>'<select data-field="'+escape(key
 export const button=(action,label,{value='',className='',disabled=false,title=''}={})=>'<button type="button" class="'+className+'" data-act="'+escape(action)+'" data-value="'+escape(value)+'" '+(disabled?'disabled ':'')+(title?'title="'+escape(title)+'"':'')+'>'+label+'</button>'
 export const field=(label,content,classes='')=>'<label class="field '+classes+'"><span>'+label+'</span>'+content+'</label>'
 export const input=(key,value,type='text',attrs='')=>'<input type="'+type+'" data-field="'+escape(key)+'" value="'+escape(value)+'" '+attrs+'>'
+/** Con Art-Net acceso i campi che cambiano l'uscita restano visibili ma bloccati, con il motivo e il pulsante per spegnere. */
+export const liveLock=(locked,content,what)=>locked?'<fieldset class="live-lock" disabled>'+content+'</fieldset>'+
+  '<p class="live-lock-note" role="note"><span>Art-Net acceso: '+escape(what)+' si modifica ad Art-Net spento.</span>'+
+  '<button type="button" class="ghost" data-act="artnet-toggle">Spegni Art-Net</button></p>':content
 export const toggle=(key,on,label)=>'<label class="toggle"><input data-field="'+key+'" type="checkbox"'+checked(on)+'><span>'+label+'</span></label>'
 export const slider=(key,value,label,min=0,max=1,step=.01,format=pct)=>'<label class="slider"><span>'+label+'<output>'+escape(format(value))+'</output></span><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'" data-field="'+key+'"></label>'
 export const panel=(name,ico,content,tail='',cls='')=>'<section class="panel '+cls+'"><header class="panel-head"><h2>'+icon(ico)+escape(name)+'</h2>'+tail+'</header>'+content+'</section>'

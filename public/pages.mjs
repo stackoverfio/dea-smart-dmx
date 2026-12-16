@@ -1,4 +1,4 @@
-import { escape as e, icon, slider, select, field, button, panel, chip, toggle, input, getProject, getMode, multi, capNames, sortedUnique, pct, fixtureThumb } from './ui.mjs'
+import { escape as e, icon, slider, select, field, button, panel, chip, toggle, input, getProject, getMode, multi, capNames, sortedUnique, pct, fixtureThumb, liveLock } from './ui.mjs'
 import { batchPatchView } from './patch-batch.mjs'
 import { addressCheck, addressCheckView, dmxPatchView } from './patch-dmx.mjs'
 import { scopedLayer } from './live.mjs'
@@ -42,13 +42,14 @@ export function patchView(s) {
       '<i style="left:'+((f.address-1)/5.12)+'%;width:'+(getMode(s,f).footprint/5.12)+'%" title="'+e(f.name)+'"></i>').join('')+'</div></div>'
   }).join('')
   const editor=f?panel('Apparecchio','patch',field('Nome',input('patch.name',f.name))+
-    field('Profilo',select('patch.profile',f.profile,codes))+field('Modalità',select('patch.mode',f.mode,fixture?.modes.map(m=>[m.id,m.name])??[]))+
+    liveLock(locked,field('Profilo',select('patch.profile',f.profile,codes))+field('Modalità',select('patch.mode',f.mode,fixture?.modes.map(m=>[m.id,m.name])??[]))+
     '<div class="two">'+field('Universo',num('patch.universe',f.universe,0,32767))+
     field('Indirizzo',num('patch.address',f.address,1,512))+'</div>'+(mode?addressCheckView(s,f):'')+
-    row(action('patch-auto','Primo indirizzo libero')+button('patch-save','Salva',{className:'primary',disabled:mode?!addressCheck(s,f).ok:false}))+
+    row(action('patch-auto','Primo indirizzo libero')),'il patch (profilo, modalità, universo, indirizzo)')+
+    row(button('patch-save',locked?'Salva nome':'Salva',{className:'primary',disabled:mode?!addressCheck(s,f).ok:false}))+
     (p.patch.some(r=>r.id===f.id)?row(action('patch-identify','Identifica')+action('patch-cal','Calibra')+action('patch-test','Test canali')+
       button('patch-remove','Rimuovi',{value:f.id,className:'danger',disabled:locked,title:'Rimuovi '+f.name}))+
-    '<div class="row">'+field('Copie',num('patch-copies',s.copies??1,1,32))+action('patch-copy','Duplica')+'</div>':'')+
+    (locked?'':'<div class="row">'+field('Copie',num('patch-copies',s.copies??1,1,32))+action('patch-copy','Duplica')+'</div>'):'')+
     ''):''
   const g=s.groupDraft
   const groups=panel('Gruppi','live','<div class="effects">'+p.groups.map(v=>chip('group-edit',v.name,v.id,g?.id===v.id)).join('')+
@@ -73,6 +74,7 @@ export function fixtureView(s) {
   const f=s.fixtureDraft
   const mode=f?.modes.find(m=>m.id===s.modeDraft)??f?.modes[0]
   const current=s.config.fixtures.some(pr=>pr.id===f?.id)
+  const usedLive=current&&s.status?.net.mode==='live'&&getProject(s).patch.some(x=>x.profile===f.id)
   const list='<div class="list">'+[...s.config.fixtures].sort((a,b)=>Number(a.demo)-Number(b.demo)).map(pr=>button('fixture-edit',
     '<span class="fixture-list-entry">'+fixtureThumb(pr)+'<span><strong>'+e(pr.model)+'</strong><small>'+
     e(pr.manufacturer)+' · '+e(pr.category)+'</small></span></span><i class="tag">'+(pr.demo?'DA VERIFICARE':'REALE')+'</i>',
@@ -93,7 +95,9 @@ export function fixtureView(s) {
     action('ch-add','Aggiungi canale'))+table+
     '<details><summary>JSON e range dei canali</summary><textarea id="fixture-json" rows="12" spellcheck="false">'+e(JSON.stringify(f,null,2))+
     '</textarea>'+row(action('fixture-apply-json','Applica JSON alla bozza')+action('fixture-refresh-json','Aggiorna JSON dalla bozza'))+'</details>'+
-    row(primary('fixture-save','Salva profilo')+action('fixture-duplicate','Duplica')+action('fixture-export','Esporta JSON')+
+    (usedLive?'<p class="live-lock-note" role="note"><span>Art-Net acceso: questo profilo è usato nel patch e si salva ad Art-Net spento. Puoi duplicarlo o esportarlo.</span>'+
+      '<button type="button" class="ghost" data-act="artnet-toggle">Spegni Art-Net</button></p>':'')+
+    row(button('fixture-save','Salva profilo',{className:'primary',disabled:usedLive})+action('fixture-duplicate','Duplica')+action('fixture-export','Esporta JSON')+
       button('fixture-remove','Rimuovi',{className:'danger',disabled:!current}))) : '<p class="empty">Seleziona un profilo o creane uno.</p>'
   return title('Fixture','Libreria globale e capacità DMX',primary('fixture-new',icon('plus',17)+' Profilo'))+
     '<div class="detail-grid reverse"><div>'+panel('Libreria','fixture',list)+panel('Importazione','presets',
@@ -155,9 +159,11 @@ export function settingsView(s) {
     ['security','Sicurezza','power'],['devices','Dispositivi','link'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','power']]
   let content
   if(section==='network'){
-    content=panel('Art-Net','link','<div class="two">'+field('IP destinazione',input('settings.ip',v.ip))+
-      field('Broadcast discovery',input('settings.discovery',v.discovery))+field('Refresh (Hz)',num('settings.rate',v.rate,10,44))+
-      toggle('settings.broadcast',v.broadcast,'Broadcast legacy')+toggle('settings.manualUnicast',v.manualUnicast??false,'Unicast manuale senza discovery')+'</div>'+
+    content=panel('Art-Net','link',liveLock(s.status?.net.mode==='live','<div class="two">'+field('IP destinazione',input('settings.ip',v.ip))+
+      field('Refresh (Hz)',num('settings.rate',v.rate,10,44))+
+      toggle('settings.broadcast',v.broadcast,'Broadcast legacy')+toggle('settings.manualUnicast',v.manualUnicast??false,'Unicast manuale senza discovery')+'</div>',
+      'la destinazione Art-Net')+
+      '<div class="two">'+field('Broadcast discovery',input('settings.discovery',v.discovery))+'</div>'+
       row(action('artnet-discover','Cerca nodi Art-Net'))+
       '<p class="empty" id="discovery-status" role="status"></p><div id="net-detail"></div>')
   }else if(section==='pioneer'){
@@ -209,7 +215,7 @@ export function simulatorView(s) {
       p.patch.map(f=>'<tr data-sim="'+e(f.id)+'"><td>'+e(f.name)+'</td><td data-intensity>–</td><td data-position>–</td><td data-effects>–</td></tr>').join('')+
       '</tbody></table></div>')+'</div><div>'+panel('Diagnostica','link','<div id="diag"><p class="empty">Attesa telemetria…</p></div>')+
     panel('Test canali','settings',(f&&mode?field('Apparecchio',select('raw-fixture',f.id,fnames(s)))+
-    (s.status?.net.mode==='live'?'<p class="empty">Test raw disponibile in simulazione.</p>':mode.channels.map(c=>
+    (s.status?.net.mode==='live'?'<p class="empty">Il test dei singoli canali è disponibile ad Art-Net spento.</p>':mode.channels.map(c=>
     ['pan','panFine','tilt','tiltFine','shutter','smoke','strobe','movementSpeed','special'].includes(c.kind)?
       '<p class="empty">'+c.index+' · '+e(c.name)+' · controllo asse o funzione protetta</p>':
       slider('raw.'+c.index,s.status?.raw[f.id]?.[c.index]??0,c.index+' · '+e(c.name),0,255,1,v=>v)).join('')+
@@ -271,7 +277,7 @@ export function updatePages(s) {
       [...nodes.values()].map(node=>'<tr><td>'+e(node.name)+'</td><td>'+e(node.ip)+'</td><td>'+
         e(sortedUnique(node.ports).join(', ')||'—')+'</td><td>'+
         (node.broadcast?button('artnet-node','Usa indirizzo',{value:node.ip,disabled:live,
-          title:live?'Passa in simulazione per scegliere un nodo':'Usa '+node.ip+' come destinazione'}):'')+'</td></tr>').join('')+
+          title:live?'Spegni Art-Net per scegliere un nodo':'Usa '+node.ip+' come destinazione'}):'')+'</td></tr>').join('')+
       '</tbody></table></div>':''
     if(n instanceof HTMLElement && n.dataset.results!==results){
       n.dataset.results=results

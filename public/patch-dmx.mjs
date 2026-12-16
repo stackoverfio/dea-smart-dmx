@@ -106,7 +106,7 @@ export function dmxPatchView(s) {
       button('patch-edit','Modifica',{value:selected.id,className:'ghost'})+
       button('patch-remove','Rimuovi',{value:selected.id,className:'danger',disabled:blocked,title:'Rimuovi '+selected.name})+'</div>':'')+
     '</div><div class="patch-dmx-hint" id="dmx-drop-status" role="status">'+
-    (blocked?'Passa in simulazione per spostare o rimuovere i fari.':'Trascina un blocco o selezionalo per impostare l’indirizzo.')+
+    (blocked?'Art-Net acceso: per spostare o rimuovere i fari spegni Art-Net.':'Trascina un blocco o selezionalo per impostare l’indirizzo.')+
     '</div><div id="patch-dmx-board" aria-label="Canali DMX da 1 a 512" data-universe="'+universe+'">'+grid+
     fixtures.map(f=>segmentButtons(f,selected?.id,blocked)).join('')+'</div>'+
     (fixtures.length?'<p class="patch-free"><strong>Canali liberi</strong> '+(freeRanges(fixtures).map(([a,b])=>

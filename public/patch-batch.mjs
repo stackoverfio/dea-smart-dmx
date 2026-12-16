@@ -52,7 +52,7 @@ export function batchPatchView(s) {
     '<p class="empty">Assegnazione automatica al primo blocco di canali liberi.</p>'+
     '<div class="batch-rows">'+(b.items.length?b.items.map((item,i)=>queueRow(s,item,i)).join(''):
       '<p class="empty">Seleziona un modello nella libreria per aggiungerlo alla coda.</p>')+'</div>'+
-    (blocked?'<p class="empty">Passa in simulazione prima di modificare il Patch.</p>':'')+
+    (blocked?'<p class="empty">Art-Net acceso: per aggiungere fari spegni Art-Net.</p>':'')+
     (b.error?'<p class="batch-error" role="alert">'+escape(b.error)+'</p>':'')+
     '<div class="row wrap">'+button('batch-preview','Anteprima indirizzi',{className:'action',disabled:incomplete||blocked||b.pending})+
     button('batch-commit',placements.length?'Aggiungi '+placements.length+' '+(placements.length===1?'faro':'fari'):'Conferma aggiunta',

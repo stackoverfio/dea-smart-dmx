@@ -90,17 +90,18 @@ test('OTA keeps the result visible after the controller restarts, including rece
   const job={id:'12345678-1234-1234-1234-123456789abc',tag:'v0.2.9'}
   try{
     await writeFile(file,JSON.stringify({...job,state:'installing'}))
+    // Margine di 1 s: su Windows il mtime del file può superare di poco Date.now().
     const restarted=new OtaController(dir,true,file)
-    await restarted.syncJob(Date.now()+1)
+    await restarted.syncJob(Date.now()+1000)
     assert.equal(restarted.job.state,'pending')
     await writeFile(file,JSON.stringify({...job,state:'failed',error:'Il servizio non risponde'}))
-    await restarted.syncJob(Date.now()+1)
+    await restarted.syncJob(Date.now()+1000)
     assert.equal(restarted.job.state,'failed')
     assert.equal(restarted.job.error,'Il servizio non risponde')
 
     await writeFile(file,JSON.stringify({...job,state:'installed',at:Date.now()}))
     const updated=new OtaController(dir,true,file)
-    await updated.syncJob(Date.now()+1)
+    await updated.syncJob(Date.now()+1000)
     assert.equal(updated.job.state,'installed')
     const later=new OtaController(dir,true,file)
     await later.syncJob(Date.now()+3600001)

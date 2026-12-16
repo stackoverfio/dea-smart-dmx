@@ -140,7 +140,7 @@ export function calibrationView(s) {
     '<p class="empty" id="cal-control-status" role="status"></p>'+
     board()+'<div class="xy-foot"><span><i class="legend-line"></i> Zona creativa</span><span><i class="legend-line absolute"></i> Limiti massimi</span>'+
     '<span><i class="xy-target-key"></i> Punto richiesto</span><span><i class="led"></i> Posizione DMX</span></div>'+
-    '<p class="empty" id="cal-live-lock" hidden>Per modificare i limiti massimi, passa in simulazione.</p>'+
+    '<p class="empty" id="cal-live-lock" hidden>Art-Net acceso: i limiti massimi si modificano ad Art-Net spento. La zona creativa resta modificabile.</p>'+
     '<div class="row wrap">'+field('Percorso',select('cal-shape',c.shape,[['circle','Cerchio'],['square','Quadrato']]))+
     button('cal-test','Avvia loop',{className:'action'})+button('cal-stop','Ferma loop',{className:'ghost'})+
     button('cal-center',c.draft.zones[c.zone].manualCenter?'Memorizza centro':'Sposta area qui',{className:'action'})+
