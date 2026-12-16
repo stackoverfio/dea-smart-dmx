@@ -110,7 +110,8 @@ swapped=yes
 if [[ -d "$app" ]]; then mv -- "$app" "$previous"; fi
 mv -- "$stage" "$app"
 install -m 755 "$src/deploy/maintenance-update.sh" /usr/local/sbin/smart-dmx-aggiorna
-install -m 755 "$src/deploy/djlink-announce.py" /usr/local/sbin/smart-dmx-annuncia-djlink
+# La prova attiva Pro DJ Link è sospesa: rimuove il comando installato dalle versioni precedenti.
+rm -f -- /usr/local/sbin/smart-dmx-annuncia-djlink
 install -m 755 "$src/deploy/midi-xz.py" /usr/local/bin/smart-dmx-midi-xz
 install -m 644 "$src/deploy/smart-dmx-ota.path" /etc/systemd/system/
 install -m 644 "$src/deploy/smart-dmx-power@.path" "$src/deploy/smart-dmx-power@.service" /etc/systemd/system/
