@@ -19,6 +19,7 @@ const path = {
   plus:'M12 4v16M4 12h16', left:'m15 5-7 7 7 7', right:'m9 5 7 7-7 7', circle:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   check:'m4 12 5 5L20 6', link:'M8 16l8-8m-5-1 2-2a4 4 0 0 1 6 6l-2 2m-4 4-2 2a4 4 0 0 1-6-6l2-2',
   menu:'M3 6h18M3 12h18M3 18h18',
+  lock:'M6 11h12v10H6zm2 0V7a4 4 0 0 1 8 0v4', downbeat:'M19 4v16M15 12H4m4-4-4 4 4 4',
   sidebar:'M3 4h18v16H3zM9 4v16', reset:'M4 10a8 8 0 1 1 1 7M4 5v5h5',
   smoke:'M3 8c3-4 5 4 9 0s6-4 9 0M3 13c3-4 5 4 9 0s6-4 9 0M3 18c3-4 5 4 9 0s6-4 9 0',
   eight:'M12 12c-3-7-10-7-10 0s7 7 10 0 10-7 10 0-7 7-10 0',

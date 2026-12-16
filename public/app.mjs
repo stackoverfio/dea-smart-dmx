@@ -247,18 +247,22 @@ function header() {
     '<button type="button" class="sidebar-toggle" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
     '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+icon('sidebar',20)+'</button>'+
     '<a class="top-brand" href="#live2" aria-label="'+brandName+'">'+brandMark+'</a>'+
-    '<div class="connection"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div></div>'+
+    '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div></div>'+
     hostWidget()+'</div>'+
     '<div class="top-controls"'+inert+'><div class="bpm"><label for="bpm">BPM</label><input id="bpm" data-field="bpm" aria-label="BPM manuale" type="number" min="30" max="300" step=".1" value="'+
-    (t?.clock.bpm.toFixed(1)??'124.0')+'"><small id="bpm-source">MANUALE</small></div>'+
-    button('tap',icon('clock',16)+' <span>TAP</span>',{className:'action tap'})+
-    button('beat',icon('reset',16),{className:'icon-btn beatreset',title:'Reset fase della battuta'})+'</div>'+
+    (t?.clock.bpm.toFixed(1)??'124.0')+'"><small id="bpm-source">MANUALE</small>'+
+    '<div class="beat-meter" id="beat-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>'+
+    button('tap','<span>TAP</span>',{className:'action tap'})+
+    button('beat',icon('downbeat',16),{className:'icon-btn beatreset',title:'Reset fase della battuta'})+'</div>'+
     '<div class="top-master"'+inert+'><label for="master">MASTER <strong id="master-value">'+Math.round((t?.master??1)*100)+'%</strong></label>'+
     '<input id="master" data-field="master" type="range" min="0" max="1" step=".01" aria-label="Dimmer master" value="'+(t?.master??1)+'"></div>'+
-    '<div class="top-end"'+inert+'>'+(live?
-      button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold',disabled:true,title:'Tenere premuto per il fumo'})+
-      button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash',disabled:true,title:'Tutte le luci bianche al massimo finché tieni premuto'}):
-      button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'}))+
+    // Barra identica in tutte le view: fuori dalla Live Fumo e Tutto On restano visibili ma bloccati, con il motivo.
+    '<div class="top-end"'+inert+'>'+
+      button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'})+
+      button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold'+(live?'':' locked'),disabled:true,
+        title:live?'Tenere premuto per il fumo':'Disponibile nelle viste Live'})+
+      button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash'+(live?'':' locked'),disabled:true,
+        title:live?'Tutte le luci bianche al massimo finché tieni premuto':'Disponibile nelle viste Live'})+
     button('live-reset',icon('reset',18)+' <span>Reset</span>',{className:'top-reset',title:'Reset master · Canc'})+
     button('blackout',icon('power',18)+' <span>BLACKOUT</span>',{className:'blackout on',title:'Blackout acceso / spento · Esc'})+'</div></header>'
 }
@@ -344,11 +348,21 @@ function updateTelemetry() {
   if(outputWarning&&outputWarning!==lastOutputWarning)show(outputWarning,true)
   lastOutputWarning=outputWarning
   $('#connection-led').classList.toggle('lost',!s.online||Boolean(outputWarning))
+  // Pill di uscita: il verde pieno compare solo quando la luce esce davvero.
+  $('.output-pill').dataset.output=!s.online||outputWarning?'warn':t?.wizardTest?'test':mode?'live':'sim'
   if(t){
     if(document.activeElement!==$('#bpm'))$('#bpm').value=t.clock.bpm.toFixed(1)
     const clockSource=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK',held:'LINK PERSO'})[t.clock.source]??'MANUALE'
     const deck=t.clock.source==='djlink'?t.djLink?.devices.find(device=>device.key===t.djLink.selected)?.player:null
     $('#bpm-source').textContent=deck?clockSource+' · '+deck+(t.djLink.selectedByMidi?' MIDI':''):clockSource
+    $('#bpm-source').dataset.source=t.clock.source??'manual'
+    const meter=$('#beat-meter')
+    if(meter){
+      const beats=Number(t.clock.beats)
+      meter.hidden=!Number.isFinite(beats)
+      const beat=Number.isFinite(beats)?Math.floor(beats)%4:-1
+      ;[...meter.children].forEach((node,index)=>node.classList.toggle('on',index===beat))
+    }
     // Safari non mette a fuoco lo slider al tocco: mentre il dito è sul fader il valore resta quello locale.
     const masterActive=document.activeElement===$('#master')||rangePointer!=null&&$('#master:active')!==null
     if(!masterActive)$('#master').value=t.master
