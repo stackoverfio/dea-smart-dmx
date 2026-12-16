@@ -1,11 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cpuUsage, interfaceRole } from '../server/host-monitor.mjs'
+import { cpuUsage, djLinkAdapter, interfaceRole } from '../server/host-monitor.mjs'
 import { djLinkInterfaceOptions } from '../public/djlink-settings.mjs'
 
 test('La telemetria CPU misura la percentuale occupata tra due rilevazioni',()=>{
   assert.equal(cpuUsage({idle:100,total:200},{idle:170,total:300}),30)
   assert.equal(cpuUsage({idle:100,total:200},{idle:100,total:200}),null)
+})
+
+test('La porta Pioneer segue il MAC e non il nome riutilizzato da un altro adattatore',()=>{
+  const mac='c8:3d:fc:11:72:d1'
+  const oldName={name:'eth1',mac:'d0:37:45:26:94:54',eligible:true,addresses:[]}
+  const renamed={name:'eth2',mac,eligible:true,addresses:[]}
+  const link={interface:'eth1',interfaceMac:mac.toUpperCase()}
+  assert.equal(djLinkAdapter(link,[oldName,renamed]),renamed)
+  assert.equal(djLinkAdapter(link,[oldName]),undefined)
+  assert.match(djLinkInterfaceOptions([oldName,renamed],link.interface,link.interfaceMac),/value="eth2" selected/)
 })
 
 test('Pro DJ Link disabilita hotspot, Art-Net e adattatori USB già configurati',()=>{

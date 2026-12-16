@@ -14,7 +14,7 @@ import { importers } from './fixture.mjs'
 import { applyShowAction, capturesLive, guidedPatch, makeGuidedShow } from './shows.mjs'
 import { fixturesFromPlan, planPatch } from './patch.mjs'
 import { updatePatchDefaults } from './patch-defaults.mjs'
-import { HostMonitor } from './host-monitor.mjs'
+import { HostMonitor, djLinkAdapter } from './host-monitor.mjs'
 import { PioneerMidi } from './pioneer-midi.mjs'
 import { OtaController } from './ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
@@ -208,10 +208,11 @@ function replace(c,expected,restore=false) {
   requireThat(expected===revision,'Configurazione modificata in un altro client. Ricaricare prima di salvare.')
   validateConfig(c)
   reserveSmokeShortcut(c)
-  const selected=c.projects[c.active].djLink?.interface
-  const previous=config.projects[config.active].djLink?.interface
-  if(selected&&selected!==previous){
-    const adapter=hostMonitor.reading?.interfaces.find(item=>item.name===selected)
+  const selected=c.projects[c.active].djLink
+  const previous=config.projects[config.active].djLink
+  if((selected?.interface||selected?.interfaceMac)&&
+      (selected.interface!==previous?.interface||selected.interfaceMac!==previous?.interfaceMac)){
+    const adapter=djLinkAdapter(selected,hostMonitor.reading?.interfaces??[])
     requireThat(!adapter||adapter.eligible,'Seleziona un adattatore Ethernet USB dedicato a Pro DJ Link.')
   }
   updateLegacyCatalog(c)

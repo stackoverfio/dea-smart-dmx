@@ -1192,6 +1192,10 @@ const actions={
   },
   'djlink-save':()=>cfgUpdate('Impostazioni Pioneer salvate',(_,p)=>{
     p.djLink=clone(s.djLinkDraft??p.djLink??djLinkDefaults)
+    if(!p.djLink.interfaceMac){
+      const adapter=s.host?.interfaces.find(info=>info.name===p.djLink.interface&&info.eligible)
+      if(adapter?.mac)p.djLink.interfaceMac=adapter.mac
+    }
   }),
   'djlink-report':()=>download('diagnosi-pro-dj-link.json',{
     date:new Date().toISOString(),settings:p().djLink??djLinkDefaults,clock:s.status?.clock,
@@ -1490,7 +1494,16 @@ async function change(el) {
       }
       break
     case 'music':(s.musicDraft??=clone(p().music))[name]=value;break
-    case 'djlink':(s.djLinkDraft??=clone(p().djLink??djLinkDefaults))[name]=name==='player'?Number(value):value;break
+    case 'djlink':{
+      const draft=s.djLinkDraft??=clone(p().djLink??djLinkDefaults)
+      draft[name]=name==='player'?Number(value):value
+      if(name==='interface'){
+        delete draft.interfaceMac
+        const adapter=s.host?.interfaces.find(info=>info.name===value&&info.eligible)
+        if(adapter?.mac)draft.interfaceMac=adapter.mac
+      }
+      break
+    }
     case 'cal':{
       const c=s.cal
       remember(c)

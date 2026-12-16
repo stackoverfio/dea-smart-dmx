@@ -25,11 +25,13 @@ Il ricevitore non si annuncia come player e non risponde alla console. La prepar
    sudo smart-dmx-prepara-djlink enxNOME
    ```
 
+   Per la rete integrata nel cavo USB‑B della XDJ‑XZ usa `sudo smart-dmx-prepara-djlink --usb-console enxNOME`. Questo comando riconosce l’adattatore Pioneer specifico e installa il filtro di sola ricezione prima di riconfigurarlo. La regola per MAC richiama la preparazione dopo il riavvio e a ogni collegamento.
+
 4. Collega il cavo dalla porta **LINK (EXTENSION)** della XDJ-XZ all’adattatore. L’Ethernet integrata del Pi serve il nodo Art-Net e l’hotspot serve il dispositivo di controllo. [Manuale XDJ-XZ, collegamenti](https://www.pioneer-dj.de/wp-content/uploads/2024/02/Pioneer-XDJ-XZ-User-Manual.pdf#page=24)
 
 ## Primo test in simulazione
 
-1. In **Impostazioni → Pioneer → Pro DJ Link passivo**, scegli l’adattatore da **Interfaccia di ascolto**. Le porte riservate ad Art-Net e Wi-Fi e gli adattatori USB con un indirizzo assegnato sono disabilitati. Lascia **Dispositivo** su **Automatico** e premi **Salva ricevitore**. Lascia spento **Usa i BPM ricevuti per Music Sync** durante il primo controllo.
+1. In **Impostazioni → Pioneer → Pro DJ Link passivo**, scegli l’adattatore da **Interfaccia di ascolto**, lascia **Dispositivo** su **Automatico** e premi **Salva Pioneer**. Il salvataggio associa la porta al suo MAC. Lascia spento **Usa i BPM ricevuti per Music Sync** durante il primo controllo.
 2. Sul deck 1 riproduci dalla chiavetta un brano analizzato con rekordbox. Controlla se aumentano i contatori UDP e se compaiono nome, numero dispositivo e BPM effettivi. Sposta il fader del tempo e confronta i valori con il display della console.
 3. Ripeti sul deck 2. In **Automatico**, un canale On Air con un BPM valido ha la priorità. Se più deck sono On Air, rimane selezionato quello già seguito. Alla prima selezione ha la precedenza il Tempo Master tra i deck On Air, poi il numero di deck più basso. Se nessuna sorgente On Air ha un BPM utilizzabile, vale il Tempo Master. Con i soli beat, il ricevitore attende due beat regolari per agganciare una nuova sorgente. In diagnosi, **On Air dal mixer** elenca i canali segnalati dal mixer e **Selezionato** indica il deck che guida il clock. Puoi scegliere un deck preciso per escludere la selezione automatica.
 4. Quando i valori coincidono, attiva **Usa i BPM ricevuti per Music Sync**, salva e verifica la dicitura **DJ LINK** nella barra del BPM. Quando i beat e gli stati con un BPM valido cessano, il controller riprende il clock interno.
@@ -74,7 +76,7 @@ In **Impostazioni → Pioneer → Pro DJ Link attivo** puoi copiare il comando e
 
 Collega la **USB-B posteriore** della XDJ-XZ al Raspberry e lascia i deck in riproduzione da chiavetta. Sulla console abilita **UTILITY → MIXER MIDI MESSAGE → SEND**. Sul Pi, installa `alsa-utils` se `amidi` non è disponibile.
 
-In **Impostazioni → Pioneer → USB MIDI**, seleziona l’ingresso **XDJ-XZ (2) MIDI 1** e premi **Salva MIDI**. Muovi i controlli per vedere le posizioni. Per usare il lettore da terminale, disattiva prima l’ingresso nell’app per liberare la porta ALSA.
+In **Impostazioni → Pioneer → USB MIDI**, seleziona l’ingresso **XDJ-XZ (2) MIDI 1** e premi **Salva Pioneer**. Muovi i controlli per vedere le posizioni. Per usare il lettore da terminale, disattiva prima l’ingresso nell’app per liberare la porta ALSA.
 
 Per far scegliere il deck ai fader, attiva **Scegli il deck dai fader MIDI**. In **Pro DJ Link passivo** lascia **Dispositivo → Automatico** e attiva **Usa i BPM ricevuti per Music Sync**. Muovi CH 1 e CH 2 una volta perché la console invia le posizioni quando cambiano. Il crossfader entra nella stima quando sono state lette la sua posizione e le due assegnazioni A, THRU o B. Durante il mix, con livelli vicini, il clock mantiene il deck già selezionato. Il passaggio richiede beat validi dal deck in ingresso. Se il MIDI è scollegato o le posizioni sono ancora sconosciute, Smart DMX usa la selezione Pro DJ Link. La scelta manuale di un deck ha precedenza.
 

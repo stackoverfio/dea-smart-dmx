@@ -9,7 +9,10 @@ const statusNames={idle:'Scegli un ingresso XDJ‑XZ',missing:'Ingresso selezion
   error:'Ingresso MIDI non disponibile'}
 
 export function pioneerCommand(s){
-  const iface=(s.djLinkDraft??getProject(s).djLink)?.interface??''
+  const link=s.djLinkDraft??getProject(s).djLink
+  const iface=link?.interfaceMac?
+    (s.host?.interfaces??[]).find(info=>info.mac?.toLowerCase()===link.interfaceMac.toLowerCase())?.name??'':
+    link?.interface??''
   const peer=(s.status?.djLink?.devices??[]).find(device=>device.name==='XDJ-XZ')?.ip
   const network=/^169\.254\.(\d{1,3})\.(\d{1,3})$/.exec(peer??'')
   const address=network&&Number(network[1])>=1&&Number(network[1])<=254&&Number(network[2])<=255?peer:'IP_XDJ_XZ'
@@ -31,8 +34,7 @@ function midiPanel(s){
     field('Ingresso MIDI','<select id="pioneer-midi-input" data-field="djlink.midiInput" aria-label="Ingresso MIDI">'+
     midiOptions(s.pioneerMidi?.inputs??[],config.midiInput??'')+'</select>')+
     toggle('djlink.midiClock',config.midiClock===true,'Scegli il deck dai fader MIDI')+
-    '<p class="empty">Usa Music Sync con Dispositivo su Automatico. Muovi CH 1 e CH 2 una volta per leggere le posizioni iniziali.</p>'+
-    '<div class="row">'+button('djlink-save','Salva MIDI',{className:'primary'})+'</div>'+
+    '<p class="empty">Muovi CH 1 e CH 2 una volta per acquisire le posizioni iniziali.</p>'+
     '<p id="pioneer-midi-clock" class="empty"></p>'+
     '<p class="empty" id="pioneer-midi-status" role="status"></p><div id="pioneer-midi-detail"></div>')
 }
@@ -40,18 +42,18 @@ function midiPanel(s){
 export function pioneerSettings(s){
   const section=s.pioneerSection??'passive'
   const content=section==='active'?panel('Pro DJ Link attivo','link',
-    '<p class="empty">Per la prova fuori dallo show, avvia questo comando via SSH. L’annuncio usa l’ID 7 e termina dopo 60 secondi.</p>'+
+    '<p class="empty">Prova da SSH a set fermo. L’annuncio dura 60 secondi e puoi interromperlo con Ctrl+C.</p>'+
     '<div class="pioneer-command"><code id="pioneer-command">'+escape(pioneerCommand(s))+'</code>'+
     button('pioneer-copy','Copia comando',{className:'ghost'})+'</div>'+
-    '<p id="pioneer-active-status" class="empty" role="status"></p>'+
-    '<p class="empty">Controlla se aumentano gli stati UDP 50002. Ctrl+C chiude la prova e ripristina la sola ricezione.</p>'):
+    '<p id="pioneer-active-status" class="empty" role="status"></p>'):
     section==='midi'?midiPanel(s):djLinkSettings(s)
   return '<section class="pioneer-settings"><div class="pioneer-header">'+
     '<img src="/pioneer-dj.svg" width="1152" height="154" alt="Pioneer DJ">'+
     '<span>XDJ‑XZ</span></div>'+
     '<div class="settings-tabs pioneer-tabs" role="group" aria-label="Ingressi Pioneer">'+sections.map(([key,label])=>
     '<button type="button" data-act="pioneer-section" data-value="'+key+'" aria-pressed="'+(key===section)+'">'+label+'</button>').join('')+
-    '</div>'+content+'</section>'
+    '</div><div class="row wrap">'+(section==='active'?'':button('djlink-save','Salva Pioneer',{className:'primary'}))+
+    button('djlink-report','Esporta diagnosi',{className:'ghost'})+'</div>'+content+'</section>'
 }
 
 export function updatePioneerSettings(s){

@@ -5,6 +5,7 @@ import { DjLinkReceiver } from './djlink.mjs'
 import { mixerLevels } from './pioneer-clock.mjs'
 import { WizardTest } from './wizard-output.mjs'
 import { requireThat } from './model.mjs'
+import { djLinkAdapter } from './host-monitor.mjs'
 const engine=new Engine(workerData,performance.now())
 const testPort=name=>{const port=Number(process.env[name]);return Number.isInteger(port)&&port>0?port:undefined}
 const transport=new ArtNet({bindPort:testPort('DMX_ARTNET_TEST_BIND_PORT'),destinationPort:testPort('DMX_ARTNET_TEST_DEST_PORT')})
@@ -12,9 +13,12 @@ const djLink=new DjLinkReceiver()
 let hostInterfaces=[]
 let midi=null
 function configureDjLink(){
-  const selected=hostInterfaces.find(info=>info.name===engine.project.djLink?.interface)
+  const link=engine.project.djLink
+  const selected=djLinkAdapter(link,hostInterfaces)
   djLink.interfaces=hostInterfaces.filter(info=>info.usb&&info.kind==='ethernet').map(info=>info.name)
-  djLink.configure(engine.project.djLink,Boolean(selected&&!selected.eligible))
+  const configured=Boolean(link?.interface||link?.interfaceMac)
+  djLink.configure({interface:selected?.name??link?.interface??''},configured&&!selected?.eligible)
+  if(configured&&!selected)djLink.monitor.state='missing'
 }
 configureDjLink()
 let next=performance.now(), lastStatus=0, timer, ticks=0, measuredAt=next, hz=0, late=0

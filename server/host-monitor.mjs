@@ -40,6 +40,11 @@ export function interfaceRole(info,roles){
   return {role:'available',eligible:true}
 }
 
+export function djLinkAdapter(link,interfaces){
+  if(link?.interfaceMac)return interfaces.find(info=>info.mac?.toLowerCase()===link.interfaceMac.toLowerCase())
+  return interfaces.find(info=>info.name===link?.interface)
+}
+
 async function interfaces(settings){
   let local={}
   try{local=networkInterfaces()}catch{}

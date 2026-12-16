@@ -1,9 +1,10 @@
-import { button, escape, field, getProject, panel, toggle } from './ui.mjs'
+import { escape, field, getProject, panel, toggle } from './ui.mjs'
 import { interfaceLabels } from './host-view.mjs'
 
 export const djLinkDefaults={interface:'',follow:false,player:0,midiInput:'',midiClock:false}
 
-export function djLinkInterfaceOptions(interfaces,selected){
+export function djLinkInterfaceOptions(interfaces,selected,mac){
+  if(mac)selected=interfaces.find(info=>info.mac?.toLowerCase()===mac.toLowerCase())?.name??mac
   const option=(value,label,disabled=false)=>'<option value="'+escape(value)+'"'+(selected===value?' selected':'')+
     (disabled?' disabled':'')+'>'+escape(label)+'</option>'
   return option('','Ricezione disattivata')+interfaces.map(info=>{
@@ -15,8 +16,8 @@ export function djLinkInterfaceOptions(interfaces,selected){
 }
 
 function playerOptions(devices,selected){
-  const players=new Map(Array.from({length:6},(_,i)=>[i+1,'Deck '+(i+1)]))
-  for(const device of devices)players.set(device.player,(device.name||'Dispositivo')+' · '+device.player)
+  const players=new Map([[1,'Deck 1'],[2,'Deck 2']])
+  for(const device of devices)if(device.player>2&&device.player<=6)players.set(device.player,'Deck '+device.player)
   if(selected&&!players.has(selected))players.set(selected,'Dispositivo '+selected)
   return [[0,'Automatico'],...[...players].sort(([a],[b])=>a-b)].map(([id,label])=>
     '<option value="'+id+'"'+(id===selected?' selected':'')+'>'+escape(label)+'</option>').join('')
@@ -27,13 +28,10 @@ export function djLinkSettings(s){
   const devices=s.status?.djLink?.devices??[]
   return panel('Pro DJ Link passivo','link',
     field('Interfaccia di ascolto','<select id="djlink-interfaces" data-field="djlink.interface" aria-label="Interfaccia di ascolto">'+
-      djLinkInterfaceOptions(s.host?.interfaces??[],link.interface)+'</select>')+
-    '<p class="empty">Collega e prepara un adattatore Ethernet USB dedicato. Le porte riservate sono disattivate.</p>'+
+      djLinkInterfaceOptions(s.host?.interfaces??[],link.interface,link.interfaceMac)+'</select>')+
     field('Dispositivo','<select id="djlink-player" data-field="djlink.player" aria-label="Dispositivo Pro DJ Link">'+
       playerOptions(devices,link.player)+'</select>')+
     toggle('djlink.follow',link.follow,'Usa i BPM ricevuti per Music Sync')+
-    '<div class="row wrap">'+button('djlink-save','Salva ricevitore',{className:'primary'})+
-    button('djlink-report','Esporta diagnosi',{className:'ghost'})+'</div>'+
     '<div id="djlink-detail"></div>')
 }
 
@@ -77,7 +75,7 @@ function deviceCard(device,selected){
     '</article>'
 }
 const names={idle:'Scegli un’interfaccia USB e salva per iniziare',unsupported:'Ricezione disponibile sul Raspberry Pi',
-  blocked:'Interfaccia riservata o già configurata per la rete',
+  blocked:'Interfaccia riservata o già configurata per la rete',missing:'Adattatore Pioneer scollegato',
   connecting:'Apertura ricevitore…',error:'Ricevitore non disponibile',listening:'In ascolto'}
 
 function updateSelect(node,options){
@@ -93,7 +91,7 @@ export function updateDjLinkSettings(s){
     const link=s.djLinkDraft??getProject(s).djLink??djLinkDefaults
     const interfaces=s.host?.interfaces??[]
     const player=document.querySelector('#djlink-player')
-    updateSelect(list,djLinkInterfaceOptions(interfaces,link.interface))
+    updateSelect(list,djLinkInterfaceOptions(interfaces,link.interface,link.interfaceMac))
     if(player)updateSelect(player,playerOptions(status?.djLink?.devices??[],link.player))
   }
   if(!detail||!status?.djLink)return

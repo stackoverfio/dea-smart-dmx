@@ -230,6 +230,8 @@ export function validateProject(p, fixtures) {
     const link=p.djLink
     requireThat(link&&typeof link.interface==='string'&&
       (link.interface===''||/^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}$/.test(link.interface))&&
+      (link.interfaceMac===undefined||typeof link.interfaceMac==='string'&&
+        /^(?:[a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}$/.test(link.interfaceMac))&&
       boolean(link.follow)&&integer(link.player,0,254)&&
       (link.midiInput===undefined||typeof link.midiInput==='string'&&link.midiInput.length<=96)&&
       (link.midiClock===undefined||boolean(link.midiClock)),
