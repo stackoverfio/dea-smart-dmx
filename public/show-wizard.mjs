@@ -4,6 +4,8 @@ import { board } from './calibration.mjs'
 
 const steps=['Patch','Calibrazione','Stage','Pad']
 export const blankWizardItem=()=>({profile:'',mode:'',universe:1,count:1})
+/** Teste scelte per la calibrazione del wizard: di default tutte. */
+export const wizardCalIds=s=>s.showWizard.calIds??wizardHeads(s).map(f=>f.id)
 export const wizardHeads=s=>s.showWizard.preview?.patch.filter(f=>getMode(s,f)?.channels.some(c=>c.kind==='pan'||c.kind==='tilt'))??[]
 
 export function showWizardView(s) {
@@ -29,8 +31,22 @@ export function showWizardView(s) {
   }else if(step===1){
     const heads=wizardHeads(s), cal=wizard.cal
     const center=cal?.draft.zones[cal.zone]
-    content=cal?'<section class="xy-panel wizard-calibration">'+
-      field('Testa mobile',select('wizard-head',cal.id,heads.map(f=>[f.id,f.name])))+
+    const ids=new Set(wizardCalIds(s)), chosen=heads.filter(f=>ids.has(f.id))
+    const tile=(act,id,label,pressed,lead=false)=>'<button type="button" class="cal-tile'+(lead?' lead':'')+
+      '" data-act="'+act+'" data-value="'+escape(id)+'" aria-pressed="'+pressed+'">'+icon('live',18)+'<strong>'+escape(label)+'</strong>'+
+      (lead?'<small>Faro guida</small>':'')+'</button>'
+    const groupTile=(id,label,members)=>{
+      const count=members.filter(f=>ids.has(f.id)).length
+      return tile(id?'wizard-cal-group':'wizard-cal-all',id,label,count===0?'false':count===members.length?'true':'mixed')
+    }
+    const groups=(preview?.groups??[]).map(g=>({...g,heads:heads.filter(f=>g.members.includes(f.id))})).filter(g=>g.heads.length)
+    content=cal?'<section class="panel cal-targets"><h2>Fari coinvolti <span>'+chosen.length+' / '+heads.length+'</span></h2>'+
+      '<div class="cal-tiles cal-groups" role="group" aria-label="Gruppi">'+groupTile('','Tutte le teste',heads)+
+      groups.map(g=>groupTile(g.id,g.name,g.heads)).join('')+'</div>'+
+      '<div class="cal-tiles" role="group" aria-label="Fari">'+heads.map(f=>tile('wizard-cal-head',f.id,f.name,String(ids.has(f.id)),cal.id===f.id)).join('')+
+      '</div></section><section class="xy-panel wizard-calibration">'+
+      field('Faro guida',select('wizard-head',cal.id,chosen.map(f=>[f.id,f.name])))+
+      (chosen.length>1?'<p class="empty">Zona e centro valgono per tutti i fari scelti e si adattano ai limiti di ognuno. I limiti massimi si modificano solo sul faro guida.</p>':'')+
       '<div class="two">'+slider('wizard-center-x',center.x,'Centro pan')+slider('wizard-center-y',center.y,'Centro tilt')+'</div>'+
       '<div class="row wrap">'+button('wizard-cal-tool','Zona creativa',{value:'zone',className:'cal-edit'})+
       button('wizard-cal-tool','Limiti massimi',{value:'limits',className:'cal-edit'})+

@@ -1,5 +1,15 @@
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
 
+// Map a point inside the guide's limits to the same relative point inside another head's limits.
+export function transferGroupPoint(source, target, [x,y]) {
+  const map=(value,axis)=>{
+    const min=axis+'min', max=axis+'max', span=source[max]-source[min]
+    const fraction=span>0?(value-source[min])/span:.5
+    return clamp(target[min]+(target[max]-target[min])*fraction,target[min],target[max])
+  }
+  return [map(x,'x'),map(y,'y')]
+}
+
 // Map the guide's entire rectangle into the travel available on each axis.
 export function transferGroupZone(source, target, key) {
   const from=source.zones[key], a=source.limits, b=target.limits
