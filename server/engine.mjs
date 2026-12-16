@@ -565,11 +565,13 @@ export class Engine {
       const colorRank=cr[c.distribution??'Progressive']??0
       const colorIndex=c.distribution==='Sync'?0:colorSpatial?cr.slots?.[c.distribution]??Math.round(colorRank*cr.count):index
       const dimOffset=(dimSpatial?-dimRank:dimRank)*d.spread
-      let dp, minDuty=0
+      let dp, minDuty=0, step=0
       if(d.fx==='Strobe'){
-        const rate=strobeRate(d,clock.bpm,frameHz)
+        const rate=strobeRate(d,clock.bpm,frameHz), perSecond=d.sync?rate*clock.bpm/60:rate
         dp=(d.sync?clock.beats:now/1000)*rate+dimOffset
-        minDuty=(d.sync?rate*clock.bpm/60:rate)/frameHz
+        // Almeno due frame accesi: un solo frame da 25 ms si perde facilmente tra nodo e dimmer dei fari.
+        minDuty=Math.min(.5,2*perSecond/frameHz)
+        step=perSecond*dt
       } else dp=this.oscillator(f,'dim',d,clock.beats,dt)+dimOffset
       const cp=this.oscillator(f,'color',c,clock.beats,dt)
       const calibration=this.calibration?.id===f.id?this.calibration:null
@@ -582,7 +584,7 @@ export class Engine {
         dedicatedColors[c.emitter]:null
       let rgb=groupRgb??dedicated?.rgb??colorAt(c,cp,colorSpatial?-colorRank:colorRank,colorIndex)
       let components=dedicated?.components??[...rgb,...(groupRgb?[0,0,0]:[c.white,c.amber,c.uv])]
-      let intensity=dimmerAt(d,dp,dimSpatial?dr.slots?.[d.distribution]??Math.round(dimRank*dr.count):index,minDuty)
+      let intensity=dimmerAt(d,dp,dimSpatial?dr.slots?.[d.distribution]??Math.round(dimRank*dr.count):index,minDuty,step)
       const old=fade?.from.get(f.id)
       if(old && fraction<1){
         const affects=key=>{

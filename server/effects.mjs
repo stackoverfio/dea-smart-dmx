@@ -37,8 +37,10 @@ export function strobeRate(d,bpm,frameHz) {
   while(rate*bpm/60>limit+1e-9)rate/=2
   return rate
 }
-// minDuty: frazione di ciclo pari a un frame, perché nessun lampo cada tra due frame.
-export function dimmerAt(d,p,index,minDuty=0) {
+// minDuty: durata minima del lampo in frazione di ciclo. step: cicli trascorsi dal frame precedente.
+// Se l'inizio di un ciclo cade tra due frame il lampo si accende comunque: con frame irregolari
+// (timer del Pi) un lampo breve non viene mai saltato.
+export function dimmerAt(d,p,index,minDuty=0,step=0) {
   if(d.fx==='Off')return 0
   const sine=.5-.5*Math.cos(p*Math.PI*2), fraction=unit(p)
   let value
@@ -46,7 +48,7 @@ export function dimmerAt(d,p,index,minDuty=0) {
     case 'Pulse': value=Math.pow(sine,1/d.fade); break
     case 'Beat Pulse': value=Math.pow(1-fraction,1/d.fade); break
     case 'Chase': value=clamp((d.fade-fraction)/d.fade); break
-    case 'Strobe': value=Number(fraction<clamp(d.fade,minDuty,1-minDuty)); break
+    case 'Strobe': value=Number(fraction<clamp(d.fade,minDuty,1-minDuty)||fraction<Math.min(step,.5)); break
     case 'Sparkle': value=hash(Math.floor(p*4)+index*113)>.82 ? 1-unit(p*4) : 0; break
     case 'Alternating': value=Number(unit((Math.floor(p)+index)/2)<.5); break
     case 'Random': value=mix(hash(Math.floor(p)+index),hash(Math.ceil(p)+index),ease(fraction)); break

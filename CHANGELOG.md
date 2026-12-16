@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Strobo dimmer più regolare: ogni lampo resta acceso almeno due frame e non viene mai saltato quando i frame Art-Net arrivano irregolari.
+
 ## 0.3.0-beta.1
 
 Beta: versione di collaudo, pubblicata come pre-release.
