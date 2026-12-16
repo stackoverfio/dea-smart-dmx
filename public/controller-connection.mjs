@@ -38,16 +38,17 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
     if(title)title.textContent=state.connected?'Connessione persa':'Connessione al controller'
     if(overlay instanceof HTMLDialogElement&&!overlay.open)overlay.showModal()
   }
-  function closeSocket(){
+  function closeSocket(why=''){
     const current=socket
     socket=null
     if(!current)return
+    if(current.readyState<=WebSocket.OPEN)report('ws_close_local',why+' · stato '+current.readyState)
     current.onmessage=current.onclose=null
     if(current.readyState<=WebSocket.OPEN)current.close()
   }
   function pause(){
     clearTimeout(retryTimer)
-    closeSocket()
+    closeSocket('pausa')
     state.client=null
     state.online=false
     updateOverlay()
@@ -55,7 +56,7 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   function lost(current){
     if(current!==socket)return
     if(document.hidden){pause();return}
-    closeSocket()
+    closeSocket('persa')
     state.client=null
     state.online=false
     onDisconnect()
@@ -63,7 +64,7 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   }
   function start(){
     clearTimeout(retryTimer)
-    closeSocket()
+    closeSocket('nuovo avvio')
     const protocol=location.protocol==='https:'?'wss:':'ws:'
     const current=new WebSocket(protocol+'//'+location.host+'/ws')
     const opened=Date.now()
@@ -115,6 +116,13 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   function checkSocket(){
     if(!socket||!state.config||document.hidden)return
     const silence=Date.now()-lastMessage
+    // Safari 26 (bug WebKit 308073): un WebSocket verso la LAN può restare in CONNECTING per sempre
+    // finché la pagina non viene ricaricata. Dopo 8 s si ricarica, al massimo una volta ogni 30 s.
+    if(socket.readyState===WebSocket.CONNECTING&&silence>8000&&reloadAllowed()){
+      report('ws_stuck_reload','silenzio '+silence+' ms')
+      location.reload()
+      return
+    }
     if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000){
       report('ws_silence','stato '+socket.readyState+', silenzio '+silence+' ms')
       lost(socket)
@@ -124,6 +132,14 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
     if(!socket){resume();return}
     lastMessage=Math.min(lastMessage,Date.now()-9000)
     checkSocket()
+  }
+  function reloadAllowed(){
+    try{
+      const last=Number(sessionStorage.getItem('smart-dmx-ws-reload'))||0
+      if(Date.now()-last<30000)return false
+      sessionStorage.setItem('smart-dmx-ws-reload',String(Date.now()))
+      return true
+    }catch{return false}
   }
   function send(message){
     if(socket?.readyState===WebSocket.OPEN)socket.send(message)
