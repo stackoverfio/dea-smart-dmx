@@ -46,8 +46,10 @@ small{color:var(--muted)}
 .brand-name span{font-size:.77em;letter-spacing:.085em}
 .login .brand,.boot .brand{gap:12px;font-size:20px}
 .login .brand-mark,.boot .brand-mark{width:50px;height:50px}
-.sidebar .brand{margin:0 0 31px 4px}
-.sidebar nav{display:grid;gap:5px;overflow:auto}
+.sidebar .brand{margin:0 0 12px 4px}
+.sidebar nav{display:grid;gap:2px;overflow:auto}
+.nav-group{margin:5px 0 1px 11px;font-size:9px;line-height:1;font-weight:780;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.sidebar-collapsed .nav-group{margin:6px 8px;height:1px;overflow:hidden;color:transparent;background:var(--stroke)}
 .sidebar nav a{position:relative;display:flex;align-items:center;gap:11px;color:var(--muted);padding:0 11px;min-height:44px;border:1px solid transparent;border-radius:8px;font-size:13px;font-weight:650;white-space:nowrap}
 .sidebar nav a:hover{background:#242932;color:var(--text)}
 .sidebar nav a.current{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-border)}
@@ -323,6 +325,7 @@ dd{margin:0;font-variant-numeric:tabular-nums}
   .sidebar{padding:10px 5px}
   .sidebar .brand{margin:6px auto 20px}
   .sidebar .brand>div,.sidebar nav span,.nav-new-tab{display:none}
+  .nav-group{margin:6px 8px;height:1px;overflow:hidden;color:transparent;background:var(--stroke)}
   .sidebar-artnet{grid-template-columns:1fr;justify-items:center;gap:2px;padding:3px 1px}
   .sidebar-artnet-label{display:none}
   .sidebar nav a{justify-content:center;padding:0}
@@ -346,6 +349,7 @@ dd{margin:0;font-variant-numeric:tabular-nums}
   .top-health small{font-size:8px}
   .top-health svg{width:9px;height:9px}
   .sidebar nav{display:flex;overflow:auto;padding-bottom:2px;gap:3px}
+  .nav-group{display:none}
   .sidebar nav a{min-width:54px;min-height:44px;display:grid;gap:2px;justify-items:center;align-content:center;padding:0 4px;flex:0 0 auto}
   .sidebar nav svg{width:15px;height:15px}
   .sidebar nav span{display:block;font-size:8px}

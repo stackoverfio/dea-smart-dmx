@@ -22,11 +22,12 @@ import { api, controllerConnection, report } from './controller-connection.mjs'
 addEventListener('error',event=>report('error',(event.error?.stack??event.message)+' @ '+event.filename+':'+event.lineno))
 addEventListener('unhandledrejection',event=>report('rejection',event.reason?.stack??event.reason))
 
+// Navigazione a gruppi: Live, Show, Setup, Sistema. Il titolo del gruppo compare prima della sua prima voce.
 const navigation=[
-  ['live2','Live','grid'],['live','Manuale','live'],['livesim','LiveSim','beam'],['patch','Patch','patch'],
-  ['calibration','Calibrazione','target'],['stage','Stage','stage'],['smart','Smart Show','smart'],
-  ['presets','Preset','presets'],['fixtures','Fixture','fixture'],['settings','Impostazioni','settings'],['simulator','Monitor DMX','sim'],
-  ['pi','Raspberry Pi','activity']
+  ['live2','Live','grid',''],['live','Manuale','live',''],['livesim','LiveSim','beam',''],
+  ['smart','Smart Show','smart','Show'],['presets','Preset','presets','Show'],['stage','Stage','stage','Show'],
+  ['patch','Patch','patch','Setup'],['calibration','Calibrazione','target','Setup'],['fixtures','Fixture','fixture','Setup'],
+  ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
 ]
 const views={live:liveView,live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,smart:smartView,
   presets:presetView,settings:settingsView,simulator:simulatorView,pi:hostView}
@@ -272,11 +273,12 @@ function render() {
   const menuOpen=$('#show-menu')?.hasAttribute('open')??false
   app.innerHTML='<div class="shell'+(s.sidebarCollapsed?' sidebar-collapsed':'')+'"><aside id="app-navigation" class="sidebar">'+
     '<a class="brand" href="#live2" aria-label="'+brandName+'">'+brandContent+'</a><nav aria-label="Navigazione">'+
-    navigation.map(([route,label,ico])=>{
+    navigation.map(([route,label,ico,group],index)=>{
       const current=s.page===route
       const newTab=route==='livesim'&&!current
       const attrs=current?' class="current" aria-current="page"':newTab?' target="_blank" rel="noopener" title="Apri LiveSim in una nuova scheda"':''
-      return '<a href="#'+route+'" aria-label="'+e(label)+'"'+attrs+'>'+icon(ico)+'<span>'+label+'</span>'+
+      const heading=group&&group!==navigation[index-1][3]?'<p class="nav-group">'+group+'</p>':''
+      return heading+'<a href="#'+route+'" aria-label="'+e(label)+'"'+attrs+'>'+icon(ico)+'<span>'+label+'</span>'+
         (newTab?'<i class="nav-new-tab">'+icon('external',12)+'</i>':'')+'</a>'
     }).join('')+'</nav><div class="sidebar-footer">'+showMenu(s,menuOpen)+
     '<button type="button" class="sidebar-artnet" data-act="artnet-toggle" role="switch"'+
