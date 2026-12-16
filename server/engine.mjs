@@ -99,6 +99,8 @@ export class Engine {
     const lights=this.patch.filter(f=>f.channels.some(isOptical))
     this.ranks=rankFixtures(lights)
     this.groupRanks=new Map(this.project.groups.map(g=>[g.id,rankFixtures(lights.filter(f=>g.members.includes(f.id)))]))
+    this.lights=lights
+    this.spanRanks=new Map()
     for(const g of this.overrides.keys()) if(g!=='all' && !this.groupRanks.has(g)) this.overrides.delete(g)
     for(const key of this.phases.keys()) if(!ids.has(key.split('/')[0])) this.phases.delete(key)
     if(this.groupColor){
@@ -185,6 +187,17 @@ export class Engine {
     this.transition(now,duration,false,scopes)
     this.activePads.set(pad.slot,{pad,until:now+duration,press,layers,scopes,duration})
   }
+  // Effetto dato a più gruppi insieme: i fari dei gruppi vengono ordinati come un unico insieme sul palco.
+  rankSpan(span){
+    const groups=span.filter(id=>this.groupRanks.has(id))
+    if(groups.length<2)return null
+    const key=groups.join('|')
+    if(!this.spanRanks.has(key)){
+      const members=new Set(this.project.groups.filter(g=>groups.includes(g.id)).flatMap(g=>g.members))
+      this.spanRanks.set(key,rankFixtures(this.lights.filter(f=>members.has(f.id))))
+    }
+    return this.spanRanks.get(key)
+  }
   padLayers(includeFlash=true){
     if(!this.activePads.size)return this.overrides
     const merged=new Map(this.overrides)
@@ -215,7 +228,7 @@ export class Engine {
       version:1,base:this.base,smart:this.smart,master:this.master,
       clock:{bpm:clock.bpm,source:clock.source==='simulation'?'simulation':'manual'},
       overrides:[...(includePads?this.padLayers(false):this.overrides)].map(([group,layers])=>[group,Object.fromEntries(
-        Object.entries(layers).map(([key,{value,order}])=>[key,{value,order}])
+        Object.entries(layers).map(([key,{value,order,span}])=>[key,{value,order,...(span&&{span})}])
       )]),levels:[...this.levels],groupColor:this.groupColor
     })}
   }
@@ -305,7 +318,9 @@ export class Engine {
           this.base=proposed
           for(const [g,o] of this.overrides) if(g!=='all') delete o[c.key]
         }
-        for(const g of scopes) this.overrides.set(g,{...this.overrides.get(g),[c.key]:{value:c.value,order:++this.revision}})
+        const order=++this.revision
+        const span=scopes.length>1&&!scopes.includes('all')?scopes.toSorted():undefined
+        for(const g of scopes) this.overrides.set(g,{...this.overrides.get(g),[c.key]:{value:c.value,order,...(span&&{span})}})
         break
       }
       case 'clearOverrides':
@@ -533,7 +548,8 @@ export class Engine {
         for(const g of groups){
           const option=overrides.get(g)?.[key]
           if(option && (!winner || option.order>winner.order)){
-            winner=option; rank=this.groupRanks.get(g)?.get(f.id)??ranks
+            winner=option
+            rank=(option.span&&this.rankSpan(option.span)?.get(f.id))??this.groupRanks.get(g)?.get(f.id)??ranks
           }
         }
         return [winner?.value??auto[key]??this.base[key],rank]
@@ -544,7 +560,7 @@ export class Engine {
       const dimSpatial=isSpatialOrder(d.distribution), colorSpatial=isSpatialOrder(c.distribution)
       const dimRank=dr[d.distribution]??0
       const colorRank=cr[c.distribution??'Progressive']??0
-      const colorIndex=c.distribution==='Sync'?0:colorSpatial?Math.round(colorRank*cr.count):index
+      const colorIndex=c.distribution==='Sync'?0:colorSpatial?cr.slots?.[c.distribution]??Math.round(colorRank*cr.count):index
       const dimOffset=(dimSpatial?-dimRank:dimRank)*d.spread
       let dp, minDuty=0
       if(d.fx==='Strobe'){
@@ -563,7 +579,7 @@ export class Engine {
         dedicatedColors[c.emitter]:null
       let rgb=groupRgb??dedicated?.rgb??colorAt(c,cp,colorSpatial?-colorRank:colorRank,colorIndex)
       let components=dedicated?.components??[...rgb,...(groupRgb?[0,0,0]:[c.white,c.amber,c.uv])]
-      let intensity=dimmerAt(d,dp,dimSpatial?Math.round(dimRank*dr.count):index,minDuty)
+      let intensity=dimmerAt(d,dp,dimSpatial?dr.slots?.[d.distribution]??Math.round(dimRank*dr.count):index,minDuty)
       const old=fade?.from.get(f.id)
       if(old && fraction<1){
         const affects=key=>{

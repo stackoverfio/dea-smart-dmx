@@ -188,7 +188,8 @@ export function validateShowState(s,zones) {
   for(const [id,entries] of s.overrides) {
     requireThat(slug(id) && entries && Object.keys(entries).length<=4,'Override salvato non valido')
     for(const [k,item] of Object.entries(entries)){
-      requireThat(['move','color','dim','optics'].includes(k) && integer(item.order,0,Number.MAX_SAFE_INTEGER),
+      requireThat(['move','color','dim','optics'].includes(k) && integer(item.order,0,Number.MAX_SAFE_INTEGER)
+        && (item.span===undefined || array(item.span,64) && item.span.length>1 && item.span.every(slug)),
         'Ordine dei layer salvati non valido')
       largest=Math.max(largest,item.order)
       validateLayer({...s.base,[k]:item.value},zones)
