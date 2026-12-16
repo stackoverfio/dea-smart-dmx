@@ -1,5 +1,5 @@
-import { clamp, isGenericSmoke, isOptical, lookup, requireThat, number, integer, validateLayer, validateSmart, validateShowState, SMOKE_UNLIMITED_MAX } from './model.mjs'
-import { BeatClock, colorAt, colorHex, dimmerAt, procedural, blend } from './effects.mjs'
+import { clamp, isGenericSmoke, isOptical, lookup, requireThat, number, integer, validateLayer, validateSmart, validateShowState, upgradeLegacy, SMOKE_UNLIMITED_MAX } from './model.mjs'
+import { BeatClock, colorAt, colorHex, dimmerAt, procedural, blend, strobeRate } from './effects.mjs'
 import { effectPosition, isSpatialOrder, rankFixtures, slew, ease } from './movement.mjs'
 import { renderFixture } from './fixture.mjs'
 import { groupColorPair, validateGroupColor } from './group-color.mjs'
@@ -225,6 +225,7 @@ export class Engine {
         .map(([slot,state])=>({slot,duration:state.duration,layers:[...state.layers]}))}
   }
   restoreRecovery(saved,now) {
+    upgradeLegacy(saved)
     requireThat(saved.projectId===this.projectId&&typeof saved.live==='boolean'&&typeof saved.blackout==='boolean'&&
       ['live','live2'].includes(saved.view)&&Array.isArray(saved.pads),'Ripristino show non valido')
     validateShowState(saved.showState,this.project.zones)
@@ -434,7 +435,7 @@ export class Engine {
       case 'strobe':
         if(c.value===false) { if(this[c.type]?.client===client) this[c.type]=null; break }
         checkGroups()
-        requireThat(!this.blackout && client && (c.type!=='strobe'||p.settings.strobeEnabled),'Funzione non disponibile')
+        requireThat(!this.blackout && client,'Funzione non disponibile')
         // Il flash resta acceso finché il tasto è premuto (lease rinnovato); lo strobe ha anche un tetto di 2 s.
         this[c.type]={client,scopes,deadline:c.type==='flash'?Infinity:now+2000,lease:now+650}
         break
@@ -497,6 +498,7 @@ export class Engine {
       }
     }
     const clock=this.clock.state(now)
+    const frameHz=this.project.settings.rate
     const pending=this.pendingPad
     if(pending && clock.beats>=pending.at){
       this.pendingPad=null
@@ -543,7 +545,13 @@ export class Engine {
       const dimRank=dr[d.distribution]??0
       const colorRank=cr[c.distribution??'Progressive']??0
       const colorIndex=c.distribution==='Sync'?0:colorSpatial?Math.round(colorRank*cr.count):index
-      const dp=this.oscillator(f,'dim',d,clock.beats,dt)+(dimSpatial?-dimRank:dimRank)*d.spread
+      const dimOffset=(dimSpatial?-dimRank:dimRank)*d.spread
+      let dp, minDuty=0
+      if(d.fx==='Strobe'){
+        const rate=strobeRate(d,clock.bpm,frameHz)
+        dp=(d.sync?clock.beats:now/1000)*rate+dimOffset
+        minDuty=(d.sync?rate*clock.bpm/60:rate)/frameHz
+      } else dp=this.oscillator(f,'dim',d,clock.beats,dt)+dimOffset
       const cp=this.oscillator(f,'color',c,clock.beats,dt)
       const calibration=this.calibration?.id===f.id?this.calibration:null
       const isTest=!calibration&&this.preview?.id===f.id
@@ -555,7 +563,7 @@ export class Engine {
         dedicatedColors[c.emitter]:null
       let rgb=groupRgb??dedicated?.rgb??colorAt(c,cp,colorSpatial?-colorRank:colorRank,colorIndex)
       let components=dedicated?.components??[...rgb,...(groupRgb?[0,0,0]:[c.white,c.amber,c.uv])]
-      let intensity=dimmerAt(d,dp,dimSpatial?Math.round(dimRank*dr.count):index)
+      let intensity=dimmerAt(d,dp,dimSpatial?Math.round(dimRank*dr.count):index,minDuty)
       const old=fade?.from.get(f.id)
       if(old && fraction<1){
         const affects=key=>{
@@ -565,7 +573,7 @@ export class Engine {
         }
         if(!fade.onlyColor){
           if(!isTest&&affects('move'))position=interpolate(old.position,position,fraction)
-          if(d.fx!=='Off'&&affects('dim'))intensity=old.intensity+(intensity-old.intensity)*fraction
+          if(d.fx!=='Off'&&d.fx!=='Strobe'&&affects('dim'))intensity=old.intensity+(intensity-old.intensity)*fraction
         }
         if(affects('color')&&!(groupRgb&&fade.padScopes)){
           rgb=blend(old.rgb,rgb,fraction)

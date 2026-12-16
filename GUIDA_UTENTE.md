@@ -133,6 +133,10 @@ Sotto i pad:
 
 **Colori dell’effetto.** Scegli un effetto (per esempio **Sequenza**) e tocca i campioni della palette per includerli o toglierli. Tieni premuto un campione per modificarlo. **Bianco LED**, **Ambra LED** e **UV** compaiono se il gruppo ha quei canali.
 
+**Effetti dimmer.** Fisso, Impulso, Beat Pulse, Sequenza, Strobo, Scintille, Alternato e Casuale. Il cursore della forma cambia nome con l’effetto: Morbidezza, Coda, Larghezza o Durata lampo. Lo Strobo fa lampi secchi a tempo, al massimo 12 al secondo, sincronizzati su tutti i fari.
+
+**Transizione effetti.** Sotto il dimmer di gruppo regola quanto dura la dissolvenza quando cambi effetto, da 0 a 3 secondi. Lo Strobo parte sempre senza dissolvenza.
+
 **Music Sync.** Scegli la battuta dai tasti in riga e attiva **Music Sync** per legare gli effetti al tempo.
 
 ## 9. Manuale: controllo diretto

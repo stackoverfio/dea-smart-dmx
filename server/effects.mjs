@@ -1,4 +1,4 @@
-import { clamp, layer, profiles } from './model.mjs'
+import { clamp, layer, profiles, STROBE_MAX_HZ } from './model.mjs'
 import { mix, unit, ease, hash } from './movement.mjs'
 import { paletteEffects, effectColorSlots } from '../public/color-palette.mjs'
 export const decodeColor = hex => [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
@@ -26,7 +26,19 @@ export function colorAt(c,p,rank,index) {
     default: return decodeColor(c.palette[c.solidIndex??0]??c.palette[0])
   }
 }
-export function dimmerAt(d,p,index) {
+// Lampi al secondo consentiti: tetto di sicurezza e almeno tre frame Art-Net per lampo (acceso + spento visibili).
+export const strobeLimit = frameHz => Math.min(STROBE_MAX_HZ,frameHz/3)
+// Velocità dello strobo in cicli per beat (a tempo) o al secondo. A tempo dimezza finché rientra nel limite,
+// così i lampi restano agganciati al beat.
+export function strobeRate(d,bpm,frameHz) {
+  const limit=strobeLimit(frameHz)
+  let rate=d.speed*d.division
+  if(!d.sync)return Math.min(rate,limit)
+  while(rate*bpm/60>limit+1e-9)rate/=2
+  return rate
+}
+// minDuty: frazione di ciclo pari a un frame, perché nessun lampo cada tra due frame.
+export function dimmerAt(d,p,index,minDuty=0) {
   if(d.fx==='Off')return 0
   const sine=.5-.5*Math.cos(p*Math.PI*2), fraction=unit(p)
   let value
@@ -34,10 +46,8 @@ export function dimmerAt(d,p,index) {
     case 'Pulse': value=Math.pow(sine,1/d.fade); break
     case 'Beat Pulse': value=Math.pow(1-fraction,1/d.fade); break
     case 'Chase': value=clamp((d.fade-fraction)/d.fade); break
-    case 'Bounce': value=1-2*Math.abs(fraction-.5); break
-    case 'Wave': value=sine; break
+    case 'Strobe': value=Number(fraction<clamp(d.fade,minDuty,1-minDuty)); break
     case 'Sparkle': value=hash(Math.floor(p*4)+index*113)>.82 ? 1-unit(p*4) : 0; break
-    case 'Fade': value=ease(sine); break
     case 'Alternating': value=Number(unit((Math.floor(p)+index)/2)<.5); break
     case 'Random': value=mix(hash(Math.floor(p)+index),hash(Math.ceil(p)+index),ease(fraction)); break
     default: value=1
@@ -95,8 +105,8 @@ export function procedural(s,beat,fallback) {
     zone:s.locks.includes('zone')?fallback.move.zone:s.zones[epoch%s.zones.length]}
   l.color={...l.color,fx:pool(s.color>.45?['Solid','Alternating','Color Wave','Fade']:['Solid'],'Solid'),
     speed:.25+s.color*.7,palette:s.palette,solidIndex:0}
-  l.dim={...l.dim,fx:pool(e>.45?['Beat Pulse','Chase','Pulse','Wave']:['Solid','Fade'],'Solid'),
-    min:.1, max:.18+.82*s.dimmer*e,speed:.5+e}
+  l.dim={...l.dim,fx:pool(e>.45?['Beat Pulse','Chase','Pulse']:['Solid','Pulse'],'Solid'),
+    min:.1, max:.18+.82*s.dimmer*e,speed:.5+e,fade:e>.45?l.dim.fade:1}
   for(const key of ['move','color','dim']) if(s.locks.includes(key)) l[key]=fallback[key]
   return l
 }
