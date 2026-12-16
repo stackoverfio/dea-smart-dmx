@@ -35,8 +35,8 @@ test('Il patch genera gruppi protetti per modalità e preset dimmer riutilizzabi
   const presets=p.presets.filter(v=>v.group===moving.id)
   const [on,strobe,wave]=presets
   assert.deepEqual([on.layer.dim.fx,on.layer.dim.min,on.layer.dim.max],['Solid',1,1])
-  assert.deepEqual([strobe.layer.dim.fx,strobe.layer.dim.sync,strobe.fade],['Pulse',true,0])
-  assert.deepEqual([wave.layer.dim.fx,wave.layer.dim.sync],['Wave',true])
+  assert.deepEqual([strobe.layer.dim.fx,strobe.layer.dim.sync,strobe.fade],['Strobe',true,0])
+  assert.deepEqual([wave.layer.dim.fx,wave.layer.dim.sync],['Pulse',true])
   assert.ok(presets.every(v=>v.automatic&&v.keys.length===1&&v.keys[0]==='dim'))
   p.base.dim.fx='Off'
   const engine=new Engine(rig,0)

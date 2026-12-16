@@ -114,6 +114,8 @@ In **Stage** trascina i fari nella posizione reale e premi **Salva posizioni**. 
 
 Le posizioni servono agli effetti spaziali: in **Ordine dei fari** scegli se colore e dimmer scorrono da sinistra a destra, dal fondo al fronte e così via. **Ordine nel patch** usa invece la sequenza del patch. LiveSim usa le stesse posizioni.
 
+Il palco è una griglia di 12 colonne per 8 righe, e i fari nello stesso quadrato contano come un solo punto. Gli ordini da sinistra a destra, da destra a sinistra, dal centro e dall’esterno lavorano **dentro ogni riga**: il faro più a sinistra di ogni riga parte insieme agli altri primi, e tutte le righe girano in parallelo. Gli ordini davanti/dietro fanno un passo per riga. Se selezioni più gruppi e scegli un effetto, i fari di tutti quei gruppi si distribuiscono insieme, come un unico gruppo.
+
 ## 8. Live: suonare le luci con i pad
 
 Live è la pagina per la serata: due banchi da 16 pad, con l’area **In onda** che mostra cosa sta andando.
@@ -132,6 +134,10 @@ Sotto i pad:
 - **Combo A/B** fa giocare i colori fra due gruppi: due colori fissi, scambio a tempo o dissolvenza incrociata. Si configura con **Tutte le luci** selezionato. **Ferma** ripristina i colori precedenti.
 
 **Colori dell’effetto.** Scegli un effetto (per esempio **Sequenza**) e tocca i campioni della palette per includerli o toglierli. Tieni premuto un campione per modificarlo. **Bianco LED**, **Ambra LED** e **UV** compaiono se il gruppo ha quei canali.
+
+**Effetti dimmer.** Fisso, Impulso, Beat Pulse, Sequenza, Strobo, Scintille, Alternato e Casuale. Il cursore della forma cambia nome con l’effetto: Morbidezza, Coda, Larghezza o Durata lampo. Lo Strobo fa lampi secchi a tempo, al massimo 12 al secondo, sincronizzati su tutti i fari.
+
+**Transizione effetti.** Sotto il dimmer di gruppo regola quanto dura la dissolvenza quando cambi effetto, da 0 a 3 secondi. Lo Strobo parte sempre senza dissolvenza.
 
 **Music Sync.** Scegli la battuta dai tasti in riga e attiva **Music Sync** per legare gli effetti al tempo.
 

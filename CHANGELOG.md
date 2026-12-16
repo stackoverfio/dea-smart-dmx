@@ -2,6 +2,15 @@
 
 ## Non rilasciato
 
+- Gli ordini spaziali di movimento, colore e dimmer seguono le righe della griglia del palco (12 × 8). Da sinistra a destra, dal centro e dall’esterno si distribuiscono dentro ogni riga, con le righe in parallelo. Davanti/dietro fa un passo per riga. I fari nella stessa cella contano come un solo punto.
+- Un effetto dato a più gruppi insieme si distribuisce su tutti i loro fari come un unico gruppo, anche dopo il ripristino dello show.
+
+- Nuovo effetto dimmer **Strobo**: lampi secchi dal minimo al massimo, senza dissolvenza, con durata del lampo regolabile. La fase viene dal clock del beat, quindi fari di tipo diverso scattano nello stesso frame anche se sono entrati nell’effetto in momenti diversi. Limite di 12 lampi al secondo (sedicesime fino a 180 BPM): oltre, la velocità si dimezza restando a tempo. Ogni lampo dura almeno un frame Art-Net.
+- Tolti gli effetti dimmer Wave, Fade e Bounce, varianti di Impulso. Show, preset e backup che li usano si aprono convertiti in Impulso con morbidezza al massimo.
+- Il cursore della forma del dimmer compare solo dove serve, con un nome per effetto: Morbidezza (Impulso), Coda (Beat Pulse), Larghezza (Sequenza), Durata lampo (Strobo).
+- Nuovo cursore **Transizione effetti** in Live (da 0 a 3 s, salvato sul dispositivo) per la dissolvenza al cambio effetto.
+- Tolto l’interruttore “Abilita comando strobe manuale” dalle Impostazioni: il tasto Strobe è disponibile quando i fari hanno un canale strobe. Resta il limite strobe.
+- Il preset automatico “Strobo” usa il nuovo effetto (sedicesime a tempo).
 - Aggiornamento del Raspberry da file in Impostazioni → Aggiornamenti: si sceglie l’installer (e il suo .sha256) dal PC o dall’iPad, l’app verifica impronta, contenuto e versione, mostra l’avanzamento e installa con backup e ripristino automatico. Non servono SSH né sudo.
 - Canale aggiornamenti **Stabile / Beta** in Impostazioni → Aggiornamenti. Stabile (predefinito) propone solo le versioni collaudate; Beta anche le pre-release pubblicate su GitHub. Le versioni beta (`0.3.0-beta.1`) sono riconosciute anche nell’aggiornamento da file.
 

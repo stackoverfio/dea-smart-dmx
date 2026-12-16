@@ -3,8 +3,8 @@ import { isOptical, layer, lookup } from './model.mjs'
 const groupNames={moving:'Teste mobili',fixed:'Fari fissi'}
 const dimmerPresets=[
   {key:'on',label:'On',settings:{fx:'Solid',min:1,max:1,sync:false,distribution:'Sync'}},
-  {key:'strobe',label:'Strobo',settings:{fx:'Pulse',sync:true,fade:.08,distribution:'Sync',spread:0}},
-  {key:'wave',label:'Gioco dimmer',settings:{fx:'Wave',sync:true,distribution:'Left to Right'}}
+  {key:'strobe',label:'Strobo',settings:{fx:'Strobe',sync:true,speed:4,division:1,fade:.3,distribution:'Sync',spread:0}},
+  {key:'wave',label:'Gioco dimmer',settings:{fx:'Pulse',sync:true,fade:1,distribution:'Left to Right'}}
 ]
 
 function availableId(items,base,preferred=base){
