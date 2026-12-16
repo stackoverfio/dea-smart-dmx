@@ -180,7 +180,12 @@ export function updateLive(s) {
   const cooldown=Math.ceil(t.cooldown/1000)
   if(momentary)momentary.textContent=t.smoke?'Fumo attivo':cooldown>0?'Fumo in raffreddamento · '+cooldown+' s':'Tieni premuto per l’attivazione.'
   const smokeLabel=document.querySelector('#top-smoke-label')
-  if(smokeLabel)smokeLabel.textContent=!t.smoke&&cooldown>0?'Fumo · '+cooldown+' s':'Fumo'
+  // Il testo resta sempre "Fumo": attivo = verde, raffreddamento = attenuato con i secondi nel suggerimento.
+  const smokeTop=smokeLabel?.closest('button')
+  if(smokeTop){
+    smokeTop.classList.toggle('cooling',!t.smoke&&cooldown>0)
+    smokeTop.title=t.smoke?'Fumo attivo':cooldown>0?'Fumo in raffreddamento · '+cooldown+' s':'Tenere premuto per il fumo'
+  }
   const stro=document.querySelector('[data-act=hold][data-value=strobe]')
   if(stro instanceof HTMLButtonElement)stro.disabled=t.blackout||!s.client||
     !getProject(s).patch.filter(f=>s.groups.includes('all')||getProject(s).groups.some(g=>s.groups.includes(g.id)&&g.members.includes(f.id)))
