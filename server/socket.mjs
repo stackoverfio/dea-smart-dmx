@@ -23,15 +23,19 @@ export function upgrade(req,socket,head,onClose,onMessage) {
   let buffer=Buffer.alloc(0)
   let lastPong=Date.now()
   let latest=null
+  // Motivo della chiusura, per la diagnostica nel journal.
+  let reason=''
+  const why=text=>{if(!reason)reason=text}
   const send=(op,data,droppable=false)=>{
     if(socket.destroyed)return
     // Lo stato si rigenera ogni 90 ms: se il client non sta smaltendo i dati (Wi-Fi lento o connessione
     // morta) non se ne accodano altri, così una connessione vecchia non occupa la radio.
     if(droppable&&socket.writableLength>=32_000)return
     if(socket.writableLength<512_000)socket.write(frame(op,data))
-    else socket.destroy()
+    else{why('coda piena');socket.destroy()}
   }
   const close=(code=1000)=>{
+    why('server '+code)
     const data=Buffer.alloc(2)
     data.writeUInt16BE(code)
     if(!socket.destroyed) socket.end(frame(8,data))
@@ -57,7 +61,7 @@ export function upgrade(req,socket,head,onClose,onMessage) {
       const payload=Buffer.from(buffer.subarray(6,length+6))
       for(let i=0;i<length;i++) payload[i]^=buffer[2+i%4]
       buffer=buffer.subarray(length+6)
-      if(op===8){close();return}
+      if(op===8){why('client close '+(payload.length>=2?payload.readUInt16BE(0):''));close();return}
       if(op===9) send(10,payload)
       if(op===10) lastPong=Date.now()
       if(op===1 && !onMessage(payload.toString('utf8'))){close(1003);return}
@@ -65,12 +69,13 @@ export function upgrade(req,socket,head,onClose,onMessage) {
   }
   socket.on('data',read)
   socket.on('drain',flushLatest)
-  socket.on('error',()=>socket.destroy())
+  socket.on('error',error=>{why('errore '+(error?.code??error?.message));socket.destroy()})
+  socket.on('end',()=>why('fine dal client'))
   const ping=setInterval(()=>{
-    if(Date.now()-lastPong>12000) socket.destroy()
+    if(Date.now()-lastPong>12000){why('nessun pong');socket.destroy()}
     else send(9,Buffer.alloc(0),true)
   },5000)
-  socket.once('close',()=>{clearInterval(ping);onClose()})
+  socket.once('close',()=>{clearInterval(ping);onClose(reason||'chiuso')})
   if(head.length) read(head)
   return {
     send(data,droppable=false){flushLatest();send(1,Buffer.from(data),droppable)},

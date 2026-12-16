@@ -82,7 +82,7 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
       onMessage(type,value)
     }
     current.onclose=event=>{
-      if(!state.online||current!==socket)report('ws_close','code '+event.code+' '+(event.reason||'')+' clean '+event.wasClean+
+      report('ws_close','code '+event.code+' '+(event.reason||'')+' clean '+event.wasClean+
         ' dopo '+(Date.now()-opened)+' ms, messaggi '+messages+', attuale '+(current===socket))
       lost(current)
     }

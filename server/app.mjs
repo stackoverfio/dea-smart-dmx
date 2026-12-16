@@ -572,8 +572,8 @@ server.on('upgrade',(req,socket,head)=>{
   const opened=Date.now()
   const id=randomBytes(18).toString('base64url')
   const client={session,socket:null,monitor:false}
-  const ws=upgrade(req,socket,head,()=>{
-    log('ws_closed',{ip:req.socket.remoteAddress,session:session.slice(0,8),ms:Date.now()-opened,sent:/** @type {any} */(socket).bytesWritten,received:/** @type {any} */(socket).bytesRead})
+  const ws=upgrade(req,socket,head,reason=>{
+    log('ws_closed',{ip:req.socket.remoteAddress,session:session.slice(0,8),reason,ms:Date.now()-opened,sent:/** @type {any} */(socket).bytesWritten,received:/** @type {any} */(socket).bytesRead})
     clients.delete(id)
     if(!shutting) worker.postMessage({type:'release',client:id})
   },message=>{
