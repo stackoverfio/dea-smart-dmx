@@ -2,6 +2,13 @@
 
 ## Non rilasciato
 
+- Nuovo effetto dimmer **Strobo**: lampi secchi dal minimo al massimo, senza dissolvenza, con durata del lampo regolabile. La fase viene dal clock del beat, quindi fari di tipo diverso scattano nello stesso frame anche se sono entrati nell’effetto in momenti diversi. Limite di 12 lampi al secondo (sedicesime fino a 180 BPM): oltre, la velocità si dimezza restando a tempo. Ogni lampo dura almeno un frame Art-Net.
+- Tolti gli effetti dimmer Wave, Fade e Bounce, varianti di Impulso. Show, preset e backup che li usano si aprono convertiti in Impulso con morbidezza al massimo.
+- Il cursore della forma del dimmer compare solo dove serve, con un nome per effetto: Morbidezza (Impulso), Coda (Beat Pulse), Larghezza (Sequenza), Durata lampo (Strobo).
+- Nuovo cursore **Transizione effetti** in Live (da 0 a 3 s, salvato sul dispositivo) per la dissolvenza al cambio effetto.
+- Tolto l’interruttore “Abilita comando strobe manuale” dalle Impostazioni: il tasto Strobe è disponibile quando i fari hanno un canale strobe. Resta il limite strobe.
+- Il preset automatico “Strobo” usa il nuovo effetto (sedicesime a tempo).
+
 ## 0.2.9
 
 - Corretto l’aggiornamento OTA avviato da un Raspberry con la 0.2.7. Il servizio può leggere il codice e gli asset estratti con permessi restrittivi.

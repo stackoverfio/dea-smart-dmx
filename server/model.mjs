@@ -24,7 +24,21 @@ export const movement = ['Static','Circle','Figure Eight','Horizontal Sweep','Ve
   'Wave','Fan','Square','Diamond','Spiral','Bounce','Random Smooth','Cross','Lissajous']
 export const colors = ['Solid','Two Color','Rainbow','Color Chase','Color Bounce','Color Wave',
   'Random Palette','Alternating','Fade']
-export const dimmers = ['Off','Solid','Pulse','Chase','Bounce','Wave','Sparkle','Fade','Alternating','Random','Beat Pulse']
+export const dimmers = ['Off','Solid','Pulse','Beat Pulse','Chase','Strobe','Sparkle','Alternating','Random']
+// Effetti dimmer tolti nella 0.3: erano varianti di Pulse con la forma al massimo.
+const legacyDimmers = new Set(['Wave','Fade','Bounce'])
+// Limite di sicurezza dello strobo dimmer: sedicesime fino a 180 BPM.
+export const STROBE_MAX_HZ = 12
+
+// Porta configurazioni, backup e ripristini salvati con versioni precedenti al formato attuale.
+export function upgradeLegacy(value,key) {
+  if(!value || typeof value!=='object')return value
+  if(Array.isArray(value)){value.forEach(item=>upgradeLegacy(item));return value}
+  if(key==='dim' && legacyDimmers.has(value.fx)){value.fx='Pulse';value.fade=1}
+  if(key==='settings')delete value.strobeEnabled
+  for(const [k,v] of Object.entries(value))upgradeLegacy(v,k)
+  return value
+}
 export const distributions = ['Sync','Progressive','Mirrored','Odd Even','Center Out','Outside In','Left to Right','Right to Left',
   'Front to Back','Back to Front','Radial','Random']
 export const profiles = ['Ambient','Lounge','Warm Up','House','Techno','Commercial','Peak Time']
@@ -52,7 +66,7 @@ export function emptyProject(name) {
   base.move.fx='Static'
   return {version:1,name,patch:[],groups:[],zones:zoneDefaults.slice(),presets:[],palettes:[],layouts:[],
     settings:{ip:'2.0.0.10',broadcast:false,discovery:'2.255.255.255',rate:40,
-      smokeLimitsEnabled:true,smokeMax:1800,smokeCooldown:5000,smokeUnlimitedMax:SMOKE_UNLIMITED_MAX,strobeEnabled:false,strobeMax:.25},
+      smokeLimitsEnabled:true,smokeMax:1800,smokeCooldown:5000,smokeUnlimitedMax:SMOKE_UNLIMITED_MAX,strobeMax:.25},
     base,smart:smartDefaults(),music:{bpm:124,source:'manual'}}
 }
 export function lookup(fixtures, fixture) {
@@ -224,7 +238,7 @@ export function validateProject(p, fixtures) {
     && (s.smokeLimitsEnabled===undefined || boolean(s.smokeLimitsEnabled))
     && integer(s.smokeMax,250,5000) && integer(s.smokeCooldown,1000,60000)
     && (s.smokeUnlimitedMax===undefined || integer(s.smokeUnlimitedMax,5000,120000))
-    && boolean(s.strobeEnabled) && number(s.strobeMax,.01,.5), 'Impostazioni Art-Net o sicurezza non valide')
+    && number(s.strobeMax,.01,.5), 'Impostazioni Art-Net o sicurezza non valide')
   requireThat(number(p.music.bpm,30,300) && ['manual','simulation'].includes(p.music.source), 'Impostazioni musicali non valide')
   if(p.djLink!==undefined){
     const link=p.djLink
@@ -281,6 +295,7 @@ export function validateProject(p, fixtures) {
   }
 }
 export function validateConfig(c) {
+  upgradeLegacy(c)
   requireThat(c?.version===1 && slug(c.active) && c.projects && Object.hasOwn(c.projects,c.active)
     && array(c.fixtures,300) && Object.keys(c.projects).length<=32 && distinct(c.fixtures.map(p=>p.id)), 'Backup non valido')
   c.fixtures.forEach(validateProfile)
