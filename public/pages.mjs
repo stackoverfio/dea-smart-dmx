@@ -144,7 +144,7 @@ export function presetView(s) {
     (v.automatic?'':action('preset-edit','Modifica',v.id)+button('preset-remove','×',{value:v.id,className:'danger',title:'Rimuovi preset'})))+'</div>').join(''):
     '<p class="empty">Nessun preset salvato.</p>')+'</div>')+
     panel('Palette','palette','<div class="list">'+p.palettes.map(v=>'<div class="list-item"><strong>'+e(v.name)+'</strong><span class="row">'+
-    v.colors.map(c=>'<i class="mini-swatch" style="background:'+c+'"></i>').join('')+button('palette-remove','×',{value:v.id,className:'danger',title:'Rimuovi palette'})+'</span></div>').join('')+
+    v.colors.map(c=>'<i class="mini-swatch" style="background:'+c+'"></i>').join('')+button('palette-remove',icon('trash',16),{value:v.id,className:'ghost palette-remove',title:'Rimuovi palette'})+'</span></div>').join('')+
     '</div>'+field('Nome della palette','<input id="palette-name" maxlength="96">')+action('palette-save','Salva colori correnti'))+'</div><div>'+
     panel('Nuovo preset','plus',field('Nome',input('preset.name',draft.name))+
     field('Transizione (ms)',num('preset.fade',draft.fade,0,15000,50))+

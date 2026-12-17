@@ -128,3 +128,21 @@
 #beam-canvas{display:block;width:100%;height:auto;aspect-ratio:1000/516}
 .beam-blackout{position:absolute;inset:auto 50% 20%;transform:translateX(50%);width:max-content;max-width:90%;text-align:center;
   background:#111620ed;border:1px solid var(--line-2);border-radius:10px;padding:12px 16px}
+
+/* Vista non attiva: banner compatto e contenuto in sola lettura */
+.desk-banner{display:flex;align-items:center;gap:var(--sp-3);margin:0 0 var(--sp-4);padding:var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);
+  background:var(--bg-2);border:1px solid var(--line-2);border-left:3px solid var(--armed);border-radius:var(--r-control)}
+.desk-banner>svg{color:var(--armed-text);flex:none}
+.desk-banner p{margin:0;display:grid;gap:2px;flex:1;min-width:0;color:var(--tx-1)}
+.desk-banner p span{color:var(--tx-2);font-size:var(--fs-small)}
+.desk-banner .primary{min-height:var(--h-control)}
+.desk-readonly{opacity:.55;filter:saturate(.6);pointer-events:none}
+
+/* Stati dei pad: barra in alto, verde pieno solo con uscita reale, coda a tempo di battuta */
+.v2-pad strong{font-size:16px}
+.v2-pad[data-state=active]{box-shadow:inset 0 4px var(--run)}
+body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--bg-3)}
+.v2-pad[data-state=queued]{box-shadow:inset 0 4px var(--armed);animation:pad-queued var(--beat-ms,500ms) ease-out infinite}
+@keyframes pad-queued{0%{border-color:var(--armed)}100%{border-color:var(--armed-line)}}
+.v2-pad-key{font-family:var(--font-mono)}
+@media(prefers-reduced-motion:reduce){.v2-pad[data-state=queued]{animation:none}}

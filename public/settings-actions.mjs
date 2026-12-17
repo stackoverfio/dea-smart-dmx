@@ -1,3 +1,4 @@
+import { ask } from './dialog.mjs'
 // Impostazioni: rete Art-Net, Pioneer e DJ Link, aggiornamenti, Raspberry Pi, location, backup e dispositivi.
 // Spostate da app.mjs senza cambi di comportamento: le dipendenze arrivano dal contesto dell'app.
 import { $ } from './ui.mjs'
@@ -40,13 +41,13 @@ export function settingsActions(ctx) {
     'install-update':async()=>{
       const tag=s.updates?.release?.tag
       const beta=s.updates?.release?.prerelease?' È una beta, non ancora collaudata dal vivo.':''
-      if(!tag||!confirm('Installa la release '+tag+'?'+beta+' L’app si riavvierà.'))return
+      if(!tag||!await ask((beta?beta.trim()+' ':'')+'L’app si riavvierà.',{title:'Installare la release '+tag+'?',confirm:'Installa'}))return
       s.updates=await api('/api/updates','POST',{tag})
       renderUpdateStatus(s)
     },
     'install-upload':async()=>{
       const upload=s.updates?.upload
-      if(!upload||!confirm('Installa la versione '+upload.version+' dal file caricato? L’app si riavvierà; in caso di errore torna alla versione precedente.'))return
+      if(!upload||!await ask('L’app si riavvierà; in caso di errore torna alla versione precedente.',{title:'Installare la versione '+upload.version+'?',confirm:'Installa'}))return
       s.updates=await api('/api/updates','POST',{sha256:upload.sha256})
       renderUpdateStatus(s)
     },
@@ -57,7 +58,7 @@ export function settingsActions(ctx) {
     'pi-power':async action=>{
       const reboot=action==='reboot'
       const recovery=s.hostControls?.recoveryEnabled?' Con il ripristino attivo le luci possono riaccendersi al prossimo avvio.':''
-      if(!confirm((reboot?'Riavviare il Raspberry Pi?':'Spegnere il Raspberry Pi?')+' Art-Net si interromperà.'+recovery))return
+      if(!await ask(('Art-Net si interromperà.'+recovery).trim(),{title:reboot?'Riavviare il Raspberry Pi?':'Spegnere il Raspberry Pi?',confirm:reboot?'Riavvia':'Spegni',danger:true}))return
       s.piRequest=true
       updateHostControls(s)
       try{
@@ -67,7 +68,7 @@ export function settingsActions(ctx) {
     },
     'pi-recovery':async()=>{
       const enabled=!s.hostControls?.recoveryEnabled
-      if(enabled&&!confirm('Attivare il ripristino automatico? Dopo un riavvio il Pi potrà riaccendere Art-Net e le luci senza una nuova conferma.'))return
+      if(enabled&&!await ask('Dopo un riavvio il Pi potrà riaccendere Art-Net e le luci senza una nuova conferma.',{title:'Attivare il ripristino automatico?',confirm:'Attiva'}))return
       s.hostControls=await api('/api/host/recovery','PUT',{enabled,confirm:enabled})
       updateHostControls(s)
     },
@@ -110,11 +111,11 @@ export function settingsActions(ctx) {
     backup:()=>download('smart-dmx-backup.json',s.config),
     logout:async()=>{await api('/api/logout','POST',{});s.config=null;s.status=null;renderLogin()},
     'device-disconnect':async id=>{
-      if(!confirm('Disconnettere questo dispositivo? Per rientrare servirà di nuovo la password.'))return
+      if(!await ask('Per rientrare servirà di nuovo la password.',{title:'Disconnettere il dispositivo?',confirm:'Disconnetti',danger:true}))return
       s.devices=await api('/api/devices/'+id,'DELETE');renderDevices(s);show('Dispositivo disconnesso')
     },
     'devices-disconnect-others':async()=>{
-      if(!confirm('Disconnettere tutti gli altri dispositivi?'))return
+      if(!await ask('Gli altri dispositivi dovranno rientrare con la password.',{title:'Disconnettere gli altri dispositivi?',confirm:'Disconnetti',danger:true}))return
       s.devices=await api('/api/devices/disconnect-others','POST',{});renderDevices(s);show('Altri dispositivi disconnessi')
     },
   }

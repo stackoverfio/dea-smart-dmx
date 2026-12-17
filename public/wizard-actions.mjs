@@ -1,3 +1,4 @@
+import { ask } from './dialog.mjs'
 // Wizard Crea show: patch guidato, calibrazione per gruppo, prova Art-Net, stage e pad.
 // Spostato da app.mjs senza cambi di comportamento: le dipendenze arrivano dal contesto dell'app.
 import { $, $$ } from './ui.mjs'
@@ -163,7 +164,7 @@ export function wizardActions(ctx) {
     'wizard-test':async()=>{
       const wizard=s.showWizard
       if(wizard.testing){await stopWizardTest(wizard);render();return}
-      if(!confirm('Avvia la prova Art-Net sul nodo di questo show? I fari del patch guidato si accenderanno in bianco al 50%.'))return
+      if(!await ask('I fari del patch guidato si accenderanno in bianco al 50%.',{title:'Avviare la prova Art-Net?',confirm:'Avvia prova'}))return
       wizard.testing=true
       wizard.testClient=s.client
       render()

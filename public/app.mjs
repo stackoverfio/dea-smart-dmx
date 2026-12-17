@@ -1,3 +1,4 @@
+import { ask } from './dialog.mjs'
 import { $, $$, icon, escape as e, button, field, getProject, getMode, readField, sortedUnique } from './ui.mjs'
 import { liveView, scopedLayer, updateLive, getGroupColorDraft } from './live.mjs'
 import { effectColorSlots, paletteEffects, replacePalette } from './color-palette.mjs'
@@ -65,6 +66,29 @@ const show=(text,bad=false)=>{
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},3800)
 }
 const safe=fn=>Promise.resolve().then(fn).catch(err=>show(err.message,true))
+/** Avviso con Annulla per 5 secondi dopo una cancellazione di contenuti. */
+function showUndo(text,restore) {
+  const t=$('#toast');t.hidden=false;t.className='undo';t.textContent=text
+  const undo=document.createElement('button')
+  undo.type='button';undo.textContent='Annulla'
+  undo.addEventListener('click',()=>{t.hidden=true;clearTimeout(toastTimer);safe(restore)},{once:true})
+  t.append(undo)
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},5000)
+}
+/** Toglie un elemento da una lista dello show e permette di rimetterlo al suo posto. */
+async function removeWithUndo(message,key,id) {
+  const list=p()[key]??[], index=list.findIndex(item=>(item.id??item.slot)===id)
+  if(index<0)return
+  const item=clone(list[index])
+  await mutate((_,project)=>{project[key]=project[key].filter(entry=>(entry.id??entry.slot)!==id)})
+  showUndo(message,async()=>{
+    await mutate((_,project)=>{
+      project[key]??=[]
+      if(!project[key].some(entry=>(entry.id??entry.slot)===id))project[key].splice(Math.min(index,project[key].length),0,item)
+    })
+    render();show('Ripristinato')
+  })
+}
 const isLiveView=()=>s.page==='live'||s.page==='live2'
 const deskLocked=()=>isLiveView()&&s.page!==s.desk.view
 const monitorOnly=()=>deskLocked()||s.page==='livesim'
@@ -225,7 +249,7 @@ function route() {
   colorEditor?.close()
   $('#show-menu')?.removeAttribute('open')
   const hash=location.hash.slice(1)
-  s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live'
+  s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live2'
   if(s.page!=='simulator')s.dmxFrames=null
   connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
   document.title=isLiveView()?deskName(s.page)+' — '+brandName:s.page==='livesim'?'LiveSim — '+brandName:brandName
@@ -266,12 +290,13 @@ function header() {
     button('live-reset',icon('reset',18)+' <span>Reset</span>',{className:'top-reset',title:'Reset master · Canc'})+
     button('blackout',icon('power',18)+' <span>BLACKOUT</span>',{className:'blackout on',title:'Blackout acceso / spento · Esc'})+'</div></header>'
 }
+// Vista non attiva: si vede tutto (pad, In onda) in sola lettura, con un banner compatto per prendere il controllo.
 function deskGate(){
-  return '<div class="page-title"><div><h1>'+deskName(s.page)+'</h1><p>'+e(p().name)+'</p></div></div>'+
-    '<section class="panel v2-desk-gate"><h2>Controllo attivo su '+deskName(s.desk.view)+'</h2>'+
-    '<p>Quando attivi questa vista, l’altra passa in sola lettura anche sui dispositivi collegati.</p>'+
-    '<div class="row wrap">'+button('take-live-desk','Usa '+deskName(s.page),{className:'primary',disabled:!s.client})+
-    '<a class="small-link" href="#'+s.desk.view+'">Apri '+deskName(s.desk.view)+'</a></div></section>'
+  return '<section class="desk-banner v2-desk-gate" role="status">'+icon('lock',18)+
+    '<p><strong>Controllo su '+deskName(s.desk.view)+'</strong><span>Questa vista è in sola lettura.</span></p>'+
+    '<a class="small-link" href="#'+s.desk.view+'">Apri '+deskName(s.desk.view)+'</a>'+
+    button('take-live-desk','Usa '+deskName(s.page),{className:'primary',disabled:!s.client})+'</section>'+
+    '<div class="desk-readonly" inert>'+views[s.page](s)+'</div>'
 }
 function render() {
   if(!s.config){renderLogin();return}
@@ -349,7 +374,10 @@ function updateTelemetry() {
   lastOutputWarning=outputWarning
   $('#connection-led').classList.toggle('lost',!s.online||Boolean(outputWarning))
   // Pill di uscita: il verde pieno compare solo quando la luce esce davvero.
-  $('.output-pill').dataset.output=!s.online||outputWarning?'warn':t?.wizardTest?'test':mode?'live':'sim'
+  const output=!s.online||outputWarning?'warn':t?.wizardTest?'test':mode?'live':'sim'
+  $('.output-pill').dataset.output=output
+  document.body.dataset.output=output
+  if(t?.clock.bpm)document.body.style.setProperty('--beat-ms',Math.round(60000/t.clock.bpm)+'ms')
   if(t){
     if(document.activeElement!==$('#bpm'))$('#bpm').value=t.clock.bpm.toFixed(1)
     const clockSource=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK',held:'LINK PERSO'})[t.clock.source]??'MANUALE'
@@ -539,10 +567,14 @@ async function savePad(){
 const clearDraft=()=>{draftRevision=undefined}
 const calibrationPage=calibrationActions({cfgUpdate,clearDraft,clone,command,commandContext,draft,p,render,s,show})
 const settingsPage=settingsActions({cfgUpdate,clone,command,download,draft,loadDevices,p,projectName,render,renderLogin,s,show,uid})
-const patchPage=patchActions({activeMode,app,applyConfig,assignment,cfgUpdate,clone,download,draft,p,preview:calibrationPage.preview,render,replaceItem,s,safe,show,uid})
+const patchPage=patchActions({activeMode,app,applyConfig,assignment,cfgUpdate,removeWithUndo,clone,download,draft,p,preview:calibrationPage.preview,render,replaceItem,s,safe,show,uid})
 const wizardPage=wizardActions({applyConfig,clone,render,s,show})
 const actions={
   'take-live-desk':async()=>{
+    const from=deskName(s.desk.view), to=deskName(s.page)
+    if(!await ask(from+' passa in sola lettura su tutti i dispositivi collegati. Quello che è in onda resta acceso.',
+      {title:'Prendere il controllo con '+to+'?',confirm:'Usa '+to}))return
+    if(!deskLocked())return
     const desk=await api('/api/live-desk','PUT',{view:s.page,revision:s.desk.revision,client:s.client})
     applyDesk(desk)
     render()
@@ -601,8 +633,10 @@ const actions={
   'v2-pad-clear-key':()=>{s.padEdit.shortcut='';s.padEdit.learning=false;render()},
   'v2-pad-remove':async()=>{
     if(!s.padEdit||deskLocked())return
-    await mutate((_,project)=>{project.livePads=project.livePads.filter(pad=>pad.slot!==s.padEdit.slot)})
-    closePadEditor();render();show('Pad svuotato')
+    const slot=s.padEdit.slot
+    closePadEditor()
+    await removeWithUndo('Pad svuotato','livePads',slot)
+    render()
   },
   'v2-pad-fire':slot=>firePad(Number(slot)),
   'v2-pad-cancel':()=>command({type:'cancelLivePad'}),
@@ -723,23 +757,24 @@ const actions={
   }).then(()=>{s.presetDraft=null;render()}),
   'preset-edit':id=>{s.presetDraft=clone(p().presets.find(v=>v.id===id));draft();render()},
   'preset-reset':()=>{s.presetDraft=null;render()},
-  'preset-remove':id=>cfgUpdate('Preset rimosso',(_,p)=>{p.presets=p.presets.filter(v=>v.id!==id)}),
+  'preset-remove':id=>removeWithUndo('Preset rimosso','presets',id),
   'palette-save':()=>{const name=$('#palette-name').value.trim();return cfgUpdate('Palette salvata',(_,p)=>p.palettes.push({id:uid(),name,colors:clone(scopedLayer(s,'color').palette)}))},
-  'palette-remove':id=>cfgUpdate('Palette rimossa',(_,p)=>{p.palettes=p.palettes.filter(v=>v.id!==id)}),
+  'palette-remove':id=>removeWithUndo('Palette rimossa','palettes',id),
   ...settingsPage.actions,
   'artnet-toggle':async()=>{
     const status=s.status
     if(!s.online||!s.client||!status||s.artnetRequest)return
     if(status.recoveryPending){
-      if(confirm('Annullare il ripristino automatico di Art-Net?'))await actions['pi-recovery-cancel']()
+      if(await ask('Il Pi non riaccenderà Art-Net da solo dopo il riavvio.',{title:'Annullare il ripristino automatico?',confirm:'Annulla ripristino'}))await actions['pi-recovery-cancel']()
       return
     }
     const live=status.net.mode==='live'
     if(!live&&!status.liveReady)return
     const value=live?'simulation':'live'
-    const prompt=live?'Sei sicuro di voler spegnere Art-Net? Il controller torna in simulazione.':
-      'Sei sicuro di voler accendere Art-Net? La trasmissione parte in blackout.'
-    if(!confirm(prompt))return
+    const prompt=live?'Le luci si spengono e il controller torna in simulazione.':
+      'La trasmissione parte in blackout: le luci restano spente finché non togli il blackout.'
+    if(!await ask(prompt,{title:live?'Spegnere Art-Net?':'Accendere Art-Net?',confirm:live?'Spegni Art-Net':'Accendi Art-Net',danger:live}))return
+    if(!s.online||!s.client||s.artnetRequest)return
     s.artnetRequest=value
     updateTelemetry()
     try {await command({type:'mode',value,arm:!live})}
@@ -752,9 +787,9 @@ const actions={
   ...wizardPage.actions,
   'show-new':()=>showAction('new',{name:$('[data-field=show-name]').value},'Show vuoto creato'),
   'show-copy':()=>showAction('copy',{name:$('[data-field=show-name]').value},'Copia dello show salvata'),
-  'show-load':id=>{
+  'show-load':async id=>{
     const live=s.status?.net.mode==='live'
-    if(live&&!confirm('Passare allo show «'+(s.config.projects[id]?.name??'')+'» con Art-Net acceso? Le luci sfumano in 2 secondi.'))return undefined
+    if(live&&!await ask('Art-Net è acceso: le luci sfumano nel nuovo show in 2 secondi.',{title:'Passare a «'+(s.config.projects[id]?.name??'')+'»?',confirm:'Cambia show'}))return undefined
     return showAction('load',{id},live?'Show caricato con dissolvenza':'Show caricato in blackout')
   }
 }
@@ -1078,7 +1113,7 @@ app.addEventListener('change',ev=>safe(async()=>{
     s.devices=await api('/api/devices/'+el.dataset.deviceName,'PUT',{name:el.value});el.blur();renderDevices(s);show('Nome salvato');return
   }
   if(el.id==='update-channel'){
-    if(el.value==='beta'&&!confirm('Il canale Beta propone versioni non ancora collaudate dal vivo. Attivarlo?')){
+    if(el.value==='beta'&&!await ask('Il canale Beta propone versioni non ancora collaudate dal vivo.',{title:'Attivare il canale Beta?',confirm:'Attiva Beta'})){
       el.value=s.updates?.channel??'stable';return
     }
     try{s.updates=await api('/api/updates/channel','PUT',{channel:el.value})}
@@ -1099,7 +1134,7 @@ app.addEventListener('change',ev=>safe(async()=>{
     return
   }
   if(el.id==='backup-file'&&el.files[0]){
-    if(!confirm('Sostituire configurazione e libreria con il backup selezionato?'))return
+    if(!await ask('Configurazione e libreria attuali vengono sostituite dal backup selezionato.',{title:'Ripristinare il backup?',confirm:'Ripristina',danger:true}))return
     const config=JSON.parse(await el.files[0].text())
     applyConfig(await api('/api/config','PUT',{config,revision:s.revision}))
     route();show('Backup importato');return

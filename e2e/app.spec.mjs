@@ -23,7 +23,9 @@ test('Il BPM impostato arriva al controller e resta dopo il ricaricamento',async
 
 test('Nella Live un colore toccato a mano si rilascia con Rilascia manuale',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#live2')
-  await app.getByRole('button',{name:'Usa Live'}).click()
+  await expect(app.locator('.desk-readonly .v2-pad').first()).toBeVisible()
+  await app.locator('.desk-banner [data-act=take-live-desk]').click()
+  await app.locator('#app-confirm [data-confirm=yes]').click()
   const release=app.locator('#v2-release-manual')
   await expect(release).toBeHidden()
   await app.locator('[data-act=v2-tab][data-value=colors]').click()

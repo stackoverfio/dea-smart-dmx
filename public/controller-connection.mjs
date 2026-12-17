@@ -28,14 +28,25 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   const overlay=$('#connection-overlay')
   const title=$('#connection-title')
   let socket, retryTimer
-  let lastMessage=0, reconnects=0, retrying=false
+  let lastMessage=0, reconnects=0, retrying=false, lost=false
 
   function hideOverlay(){
-    if(overlay instanceof HTMLDialogElement&&overlay.open)overlay.close()
+    if(!(overlay instanceof HTMLDialogElement)||!overlay.open)return
+    overlay.close()
+    const wasLost=lost
+    lost=false
+    // Al rientro si dice che lo show è andato avanti sul controller.
+    const toast=$('#toast')
+    if(wasLost&&state.online&&toast){toast.hidden=false;toast.className='';toast.textContent='Riconnesso · lo show è proseguito sul controller'
+      setTimeout(()=>{if(toast.textContent?.startsWith('Riconnesso'))toast.hidden=true},3800)}
   }
   function updateOverlay(){
     if(!state.config||state.online||document.hidden){hideOverlay();return}
     if(title)title.textContent=state.connected?'Connessione persa':'Connessione al controller'
+    if(state.connected)lost=true
+    const detail=$('#connection-detail')
+    if(detail)detail.textContent='Lo show continua sul controller; fumo e flash tenuti premuti si rilasciano da soli. '+
+      'Controlla che il Raspberry Pi sia acceso e di essere sulla sua rete.'+(reconnects?' Tentativi: '+reconnects+'.':'')
     if(overlay instanceof HTMLDialogElement&&!overlay.open)overlay.showModal()
   }
   function closeSocket(why=''){
