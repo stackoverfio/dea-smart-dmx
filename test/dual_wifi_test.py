@@ -15,6 +15,7 @@ class DualWifi(unittest.TestCase):
     def test_profile(self):
         text = wifi.profile(cfg,'pass word\\x')
         for line in ['ssid=DEA Smart DMX','mac-address='+cfg['mac'],'autoconnect=false',
+                     'proto=rsn;','pairwise=ccmp;','group=ccmp;','wps-method=1',
                      'channel=36','band=a','address1=192.168.51.1/24',r'psk=pass\sword\\x']:
             self.assertIn(line,text.splitlines())
         self.assertNotIn('interface-name=',text)
@@ -40,6 +41,9 @@ class DualWifi(unittest.TestCase):
         with patch.object(wifi,'nm') as nm:
             wifi.internal(cfg)
             self.assertIn('low_DEA Smart DMX',nm.call_args_list[0].args)
+            options=nm.call_args_list[0].args
+            for key,expected in [('proto','rsn'),('pairwise','ccmp'),('group','ccmp'),('wps-method','disabled')]:
+                self.assertEqual(options[options.index('wifi-sec.'+key)+1],expected)
             wifi.internal(cfg,True)
             self.assertIn('Prima',nm.call_args_list[2].args)
 

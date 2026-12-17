@@ -123,6 +123,9 @@ ssid={HIGH}
 [wifi-security]
 key-mgmt=wpa-psk
 proto=rsn;
+pairwise=ccmp;
+group=ccmp;
+wps-method=1
 psk={key}
 [ipv4]
 method=shared
@@ -160,6 +163,8 @@ def internal(cfg, restore=False):
     uid = cfg['low']
     nm('connection','modify','uuid',uid,'wifi.ssid',cfg['ssid'] if restore else LOW,
        'wifi.band',cfg['band'] if restore else 'bg',
+       'wifi-sec.proto','rsn','wifi-sec.pairwise','ccmp','wifi-sec.group','ccmp',
+       'wifi-sec.wps-method','disabled',
        'connection.autoconnect',cfg['auto'] if restore else 'yes')
     nm('--wait','30','connection','up','uuid',uid,'ifname',cfg['wifi'])
 

@@ -91,7 +91,7 @@ Con una seconda scheda Wi-Fi puoi tenere l’iPad sulla rete a 5 GHz e usare la 
 | USB, 5 GHz, canale 36 | `DEA Smart DMX` | http://192.168.51.1:8080 |
 | Interna, 2,4 GHz | `low_DEA Smart DMX` | http://192.168.50.1:8080 |
 
-Entrambe usano la password attuale dell’hotspot interno. La chiave di accesso all’app resta separata. Il comando conserva l’indirizzo interno esistente. Se hai configurato IP, HTTPS o porta diversi, adegua i link. Il controller deve ascoltare anche sull’indirizzo della rete USB. Per la riserva salva entrambi gli indirizzi e seleziona la rete corrispondente sull’iPad.
+Entrambe usano la password attuale dell’hotspot interno. I profili NetworkManager richiedono RSN e AES-CCMP per traffico individuale e di gruppo, escludono TKIP e impostano WPS su disabilitato. Se Windows propone un PIN, scegli di connetterti con la chiave di sicurezza e inserisci la password Wi-Fi. La chiave di accesso all’app resta separata. Il comando conserva l’indirizzo interno esistente. Se hai configurato IP, HTTPS o porta diversi, adegua i link. Il controller deve ascoltare anche sull’indirizzo della rete USB. Per la riserva salva entrambi gli indirizzi e seleziona la rete corrispondente sull’iPad.
 
 **Prima della prova** completa il wizard `--rete` con la scheda interna e verifica che il profilo `Smart DMX Hotspot` sia attivo in modalità AP condivisa WPA-PSK. Usa una seconda scheda USB libera con driver, firmware e supporto AP sul canale 36 nel paese impostato. La rete `192.168.51.0/24` deve essere libera. Sul banco di prova abbiamo usato Raspberry Pi 4 e TP-Link Archer T3U Plus V1 (USB `2357:0138`). Con questa combinazione abbiamo verificato anche la riattivazione automatica dopo lo spostamento tra due porte USB 3. Controlla la revisione e le capacità del driver anche se il nome commerciale coincide.
 
@@ -113,7 +113,7 @@ sudo journalctl -b -u smart-dmx-5g.service --no-pager
 sudo nft list table inet smart_dmx_5g
 ```
 
-**Ripristino.** Esegui `sudo smart-dmx-wifi --undo` dalla console locale per rimuovere l’hotspot USB e ripristinare nome, banda e avvio automatico precedenti della radio interna. La chiavetta può essere scollegata.
+**Ripristino.** Esegui `sudo smart-dmx-wifi --undo` dalla console locale per rimuovere l’hotspot USB e ripristinare nome, banda e avvio automatico precedenti della radio interna. La chiavetta può essere scollegata. La rete interna conserva le impostazioni AES-CCMP e WPS disabilitato.
 
 **Altri Raspberry o PC Debian.** Ripeti la procedura su ogni macchina. I file generati contengono identificatori locali e il profilo Wi-Fi contiene la password. L’installatore completo Raspberry richiede ARM64. Su Debian con systemd, udev e NetworkManager puoi installare separatamente il comando dalla radice di questo repository. Su un PC prepara prima un hotspot interno NetworkManager con il nome profilo e le impostazioni indicate sopra. Questa procedura installa solo la gestione Wi-Fi. Il funzionamento su PC dipende dalle schede e dai driver e va collaudato sul dispositivo.
 
