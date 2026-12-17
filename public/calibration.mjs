@@ -1,4 +1,4 @@
-import { $,button,field,select,toggle,slider,getProject,getMode,fixtureThumb,icon,escape } from './ui.mjs'
+import { $,zoneLabel,button,field,select,toggle,slider,getProject,getMode,fixtureThumb,icon,escape } from './ui.mjs'
 const bound=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const moving=s=>getProject(s).patch.filter(f=>getMode(s,f)?.channels.some(c=>c.kind==='pan'||c.kind==='tilt'))
 export function calibrationGroups(s) {
@@ -119,17 +119,17 @@ export function calibrationView(s) {
   const title='<div class="page-title"><h1>Calibrazione</h1></div>'
   if(!all.length)return title+'<p class="empty">Aggiungi una fixture con Pan o Tilt nel patch.</p>'
   const targets='<section class="panel cal-targets"><h2>Fari coinvolti <span>'+fixtures.length+' / '+all.length+'</span></h2>'+
-    '<div class="cal-tiles cal-groups" role="group" aria-label="Gruppi">'+groupTile('','Tutti i fari',all)+
+    '<h3 class="cal-subhead">Gruppi <small>tratteggiato = scelto in parte</small></h3><div class="cal-tiles cal-groups" role="group" aria-label="Gruppi">'+groupTile('','Tutti i fari',all)+
     groups.map(g=>groupTile(g.id,g.name,g.heads)).join('')+'</div>'+
-    '<div class="cal-tiles" role="group" aria-label="Fari">'+all.map(f=>tile('cal-add-fixture',f.id,f.name,
+    '<h3 class="cal-subhead">Fari <small>bordo chiaro = scelto · barra ciano = faro guida</small></h3><div class="cal-tiles" role="group" aria-label="Fari">'+all.map(f=>tile('cal-add-fixture',f.id,f.name,
       fixtureThumb(s.config.fixtures.find(profile=>profile.id===f.profile)),String(selected.has(f.id)),c?.id===f.id)).join('')+'</div></section>'
   if(!c)return title+targets+'<p class="empty">Seleziona un faro o un gruppo per aprire l’editor.</p>'
 
   return title+targets+'<section class="panel xy-panel"><div class="cal-top">'+
     field('Faro guida',select('cal-fixture',c.id,fixtures.map(f=>[f.id,f.name])))+
-    field('Zona',select('cal-zone',c.zone,project.zones))+
+    field('Zona',select('cal-zone',c.zone,project.zones.map(z=>[z,zoneLabel(z)])))+
     button('cal-full','Schermo intero',{className:'ghost'})+
-    button('cal-save',icon('check',16)+(fixtures.length>1?' Salva zona per '+fixtures.length+' fari':' Salva singolo'),{className:'primary',disabled:c.saving})+'</div>'+
+    button('cal-save',icon('check',16)+(fixtures.length>1?' Salva zona per '+fixtures.length+' fari':' Salva questo faro'),{className:'primary',disabled:c.saving})+'</div>'+
     (fixtures.length>1?'<p class="empty">La zona e il centro si adattano ai limiti di ogni faro selezionato. Limiti e orientamento si salvano solo sul faro guida.</p>':'')+
     '<div class="xy-toolbar"><div class="row wrap" role="group" aria-label="Modifica nella griglia">'+
     button('cal-tool','Zona creativa',{value:'zone',className:'cal-edit'})+

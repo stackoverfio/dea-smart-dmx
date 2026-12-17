@@ -23,7 +23,9 @@ test('Il BPM impostato arriva al controller e resta dopo il ricaricamento',async
 
 test('Nella Live un colore toccato a mano si rilascia con Rilascia manuale',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#live2')
-  await app.getByRole('button',{name:'Usa Live'}).click()
+  await expect(app.locator('.desk-readonly .v2-pad').first()).toBeVisible()
+  await app.locator('.desk-banner [data-act=take-live-desk]').click()
+  await app.locator('#app-confirm [data-confirm=yes]').click()
   const release=app.locator('#v2-release-manual')
   await expect(release).toBeHidden()
   await app.locator('[data-act=v2-tab][data-value=colors]').click()
@@ -47,6 +49,29 @@ test('La Live affiancata resta scelta dopo il ricaricamento',async({app})=>{
 test('Il patch mostra i fari del rig',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#patch')
   await expect(app.getByText('Spot 1').first()).toBeVisible()
+})
+
+test('Patch: una riga si riordina trascinando la maniglia',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#patch')
+  const rows=app.locator('tr[data-patch-row]')
+  const first=(await rows.nth(0).locator('td').nth(1).textContent())?.trim()
+  // Si legge l'ordine inviato al controller senza salvarlo, così il rig resta uguale per i test successivi.
+  /** @type {Promise<string[]>} */
+  const sent=new Promise(resolve=>{app.route('**/api/config',route=>{
+    const body=route.request().postDataJSON()
+    resolve(body.config.projects[body.config.active].patch.map(f=>f.name))
+    route.abort()
+  })})
+  const handle=rows.nth(0).locator('[data-patch-drag]')
+  const target=await rows.nth(2).boundingBox()
+  const box=await handle.boundingBox()
+  if(!box||!target)throw new Error('righe non visibili')
+  await app.mouse.move(box.x+box.width/2,box.y+box.height/2)
+  await app.mouse.down()
+  await app.mouse.move(box.x+box.width/2,target.y+target.height*.75,{steps:8})
+  await app.mouse.up()
+  expect((await sent)[2]).toBe(first)
+  await app.unroute('**/api/config')
 })
 
 test('Patch: modifica, verifica indirizzo, griglia DMX e aggiunta fari',async({app})=>{
@@ -76,7 +101,7 @@ test('Wizard Crea show: patch guidato e calibrazione per gruppo',async({app})=>{
   await app.locator('[data-act=wizard-cal-head]').nth(1).click()
   await expect(app.locator('.cal-targets h2')).toContainText('2 / 3')
   await app.locator('[data-act=wizard-next]').click()
-  await expect(app.locator('[aria-current=step]')).toHaveText('Stage')
+  await expect(app.locator('[aria-current=step] span')).toHaveText('Stage')
 })
 
 test('Calibrazione: scelta di tutti i fari, strumenti e salvataggio della zona',async({app})=>{
@@ -99,4 +124,10 @@ test('Impostazioni: tutte le sezioni si aprono e il salvataggio funziona',async(
   await app.locator('[data-act=settings-section][data-value=network]').click()
   await app.locator('[data-act=settings-save]').first().click()
   await expect(app.locator('#toast')).toContainText('Impostazioni salvate')
+})
+
+test('La latenza con il controller compare con il LED di stato',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#live2')
+  await expect(app.locator('#latency')).toHaveAttribute('data-level',/good|slow|bad/,{timeout:8000})
+  await expect(app.locator('#latency b')).toHaveText(/^\d+$/)
 })

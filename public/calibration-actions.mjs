@@ -1,3 +1,4 @@
+import { ask } from './dialog.mjs'
 // Pagina Calibrazione: fari coinvolti, anteprima sul faro, loop di prova, salvataggio di zone e limiti.
 // Spostata da app.mjs senza cambi di comportamento: le dipendenze arrivano dal contesto dell'app.
 import { $, getMode } from './ui.mjs'
@@ -12,17 +13,17 @@ export function calibrationActions(ctx) {
   // Stato dell'anteprima e del rilascio, usato solo dalla calibrazione.
   let previewTimer, lastPreview=0
   let calibrationRelease=Promise.resolve()
-  function ensureCleanCal(next){
-    if(s.cal?.dirty&&!confirm('Cambiare apparecchio senza salvare le modifiche della calibrazione?'))return
+  async function ensureCleanCal(next){
+    if(s.cal?.dirty&&!await ask('Le modifiche della calibrazione non salvate andranno perse.',{title:'Cambiare faro?',confirm:'Cambia senza salvare',danger:true}))return
     releaseCalibration()
     clearDraft()
     startCalibration(s,next);render()
   }
-  function toggleCalTargets(ids){
+  async function toggleCalTargets(ids){
     if(!ids.length)return
     const next=toggleCalibrationSelection(calibrationFixtures(s).map(f=>f.id),ids)
     if(s.cal&&!next.includes(s.cal.id)){
-      if(s.cal.dirty&&!confirm('Togliere il faro guida senza salvare le modifiche della calibrazione?'))return
+      if(s.cal.dirty&&!await ask('Le modifiche della calibrazione non salvate andranno perse.',{title:'Togliere il faro guida?',confirm:'Togli senza salvare',danger:true}))return
       releaseCalibration()
       clearDraft()
       s.calIds=next
@@ -186,7 +187,7 @@ export function calibrationActions(ctx) {
     'cal-paste':()=>{
       const fixture=id=>p().patch.find(f=>f.id===id)
       const c=s.cal,mode=getMode(s,fixture(c.id))
-      if(!mode.channels.some(v=>v.kind==='pan'||v.kind==='tilt'))throw new Error('Apparecchio senza capacità di movimento')
+      if(!mode.channels.some(v=>v.kind==='pan'||v.kind==='tilt'))throw new Error('Faro senza movimento')
       remember(c);draft()
       const l=c.draft.limits
       c.draft={...clone(s.calClipboard),limits:l};changeZone(c,c.zone);normalize(c);render()

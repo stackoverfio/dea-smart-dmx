@@ -1,3 +1,5 @@
+import { bindPatchDrag } from './patch-drag.mjs'
+import { ask } from './dialog.mjs'
 import { $, $$, icon, escape as e, button, field, getProject, getMode, readField, sortedUnique } from './ui.mjs'
 import { liveView, scopedLayer, updateLive, getGroupColorDraft } from './live.mjs'
 import { effectColorSlots, paletteEffects, replacePalette } from './color-palette.mjs'
@@ -22,13 +24,15 @@ import { api, controllerConnection, report } from './controller-connection.mjs'
 addEventListener('error',event=>report('error',(event.error?.stack??event.message)+' @ '+event.filename+':'+event.lineno))
 addEventListener('unhandledrejection',event=>report('rejection',event.reason?.stack??event.reason))
 
-// Navigazione a gruppi: Live, Show, Setup, Sistema. Il titolo del gruppo compare prima della sua prima voce.
+// Navigazione in due modalità: Suona (si usa dal vivo) e Prepara (si costruisce lo show), più Sistema.
+// Il titolo del gruppo compare prima della sua prima voce.
 const navigation=[
-  ['live2','Live','grid',''],['live','Manuale','live',''],['livesim','LiveSim','beam',''],
-  ['smart','Smart Show','smart','Show'],['presets','Preset','presets','Show'],['stage','Stage','stage','Show'],
-  ['patch','Patch','patch','Setup'],['calibration','Calibrazione','target','Setup'],['fixtures','Fixture','fixture','Setup'],
+  ['live2','Live','grid','Suona'],['live','Manuale','live','Suona'],['livesim','LiveSim','beam','Suona'],
+  ['shows','Show','shows','Prepara'],['patch','Patch','patch','Prepara'],['calibration','Calibrazione','target','Prepara'],
+  ['stage','Stage','stage','Prepara'],['smart','Smart Show','smart','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
   ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
 ]
+const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Suona'?'play':'prepare'
 const views={live:liveView,live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,smart:smartView,
   presets:presetView,settings:settingsView,simulator:simulatorView,pi:hostView}
 const brandName='DEA SMART DMX'
@@ -65,6 +69,29 @@ const show=(text,bad=false)=>{
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},3800)
 }
 const safe=fn=>Promise.resolve().then(fn).catch(err=>show(err.message,true))
+/** Avviso con Annulla per 5 secondi dopo una cancellazione di contenuti. */
+function showUndo(text,restore) {
+  const t=$('#toast');t.hidden=false;t.className='undo';t.textContent=text
+  const undo=document.createElement('button')
+  undo.type='button';undo.textContent='Annulla'
+  undo.addEventListener('click',()=>{t.hidden=true;clearTimeout(toastTimer);safe(restore)},{once:true})
+  t.append(undo)
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},5000)
+}
+/** Toglie un elemento da una lista dello show e permette di rimetterlo al suo posto. */
+async function removeWithUndo(message,key,id) {
+  const list=p()[key]??[], index=list.findIndex(item=>(item.id??item.slot)===id)
+  if(index<0)return
+  const item=clone(list[index])
+  await mutate((_,project)=>{project[key]=project[key].filter(entry=>(entry.id??entry.slot)!==id)})
+  showUndo(message,async()=>{
+    await mutate((_,project)=>{
+      project[key]??=[]
+      if(!project[key].some(entry=>(entry.id??entry.slot)===id))project[key].splice(Math.min(index,project[key].length),0,item)
+    })
+    render();show('Ripristinato')
+  })
+}
 const isLiveView=()=>s.page==='live'||s.page==='live2'
 const deskLocked=()=>isLiveView()&&s.page!==s.desk.view
 const monitorOnly=()=>deskLocked()||s.page==='livesim'
@@ -85,7 +112,7 @@ function applyConfig(data) {
   applyDesk(data.desk)
   if(s.config?.active!==data.config.active){
     calibrationPage.releaseCalibration()
-    Object.assign(s,{groups:['all'],cal:null,calIds:null,calLead:null,groupColorDraft:null,stage:null,patchDraft:null,patchBatch:null,patchUniverse:0,dmxSelected:null,dmxAddress:null,groupDraft:null,settingsDraft:null,musicDraft:null,presetDraft:null})
+    Object.assign(s,{groups:['all'],cal:null,calIds:null,calLead:null,groupColorDraft:null,stage:null,patchDraft:null,patchBatch:null,patchUniverse:1,dmxSelected:null,dmxAddress:null,groupDraft:null,settingsDraft:null,musicDraft:null,presetDraft:null})
     draftRevision=undefined
     s.padEdit=null;s.padEditMode=false;s.padBank=0
     s.stageSelected=s.stageLayout=s.stageLayoutName=s.djLinkDraft=null
@@ -139,6 +166,7 @@ function handleControllerMessage(type,value){
 }
 function controllerMessage(type,value){
   if(type==='hello'){
+    s.hostPower=null
     if(typeof value.version==='string'){
       if(serverVersion!==null&&serverVersion!==value.version){
         connection.pause()
@@ -163,6 +191,7 @@ function controllerMessage(type,value){
   if(type==='config'){applyConfig(value); if(draftRevision===undefined)render();else updateTelemetry()}
   if(type==='auth')updateAuth(value)
   if(type==='hostControls'){s.hostControls=value;updateTelemetry()}
+  if(type==='hostPower'&&(value?.action==='reboot'||value?.action==='poweroff')){s.hostPower={action:value.action,at:Date.now()};return}
   if(type==='pioneerMidi'){
     s.pioneerMidi=value
     if(s.page==='settings')updatePioneerSettings(s)
@@ -225,7 +254,8 @@ function route() {
   colorEditor?.close()
   $('#show-menu')?.removeAttribute('open')
   const hash=location.hash.slice(1)
-  s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live'
+  s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live2'
+  s.navMore=false
   if(s.page!=='simulator')s.dmxFrames=null
   connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
   document.title=isLiveView()?deskName(s.page)+' — '+brandName:s.page==='livesim'?'LiveSim — '+brandName:brandName
@@ -247,42 +277,50 @@ function header() {
     '<button type="button" class="sidebar-toggle" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
     '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+icon('sidebar',20)+'</button>'+
     '<a class="top-brand" href="#live2" aria-label="'+brandName+'">'+brandMark+'</a>'+
-    '<div class="connection"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div></div>'+
+    '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div>'+
+      '<span class="latency" id="latency" data-level="none" title="Latenza con il controller"><i></i><b>--</b><small>ms</small></span></div>'+
     hostWidget()+'</div>'+
     '<div class="top-controls"'+inert+'><div class="bpm"><label for="bpm">BPM</label><input id="bpm" data-field="bpm" aria-label="BPM manuale" type="number" min="30" max="300" step=".1" value="'+
-    (t?.clock.bpm.toFixed(1)??'124.0')+'"><small id="bpm-source">MANUALE</small></div>'+
-    button('tap',icon('clock',16)+' <span>TAP</span>',{className:'action tap'})+
-    button('beat',icon('reset',16),{className:'icon-btn beatreset',title:'Reset fase della battuta'})+'</div>'+
+    (t?.clock.bpm.toFixed(1)??'124.0')+'"><small id="bpm-source">MANUALE</small>'+
+    '<div class="beat-meter" id="beat-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>'+
+    button('tap','<span>TAP</span>',{className:'action tap'})+
+    button('beat',icon('downbeat',16),{className:'icon-btn beatreset',title:'Reset fase della battuta'})+'</div>'+
     '<div class="top-master"'+inert+'><label for="master">MASTER <strong id="master-value">'+Math.round((t?.master??1)*100)+'%</strong></label>'+
     '<input id="master" data-field="master" type="range" min="0" max="1" step=".01" aria-label="Dimmer master" value="'+(t?.master??1)+'"></div>'+
-    '<div class="top-end"'+inert+'>'+(live?
-      button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold',disabled:true,title:'Tenere premuto per il fumo'})+
-      button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash',disabled:true,title:'Tutte le luci bianche al massimo finché tieni premuto'}):
-      button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'}))+
+    // Barra identica in tutte le view: fuori dalla Live Fumo e Tutto On restano visibili ma bloccati, con il motivo.
+    '<div class="top-end"'+inert+'>'+
+      button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'})+
+      button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold'+(live?'':' locked'),disabled:true,
+        title:live?'Tenere premuto per il fumo':'Disponibile nelle viste Live'})+
+      button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash'+(live?'':' locked'),disabled:true,
+        title:live?'Tutte le luci bianche al massimo finché tieni premuto':'Disponibile nelle viste Live'})+
     button('live-reset',icon('reset',18)+' <span>Reset</span>',{className:'top-reset',title:'Reset master · Canc'})+
     button('blackout',icon('power',18)+' <span>BLACKOUT</span>',{className:'blackout on',title:'Blackout acceso / spento · Esc'})+'</div></header>'
 }
+// Vista non attiva: si vede tutto (pad, In onda) in sola lettura, con un banner compatto per prendere il controllo.
 function deskGate(){
-  return '<div class="page-title"><div><h1>'+deskName(s.page)+'</h1><p>'+e(p().name)+'</p></div></div>'+
-    '<section class="panel v2-desk-gate"><h2>Controllo attivo su '+deskName(s.desk.view)+'</h2>'+
-    '<p>Quando attivi questa vista, l’altra passa in sola lettura anche sui dispositivi collegati.</p>'+
-    '<div class="row wrap">'+button('take-live-desk','Usa '+deskName(s.page),{className:'primary',disabled:!s.client})+
-    '<a class="small-link" href="#'+s.desk.view+'">Apri '+deskName(s.desk.view)+'</a></div></section>'
+  return '<section class="desk-banner v2-desk-gate" role="status">'+icon('lock',18)+
+    '<p><strong>Controllo su '+deskName(s.desk.view)+'</strong><span>Questa vista è in sola lettura.</span></p>'+
+    '<a class="small-link" href="#'+s.desk.view+'">Apri '+deskName(s.desk.view)+'</a>'+
+    button('take-live-desk','Usa '+deskName(s.page),{className:'primary',disabled:!s.client})+'</section>'+
+    '<div class="desk-readonly" inert>'+views[s.page](s)+'</div>'
 }
 function render() {
   if(!s.config){renderLogin();return}
   const current=$('.workspace')?.scrollTop??0
   const menuOpen=$('#show-menu')?.hasAttribute('open')??false
-  app.innerHTML='<div class="shell'+(s.sidebarCollapsed?' sidebar-collapsed':'')+'"><aside id="app-navigation" class="sidebar">'+
+  app.innerHTML='<div class="shell'+(s.sidebarCollapsed?' sidebar-collapsed':'')+(s.navMore?' nav-more-open':'')+'" data-mode="'+navMode(s.page)+'"><aside id="app-navigation" class="sidebar">'+
     '<a class="brand" href="#live2" aria-label="'+brandName+'">'+brandContent+'</a><nav aria-label="Navigazione">'+
     navigation.map(([route,label,ico,group],index)=>{
       const current=s.page===route
       const newTab=route==='livesim'&&!current
       const attrs=current?' class="current" aria-current="page"':newTab?' target="_blank" rel="noopener" title="Apri LiveSim in una nuova scheda"':''
-      const heading=group&&group!==navigation[index-1][3]?'<p class="nav-group">'+group+'</p>':''
-      return heading+'<a href="#'+route+'" aria-label="'+e(label)+'"'+attrs+'>'+icon(ico)+'<span>'+label+'</span>'+
+      const heading=group&&group!==navigation[index-1]?.[3]?'<p class="nav-group">'+group+'</p>':''
+      const kind=group==='Suona'?'':' class="nav-prep"'
+      return heading+'<a href="#'+route+'" aria-label="'+e(label)+'"'+(current?attrs.replace('class="current"','class="current'+(kind?' nav-prep':'')+'"'):attrs+kind)+'>'+icon(ico)+'<span>'+label+'</span>'+
         (newTab?'<i class="nav-new-tab">'+icon('external',12)+'</i>':'')+'</a>'
-    }).join('')+'</nav><div class="sidebar-footer">'+showMenu(s,menuOpen)+
+    }).join('')+'<button type="button" class="nav-more" data-act="nav-more" aria-expanded="'+Boolean(s.navMore)+'">'+icon('menu',18)+'<span>'+(s.navMore?'Chiudi':'Prepara')+'</span></button>'+
+    '</nav><div class="sidebar-footer">'+showMenu(s,menuOpen)+
     '<button type="button" class="sidebar-artnet" data-act="artnet-toggle" role="switch"'+
     ' aria-label="Uscita Art-Net" aria-checked="false" disabled>'+icon('power',19)+
     '<span class="sidebar-artnet-label">Art-Net</span><strong id="artnet-switch-state">Spento</strong></button></div></aside>'+
@@ -294,6 +332,7 @@ function render() {
 }
 function updateTelemetry() {
   connection.updateOverlay()
+  connection.showLatency()
   updateHostControls(s)
   renderUpdateStatus(s)
   renderDevices(s)
@@ -344,11 +383,24 @@ function updateTelemetry() {
   if(outputWarning&&outputWarning!==lastOutputWarning)show(outputWarning,true)
   lastOutputWarning=outputWarning
   $('#connection-led').classList.toggle('lost',!s.online||Boolean(outputWarning))
+  // Pill di uscita: il verde pieno compare solo quando la luce esce davvero.
+  const output=!s.online||outputWarning?'warn':t?.wizardTest?'test':mode?'live':'sim'
+  $('.output-pill').dataset.output=output
+  document.body.dataset.output=output
+  if(t?.clock.bpm)document.body.style.setProperty('--beat-ms',Math.round(60000/t.clock.bpm)+'ms')
   if(t){
     if(document.activeElement!==$('#bpm'))$('#bpm').value=t.clock.bpm.toFixed(1)
     const clockSource=({tap:'TAP',simulation:'SIMULATO',djlink:'DJ LINK',held:'LINK PERSO'})[t.clock.source]??'MANUALE'
     const deck=t.clock.source==='djlink'?t.djLink?.devices.find(device=>device.key===t.djLink.selected)?.player:null
     $('#bpm-source').textContent=deck?clockSource+' · '+deck+(t.djLink.selectedByMidi?' MIDI':''):clockSource
+    $('#bpm-source').dataset.source=t.clock.source??'manual'
+    const meter=$('#beat-meter')
+    if(meter){
+      const beats=Number(t.clock.beats)
+      meter.hidden=!Number.isFinite(beats)
+      const beat=Number.isFinite(beats)?Math.floor(beats)%4:-1
+      ;[...meter.children].forEach((node,index)=>node.classList.toggle('on',index===beat))
+    }
     // Safari non mette a fuoco lo slider al tocco: mentre il dito è sul fader il valore resta quello locale.
     const masterActive=document.activeElement===$('#master')||rangePointer!=null&&$('#master:active')!==null
     if(!masterActive)$('#master').value=t.master
@@ -525,10 +577,14 @@ async function savePad(){
 const clearDraft=()=>{draftRevision=undefined}
 const calibrationPage=calibrationActions({cfgUpdate,clearDraft,clone,command,commandContext,draft,p,render,s,show})
 const settingsPage=settingsActions({cfgUpdate,clone,command,download,draft,loadDevices,p,projectName,render,renderLogin,s,show,uid})
-const patchPage=patchActions({activeMode,app,applyConfig,assignment,cfgUpdate,clone,download,draft,p,preview:calibrationPage.preview,render,replaceItem,s,safe,show,uid})
+const patchPage=patchActions({activeMode,app,applyConfig,assignment,cfgUpdate,removeWithUndo,clone,download,draft,p,preview:calibrationPage.preview,render,replaceItem,s,safe,show,uid})
 const wizardPage=wizardActions({applyConfig,clone,render,s,show})
 const actions={
   'take-live-desk':async()=>{
+    const from=deskName(s.desk.view), to=deskName(s.page)
+    if(!await ask(from+' passa in sola lettura su tutti i dispositivi collegati. Quello che è in onda resta acceso.',
+      {title:'Prendere il controllo con '+to+'?',confirm:'Usa '+to}))return
+    if(!deskLocked())return
     const desk=await api('/api/live-desk','PUT',{view:s.page,revision:s.desk.revision,client:s.client})
     applyDesk(desk)
     render()
@@ -587,13 +643,16 @@ const actions={
   'v2-pad-clear-key':()=>{s.padEdit.shortcut='';s.padEdit.learning=false;render()},
   'v2-pad-remove':async()=>{
     if(!s.padEdit||deskLocked())return
-    await mutate((_,project)=>{project.livePads=project.livePads.filter(pad=>pad.slot!==s.padEdit.slot)})
-    closePadEditor();render();show('Pad svuotato')
+    const slot=s.padEdit.slot
+    closePadEditor()
+    await removeWithUndo('Pad svuotato','livePads',slot)
+    render()
   },
   'v2-pad-fire':slot=>firePad(Number(slot)),
   'v2-pad-cancel':()=>command({type:'cancelLivePad'}),
   'v2-release':key=>command({type:'releaseLayer',key,groups:s.groups}),
   'v2-release-manual':()=>command({type:'releaseManual'}).then(()=>show('Parametri manuali rilasciati: tornano i pad')),
+  'nav-more':()=>{s.navMore=!s.navMore;render()},
   'sidebar-toggle':()=>{
     s.sidebarCollapsed=!s.sidebarCollapsed
     try {localStorage.setItem('smart-dmx-sidebar',s.sidebarCollapsed?'closed':'open')}catch{}
@@ -709,23 +768,24 @@ const actions={
   }).then(()=>{s.presetDraft=null;render()}),
   'preset-edit':id=>{s.presetDraft=clone(p().presets.find(v=>v.id===id));draft();render()},
   'preset-reset':()=>{s.presetDraft=null;render()},
-  'preset-remove':id=>cfgUpdate('Preset rimosso',(_,p)=>{p.presets=p.presets.filter(v=>v.id!==id)}),
+  'preset-remove':id=>removeWithUndo('Preset rimosso','presets',id),
   'palette-save':()=>{const name=$('#palette-name').value.trim();return cfgUpdate('Palette salvata',(_,p)=>p.palettes.push({id:uid(),name,colors:clone(scopedLayer(s,'color').palette)}))},
-  'palette-remove':id=>cfgUpdate('Palette rimossa',(_,p)=>{p.palettes=p.palettes.filter(v=>v.id!==id)}),
+  'palette-remove':id=>removeWithUndo('Palette rimossa','palettes',id),
   ...settingsPage.actions,
   'artnet-toggle':async()=>{
     const status=s.status
     if(!s.online||!s.client||!status||s.artnetRequest)return
     if(status.recoveryPending){
-      if(confirm('Annullare il ripristino automatico di Art-Net?'))await actions['pi-recovery-cancel']()
+      if(await ask('Il Pi non riaccenderà Art-Net da solo dopo il riavvio.',{title:'Annullare il ripristino automatico?',confirm:'Annulla ripristino'}))await actions['pi-recovery-cancel']()
       return
     }
     const live=status.net.mode==='live'
     if(!live&&!status.liveReady)return
     const value=live?'simulation':'live'
-    const prompt=live?'Sei sicuro di voler spegnere Art-Net? Il controller torna in simulazione.':
-      'Sei sicuro di voler accendere Art-Net? La trasmissione parte in blackout.'
-    if(!confirm(prompt))return
+    const prompt=live?'Le luci si spengono e il controller torna in simulazione.':
+      'La trasmissione parte in blackout: le luci restano spente finché non togli il blackout.'
+    if(!await ask(prompt,{title:live?'Spegnere Art-Net?':'Accendere Art-Net?',confirm:live?'Spegni Art-Net':'Accendi Art-Net',danger:live}))return
+    if(!s.online||!s.client||s.artnetRequest)return
     s.artnetRequest=value
     updateTelemetry()
     try {await command({type:'mode',value,arm:!live})}
@@ -738,9 +798,9 @@ const actions={
   ...wizardPage.actions,
   'show-new':()=>showAction('new',{name:$('[data-field=show-name]').value},'Show vuoto creato'),
   'show-copy':()=>showAction('copy',{name:$('[data-field=show-name]').value},'Copia dello show salvata'),
-  'show-load':id=>{
+  'show-load':async id=>{
     const live=s.status?.net.mode==='live'
-    if(live&&!confirm('Passare allo show «'+(s.config.projects[id]?.name??'')+'» con Art-Net acceso? Le luci sfumano in 2 secondi.'))return undefined
+    if(live&&!await ask('Art-Net è acceso: le luci sfumano nel nuovo show in 2 secondi.',{title:'Passare a «'+(s.config.projects[id]?.name??'')+'»?',confirm:'Cambia show'}))return undefined
     return showAction('load',{id},live?'Show caricato con dissolvenza':'Show caricato in blackout')
   }
 }
@@ -985,6 +1045,7 @@ function updateAuth(auth) {
   const label=$('#password-state')
   if(label)label.textContent=s.passwordConfigured?'Password attiva · chiave di recupero disponibile':'Accesso con chiave del server'
 }
+bindPatchDrag(app,(id,index)=>{if(actions['patch-move'])safe(()=>actions['patch-move'](id+'/'+index))})
 app.addEventListener('submit',ev=>{
   const form=ev.target
   if(form.id==='login-form'){
@@ -1010,6 +1071,17 @@ app.addEventListener('submit',ev=>{
   }
 })
 app.addEventListener('click',ev=>{
+  const option=ev.target.closest('[data-multi-opt]')
+  if(option){
+    const field=option.closest('.chip-multi')?.querySelector('select')
+    const entry=field?[...field.options].find(item=>item.value===option.dataset.multiOpt):null
+    if(field&&entry){
+      entry.selected=!entry.selected
+      option.setAttribute('aria-pressed',String(entry.selected))
+      field.dispatchEvent(new Event('change',{bubbles:true}))
+    }
+    return
+  }
   if(!ev.target.closest('#show-menu')||ev.target.closest('#show-menu a'))$('#show-menu')?.removeAttribute('open')
   const node=ev.target.closest('[data-act]')
   if(node?.dataset.act==='swatch'&&(colorEditor||ev.detail>0&&blockedSwatches.has(node)))return
@@ -1064,7 +1136,7 @@ app.addEventListener('change',ev=>safe(async()=>{
     s.devices=await api('/api/devices/'+el.dataset.deviceName,'PUT',{name:el.value});el.blur();renderDevices(s);show('Nome salvato');return
   }
   if(el.id==='update-channel'){
-    if(el.value==='beta'&&!confirm('Il canale Beta propone versioni non ancora collaudate dal vivo. Attivarlo?')){
+    if(el.value==='beta'&&!await ask('Il canale Beta propone versioni non ancora collaudate dal vivo.',{title:'Attivare il canale Beta?',confirm:'Attiva Beta'})){
       el.value=s.updates?.channel??'stable';return
     }
     try{s.updates=await api('/api/updates/channel','PUT',{channel:el.value})}
@@ -1085,7 +1157,7 @@ app.addEventListener('change',ev=>safe(async()=>{
     return
   }
   if(el.id==='backup-file'&&el.files[0]){
-    if(!confirm('Sostituire configurazione e libreria con il backup selezionato?'))return
+    if(!await ask('Configurazione e libreria attuali vengono sostituite dal backup selezionato.',{title:'Ripristinare il backup?',confirm:'Ripristina',danger:true}))return
     const config=JSON.parse(await el.files[0].text())
     applyConfig(await api('/api/config','PUT',{config,revision:s.revision}))
     route();show('Backup importato');return

@@ -1,4 +1,4 @@
-import { escape as e, icon, slider, select, field, button, panel, chip, toggle, input, getProject, getMode, multi, capNames, sortedUnique, pct, fixtureThumb, liveLock } from './ui.mjs'
+import { effectLabel, zoneLabel, escape as e, icon, slider, select, field, button, panel, chip, toggle, input, getProject, getMode, multi, capNames, sortedUnique, pct, fixtureThumb, liveLock } from './ui.mjs'
 import { batchPatchView } from './patch-batch.mjs'
 import { addressCheck, addressCheckView, dmxPatchView } from './patch-dmx.mjs'
 import { stageBoard } from './stage-board.mjs'
@@ -21,18 +21,20 @@ export function patchView(s) {
   const mode=f?getMode(s,f):null
   const dmx=s.patchDisplay==='dmx'
   const locked=s.status?.net.mode==='live'
-  const table='<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Profilo</th><th>Universo</th><th>Canali</th><th>Azioni</th></tr></thead><tbody>'+
+  const table='<div class="table-wrap"><table><thead><tr><th><span class="sr-only">Ordine</span></th><th>Nome</th><th>Profilo</th><th>Universo</th><th>Canali</th><th>Azioni</th></tr></thead><tbody>'+
     p.patch.map((r,i)=>{
       const m=getMode(s,r)
       const profile=s.config.fixtures.find(pr=>pr.id===r.profile)
-      return '<tr class="'+(f?.id===r.id?'selected-row':'')+'"><td>'+e(r.name)+'</td><td><span class="patch-profile">'+
-        fixtureThumb(profile,'mini')+'<span>'+e(profile?.model)+'<small>'+e(m?.name)+'</small></span></span></td><td>'+r.universe+
-        '</td><td>'+r.address+'–'+(r.address+(m?.footprint??1)-1)+'</td><td><div class="row patch-quick-actions">'+
-        action('patch-edit','Modifica',r.id)+button('patch-remove',icon('trash',14)+' Rimuovi',{value:r.id,className:'patch-row-remove',
-          disabled:locked,title:'Rimuovi '+r.name})+
-        button('patch-sort','↑',{value:r.id+'/up',disabled:i===0,title:'Sposta sopra'})+
-        button('patch-sort','↓',{value:r.id+'/down',disabled:i===p.patch.length-1,title:'Sposta sotto'})+
-        '</div></td></tr>'
+      return '<tr data-patch-row class="'+(f?.id===r.id?'selected-row':'')+'"><td class="drag-cell"><button type="button" class="ghost drag-handle" data-patch-drag="'+e(r.id)+'" aria-label="Trascina '+e(r.name)+' per riordinare">'+icon('grip',18)+'</button></td><td>'+e(r.name)+'</td><td><span class="patch-profile">'+
+        fixtureThumb(profile,'mini')+'<span>'+e(profile?.model)+'<small>'+e(m?.name)+'</small></span></span></td><td class="num">'+r.universe+
+        '</td><td class="num">'+r.address+'–'+(r.address+(m?.footprint??1)-1)+'</td><td><div class="row patch-quick-actions">'+
+        action('patch-edit','Modifica',r.id)+
+        // Azioni meno frequenti e distruttive in un menu di riga: niente muro di pulsanti rossi.
+        '<details class="row-menu"><summary aria-label="Altre azioni per '+e(r.name)+'">'+icon('menu',16)+'</summary><div>'+
+        button('patch-sort',icon('left',14)+' Sposta sopra',{value:r.id+'/up',disabled:i===0,className:'ghost row-menu-up'})+
+        button('patch-sort',icon('right',14)+' Sposta sotto',{value:r.id+'/down',disabled:i===p.patch.length-1,className:'ghost row-menu-down'})+
+        button('patch-remove',icon('trash',14)+' Rimuovi',{value:r.id,className:'ghost patch-row-remove',disabled:locked,title:'Rimuovi '+r.name})+
+        '</div></details></div></td></tr>'
     }).join('')+'</tbody></table></div>'
   const occupancy=sortedUnique(p.patch.map(f=>f.universe)).map(u=>{
     const fxs=p.patch.filter(f=>f.universe===u)
@@ -40,7 +42,7 @@ export function patchView(s) {
     return '<div class="occupancy"><strong>Universo '+u+'</strong><span>'+used+' / 512</span><div>'+fxs.map(f=>
       '<i style="left:'+((f.address-1)/5.12)+'%;width:'+(getMode(s,f).footprint/5.12)+'%" title="'+e(f.name)+'"></i>').join('')+'</div></div>'
   }).join('')
-  const editor=f?panel('Apparecchio','patch',field('Nome',input('patch.name',f.name))+
+  const editor=f?panel('Faro','patch',field('Nome',input('patch.name',f.name))+
     liveLock(locked,field('Profilo',select('patch.profile',f.profile,codes))+field('Modalità',select('patch.mode',f.mode,fixture?.modes.map(m=>[m.id,m.name])??[]))+
     '<div class="two">'+field('Universo',num('patch.universe',f.universe,0,32767))+
     field('Indirizzo',num('patch.address',f.address,1,512))+'</div>'+(mode?addressCheckView(s,f):'')+
@@ -53,20 +55,20 @@ export function patchView(s) {
   const g=s.groupDraft
   const groups=panel('Gruppi','live','<div class="effects">'+p.groups.map(v=>chip('group-edit',v.name,v.id,g?.id===v.id)).join('')+
     '</div>'+row(action('group-new','Nuovo gruppo'))+(g?.automatic?
-    '<p class="empty">Gruppo automatico · '+g.members.length+(g.members.length===1?' apparecchio':' apparecchi')+'</p><ul class="automatic-members">'+
+    '<p class="empty">Gruppo automatico · '+g.members.length+(g.members.length===1?' faro':' fari')+'</p><ul class="automatic-members">'+
     fnames(s).filter(([id])=>g.members.includes(id)).map(([,name])=>'<li>'+e(name)+'</li>').join('')+'</ul>':
     g?field('Nome',input('group.name',g.name))+
-    '<fieldset class="group-fixtures"><legend>Apparecchi <span id="group-member-count">'+g.members.length+' selezionati</span></legend>'+
+    '<fieldset class="group-fixtures"><legend>Fari <span id="group-member-count">'+g.members.length+' selezionati</span></legend>'+
     '<div>'+fnames(s).map(([id,name])=>toggle('group-member.'+id,g.members.includes(id),e(name))).join('')+'</div></fieldset>'+
     row(primary('group-save','Salva gruppo')+
     button('group-remove','Rimuovi gruppo',{className:'danger',disabled:!p.groups.some(v=>v.id===g.id)})):''))
   const switcher='<div class="patch-views" role="group" aria-label="Vista patch">'+
     [['list','Lista','menu'],['dmx','DMX','grid']].map(([value,label,ico])=>'<button type="button" data-act="patch-display" data-value="'+value+
       '" aria-pressed="'+(value===(dmx?'dmx':'list'))+'">'+icon(ico,16)+label+'</button>').join('')+'</div>'
-  return title('Patch','Apparecchi, gruppi e indirizzamento',switcher+primary('batch-open',icon('plus',17)+' Aggiungi fari'))+
+  return title('Patch','Fari, gruppi e indirizzamento',switcher+primary('batch-open',icon('plus',17)+' Aggiungi fari'))+
     batchPatchView(s)+(dmx?dmxPatchView(s):'')+
     '<div class="detail-grid'+(dmx?' patch-dmx-detail':'')+'">'+
-    (dmx?'':'<div>'+panel('Apparecchi','patch',table)+panel('Universi','sim',occupancy||'<p class="empty">Nessun universo occupato.</p>')+'</div>')+
+    (dmx?'':'<div>'+panel('Fari','patch',table)+panel('Universi','sim',occupancy||'<p class="empty">Nessun universo occupato.</p>')+'</div>')+
     '<div id="patch-editor">'+editor+groups+'</div></div>'
 }
 export function fixtureView(s) {
@@ -109,15 +111,15 @@ export function stageView(s) {
   s.stage??=structuredClone(p.patch.map(({id,x,y,angle})=>({id,x,y,angle})))
   const selected=s.stage.find(f=>f.id===s.stageSelected)
   const names=new Map(fnames(s))
-  const fixtureTools=field('Selezione',select('stage-select',s.stageSelected??'',[['','Scegli apparecchio'],...names]))+
+  const fixtureTools=field('Selezione',select('stage-select',s.stageSelected??'',[['','Scegli faro'],...names]))+
     (selected?slider('stage-angle',selected.angle,'Rotazione',-180,180,1,v=>v+'°')+action('stage-identify','Identifica'):'')
   const layoutTools=field('Layout salvato',select('layout-select',s.stageLayout??'',[['','Scegli layout'],...p.layouts.map(l=>[l.id,l.name])]))+
     field('Nome nuovo layout',input('stage-layout-name',s.stageLayoutName??'','text','id="layout-name" maxlength="96"'))+
     action('layout-save','Salva versione')
   return title('Stage','Disposizione fisica ed effetti spaziali',primary('stage-save','Salva posizioni'))+
-    '<div class="stage-tools">'+panel('Apparecchio','fixture','<div class="stage-fields">'+fixtureTools+'</div>')+
+    '<div class="stage-tools">'+panel('Faro','fixture','<div class="stage-fields">'+fixtureTools+'</div>')+
     panel('Layout','stage','<div class="stage-fields">'+layoutTools+'</div>')+'</div>'+
-    stageBoard(s.stage,names,s.stageSelected)
+    stageBoard(s.stage,names,s.stageSelected,'stage-select',true)
 }
 export function smartView(s) {
   const p=getProject(s), v=s.status?.smart??p.smart
@@ -127,10 +129,10 @@ export function smartView(s) {
       slider('smart.energy',v.energy,'Energia')+slider('smart.movement',v.movement,'Movimento')+slider('smart.color',v.color,'Variazione colore')+
       slider('smart.dimmer',v.dimmer,'Dimmer')+slider('smart.complexity',v.complexity,'Complessità')+
       field('Variazione ogni',select('smart.bars',v.bars,[[4,'4 battute'],[8,'8 battute'],[16,'16 battute'],[32,'32 battute']])))+'</div><div>'+
-      panel('Vincoli','target',field('Zone consentite',multi('smart.zones',v.zones,p.zones.map(z=>[z,z])))+
+      panel('Vincoli','target',field('Zone consentite',multi('smart.zones',v.zones,p.zones.map(z=>[z,zoneLabel(z)])))+
       field('Componenti bloccate',multi('smart.locks',v.locks,[['move','Movimento'],['color','Colore'],['dim','Dimmer'],['zone','Zona']]))+
       field('Effetti esclusi',multi('smart.excluded',v.excluded,['Circle','Figure Eight','Lissajous','Fan','Wave','Horizontal Sweep','Static','Solid',
-      'Alternating','Color Wave','Fade','Beat Pulse','Chase','Pulse'].map(f=>[f,f])))+
+      'Alternating','Color Wave','Fade','Beat Pulse','Chase','Pulse'].map(f=>[f,effectLabel(f)])))+
       field('Palette',select('smart-palette','',[['','Usa una palette salvata'],...p.palettes.map(v=>[v.id,v.name])]))+
       '<div class="swatches">'+v.palette.map((color,i)=>'<label class="swatch" style="--swatch:'+color+'"><input aria-label="Colore '+(i+1)+
       '" data-field="smart.palette.'+i+'" type="color" value="'+color+'"></label>').join('')+'</div>')+'</div></div>'
@@ -144,7 +146,7 @@ export function presetView(s) {
     (v.automatic?'':action('preset-edit','Modifica',v.id)+button('preset-remove','×',{value:v.id,className:'danger',title:'Rimuovi preset'})))+'</div>').join(''):
     '<p class="empty">Nessun preset salvato.</p>')+'</div>')+
     panel('Palette','palette','<div class="list">'+p.palettes.map(v=>'<div class="list-item"><strong>'+e(v.name)+'</strong><span class="row">'+
-    v.colors.map(c=>'<i class="mini-swatch" style="background:'+c+'"></i>').join('')+button('palette-remove','×',{value:v.id,className:'danger',title:'Rimuovi palette'})+'</span></div>').join('')+
+    v.colors.map(c=>'<i class="mini-swatch" style="background:'+c+'"></i>').join('')+button('palette-remove',icon('trash',16),{value:v.id,className:'ghost palette-remove',title:'Rimuovi palette'})+'</span></div>').join('')+
     '</div>'+field('Nome della palette','<input id="palette-name" maxlength="96">')+action('palette-save','Salva colori correnti'))+'</div><div>'+
     panel('Nuovo preset','plus',field('Nome',input('preset.name',draft.name))+
     field('Transizione (ms)',num('preset.fade',draft.fade,0,15000,50))+
@@ -154,8 +156,8 @@ export function presetView(s) {
 export function settingsView(s) {
   const p=getProject(s), v=s.settingsDraft??p.settings
   const section=s.settingsSection??'network'
-  const sections=[['network','Rete DMX','link'],['pioneer','Pioneer','link'],['music','Clock','clock'],['show','Show e backup','shows'],
-    ['security','Sicurezza','power'],['devices','Dispositivi','link'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','power']]
+  const sections=[['network','Rete DMX','network'],['pioneer','Pioneer','deck'],['music','Clock','clock'],['show','Show e backup','shows'],
+    ['security','Sicurezza','shield'],['devices','Dispositivi','tablet'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','download']]
   let content
   if(section==='network'){
     content=panel('Art-Net','link',liveLock(s.status?.net.mode==='live','<div class="two">'+field('IP destinazione',input('settings.ip',v.ip))+
@@ -199,9 +201,9 @@ export function settingsView(s) {
       action('logout','Esci')+'</div></form>')
   }
   return title('Impostazioni','',['updates','pioneer','devices'].includes(section)?'':primary('settings-save','Salva impostazioni'))+
-    '<div class="settings-tabs" role="group" aria-label="Sezioni impostazioni">'+sections.map(([key,label,mark])=>
+    '<div class="settings-shell"><div class="settings-tabs" role="group" aria-label="Sezioni impostazioni">'+sections.map(([key,label,mark])=>
       '<button type="button" data-act="settings-section" data-value="'+key+'" aria-pressed="'+(key===section)+'">'+
-      icon(mark,18)+' '+label+'</button>').join('')+'</div><div class="settings-grid">'+content+'</div>'
+      icon(mark,18)+' '+label+'</button>').join('')+'</div><div class="settings-grid">'+content+'</div></div>'
 }
 export function simulatorView(s) {
   const p=getProject(s), universes=sortedUnique(p.patch.map(f=>f.universe))
@@ -210,15 +212,15 @@ export function simulatorView(s) {
     '<div class="detail-grid"><div>'+panel('Universo DMX','sim',field('Universo',select('sim-universe',s.universe,universes))+
       '<div class="dmx-grid">'+Array.from({length:512},(_,i)=>'<div><small>'+String(i+1).padStart(3,'0')+
         '</small><strong data-slot="'+i+'">0</strong></div>').join('')+'</div>')+
-    panel('Stato del rig','fixture','<div class="table-wrap"><table><thead><tr><th>Apparecchio</th><th>Livello</th><th>Pan/Tilt</th><th>Effetti</th></tr></thead><tbody>'+
+    panel('Stato del rig','fixture','<div class="table-wrap"><table><thead><tr><th>Faro</th><th>Livello</th><th>Pan/Tilt</th><th>Effetti</th></tr></thead><tbody>'+
       p.patch.map(f=>'<tr data-sim="'+e(f.id)+'"><td>'+e(f.name)+'</td><td data-intensity>–</td><td data-position>–</td><td data-effects>–</td></tr>').join('')+
       '</tbody></table></div>')+'</div><div>'+panel('Diagnostica','link','<div id="diag"><p class="empty">Attesa telemetria…</p></div>')+
-    panel('Test canali','settings',(f&&mode?field('Apparecchio',select('raw-fixture',f.id,fnames(s)))+
+    panel('Test canali','settings',(f&&mode?field('Faro',select('raw-fixture',f.id,fnames(s)))+
     (s.status?.net.mode==='live'?'<p class="empty">Il test dei singoli canali è disponibile ad Art-Net spento.</p>':mode.channels.map(c=>
     ['pan','panFine','tilt','tiltFine','shutter','smoke','strobe','movementSpeed','special'].includes(c.kind)?
       '<p class="empty">'+c.index+' · '+e(c.name)+' · controllo asse o funzione protetta</p>':
       slider('raw.'+c.index,s.status?.raw[f.id]?.[c.index]??0,c.index+' · '+e(c.name),0,255,1,v=>v)).join('')+
-    row(action('raw-clear','Rilascia override',f.id))):'<p class="empty">Nessun apparecchio.</p>'))+'</div></div>'
+    row(action('raw-clear','Rilascia override',f.id))):'<p class="empty">Nessun faro.</p>'))+'</div></div>'
 }
 export function updatePages(s) {
   const t=s.status

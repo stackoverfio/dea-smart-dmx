@@ -19,11 +19,11 @@
   .sidebar{padding:10px 5px}
   .sidebar .brand{margin:6px auto 20px}
   .sidebar .brand>div,.sidebar nav span,.nav-new-tab{display:none}
-  .nav-group{margin:6px 8px;height:1px;overflow:hidden;color:transparent;background:var(--stroke)}
+  .nav-group{margin:6px 8px;height:1px;overflow:hidden;color:transparent;background:var(--line-2)}
   .sidebar-artnet{grid-template-columns:1fr;justify-items:center;gap:2px;padding:3px 1px}
   .sidebar-artnet-label{display:none}
   .sidebar nav a{justify-content:center;padding:0}
-  .show-menu summary{grid-template-columns:1fr;justify-items:center;gap:3px;padding:4px 1px;font-size:9px}
+  .show-menu summary{grid-template-columns:1fr;justify-items:center;gap:3px;padding:4px 1px;font-size:11px}
   .show-chevron{display:none}
   .topbar{padding:10px 12px}
   .workspace{padding-left:13px;padding-right:13px}
@@ -32,21 +32,21 @@
 }
 @media(max-width:690px){
   .shell{display:flex;flex-direction:column}
-  .sidebar{order:2;border-top:1px solid var(--stroke);border-right:none;padding:3px 5px;height:auto}
+  .sidebar{order:2;border-top:1px solid var(--line-2);border-right:none;padding:3px 5px;height:auto}
   .sidebar .brand{display:none}
   .top-brand{display:flex}
   .shell.sidebar-collapsed{grid-template-columns:none}
   .shell.sidebar-collapsed>.sidebar{display:none}
   .top-brand .brand-mark{width:22px;height:22px}
   .top-start{min-width:0;gap:5px}
-  .top-health{display:grid;gap:2px;padding:3px 4px;font-size:9px}
-  .top-health small{font-size:8px}
+  .top-health{display:grid;gap:2px;padding:3px 4px;font-size:11px}
+  .top-health small{font-size:11px}
   .top-health svg{width:9px;height:9px}
   .sidebar nav{display:flex;overflow:auto;padding-bottom:2px;gap:3px}
   .nav-group{display:none}
   .sidebar nav a{min-width:54px;min-height:44px;display:grid;gap:2px;justify-items:center;align-content:center;padding:0 4px;flex:0 0 auto}
   .sidebar nav svg{width:15px;height:15px}
-  .sidebar nav span{display:block;font-size:8px}
+  .sidebar nav span{display:block;font-size:11px}
   .sidebar-footer{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-top:2px}
   .show-menu summary{grid-template-columns:auto minmax(0,1fr) auto;justify-items:start;gap:6px;padding:5px 10px;font-size:12px}
   .show-chevron{display:flex}
@@ -60,16 +60,16 @@
   .connection{min-width:0;gap:5px}
   .connection>div{min-width:0}
   .connection #mode-label,.connection #node-label{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:76px}
-  .connection span{font-size:8px}
-  .connection small{font-size:8px}
+  .connection span{font-size:11px}
+  .connection small{font-size:11px}
   .top-controls{justify-self:end}
   .bpm{grid-template-columns:30px 47px;padding:0;column-gap:3px}
-  .bpm label{font-size:8px}.bpm input{font-size:13px}
-  .bpm small{font-size:7px}
-  .tap{min-height:33px;padding:0 6px;font-size:9px}
+  .bpm label{font-size:11px}.bpm input{font-size:13px}
+  .bpm small{font-size:11px}
+  .tap{min-height:33px;padding:0 6px;font-size:11px}
   .smart-state{display:none!important}
   .live-topbar .top-controls .beatreset{width:44px;height:44px;min-height:44px;padding:0;flex:none}
-  .top-end button{height:33px;min-height:33px;font-size:8px;padding:0 6px;gap:4px}
+  .top-end button{height:33px;min-height:33px;font-size:11px;padding:0 6px;gap:4px}
   .topbar:not(.live-topbar){grid-template-columns:minmax(0,1fr) auto}
   .topbar:not(.live-topbar) .top-end{grid-column:1/-1;justify-content:flex-end}
   .topbar:not(.live-topbar) .top-end button{min-height:44px;font-size:11px;padding-inline:9px}
@@ -77,13 +77,13 @@
   .live-topbar .top-end button{font-size:clamp(9px,2.7vw,12px);padding:0 4px;gap:4px;white-space:normal}
   .live-topbar .top-end svg{width:15px;height:15px;flex:none}
   .top-master{width:100%;grid-row:2;grid-column:1/-1;grid-template-columns:82px 1fr;grid-template-rows:22px;gap:8px;align-items:center}
-  .top-master label{font-size:9px}
+  .top-master label{font-size:11px}
   .workspace{padding:15px 11px 20px}
   .page-title{align-items:flex-start;margin-bottom:13px;gap:6px}
   .page-title h1{font-size:26px}
   .page-title p{font-size:11px;margin-top:5px}
   .title-actions{justify-content:flex-end;gap:3px}
-  .title-actions button,.title-actions a{font-size:10px;padding:0 7px;min-height:32px}
+  .title-actions button,.title-actions a{font-size:11px;padding:0 7px;min-height:32px}
   .live-targets{padding:7px 8px;margin-bottom:9px}
   .group-bar{flex-direction:column;align-items:stretch;gap:4px}
   .group-buttons{gap:5px}
@@ -118,7 +118,7 @@
 
 .settings-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 15px}
 .settings-tabs button{min-height:44px}
-.settings-tabs [aria-pressed=true]{color:var(--accent-text);border-color:var(--accent-border);background:var(--accent-soft)}
+.settings-tabs [aria-pressed=true]{color:var(--tx-1);border-color:var(--sel-line);background:var(--sel-bg)}
 .settings-grid,.host-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .settings-grid>.panel,.host-overview>.panel,.host-metrics>.panel{min-width:0;margin:0}
 .host-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-bottom:12px}
@@ -126,14 +126,40 @@
 .host-control-actions{display:flex;flex-wrap:wrap;gap:8px}
 .host-control-actions button{min-height:44px}
 .host-value{display:block;font-size:clamp(23px,3vw,34px);line-height:1.2;font-variant-numeric:tabular-nums;margin:4px 0 10px}
-.host-metrics progress{display:block;width:100%;height:8px;accent-color:var(--accent);margin-bottom:8px}
+.host-metrics progress{display:block;width:100%;height:8px;accent-color:var(--info);margin-bottom:8px}
 .host-data{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:4px 12px;margin:0;font-size:12px}
-.host-data dt{color:var(--muted)}
+.host-data dt{color:var(--tx-2)}
 .host-data dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .host-network{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:8px}
-.host-interface{min-width:0;border:1px solid var(--stroke);border-radius:8px;padding:10px}
+.host-interface{min-width:0;border:1px solid var(--line-2);border-radius:6px;padding:10px}
 .host-interface header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:9px}
-.host-interface header span{font-size:11px;color:var(--muted);text-align:right}
+.host-interface header span{font-size:11px;color:var(--tx-2);text-align:right}
 @media(max-width:820px){
   .settings-grid,.host-overview{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Telefono: in basso solo le viste per suonare più il menu Prepara; Art-Net e show dentro il menu */
+@media(max-width:690px){
+  .sidebar nav a.nav-prep{display:none}
+  .nav-more{display:grid;gap:2px;justify-items:center;align-content:center;min-width:64px;min-height:var(--h-control);padding:0 4px;flex:0 0 auto;
+    background:none;border-color:transparent;color:var(--tx-2);font-size:11px}
+  .nav-more svg{width:15px;height:15px}
+  .shell:not(.nav-more-open) .sidebar-footer{display:none}
+  .shell.nav-more-open .sidebar nav{flex-wrap:wrap}
+  .shell.nav-more-open .sidebar nav a.nav-prep{display:grid}
+  .shell.nav-more-open .nav-more{color:var(--tx-1);border-color:var(--line-2)}
+  .sidebar nav a,.sidebar nav span{font-size:11px}
+  .sidebar nav{justify-content:space-around}
+  .top-brand{display:none}
+  .output-pill #node-label{display:none}
+  .connection #mode-label{max-width:none}
+}
+
+/* Impostazioni: sotto-menu verticale a sinistra su schermi larghi */
+@media(min-width:900px){
+  .settings-shell{display:grid;grid-template-columns:210px minmax(0,1fr);gap:var(--sp-5);align-items:start}
+  .settings-shell>.settings-tabs{flex-direction:column;flex-wrap:nowrap;position:sticky;top:0;margin:0}
+  .settings-shell>.settings-tabs button{justify-content:flex-start;width:100%}
+}
+@media(max-width:899px){.settings-shell>.settings-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:var(--sp-1)}}
+.settings-tabs [aria-pressed=true]{color:var(--tx-1);border-color:var(--sel-line);background:var(--sel-bg)}

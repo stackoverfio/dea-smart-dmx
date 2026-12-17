@@ -1,3 +1,4 @@
+import { ask } from './dialog.mjs'
 // Azioni delle pagine Patch e Fixture (patch, griglia DMX, aggiunta multipla, gruppi, profili).
 // Spostate da app.mjs senza cambi di comportamento: le dipendenze arrivano dal contesto dell'app.
 import { $, getMode } from './ui.mjs'
@@ -41,7 +42,7 @@ export function patchActions(ctx) {
   async function removePatchedFixture(id) {
     requirePatchEditable()
     const fixture=p().patch.find(f=>f.id===id)
-    if(!fixture||!confirm('Rimuovere '+fixture.name+' dal Patch?'))return
+    if(!fixture||!await ask('Il faro esce dal patch e dai gruppi.',{title:'Rimuovere «'+fixture.name+'»?',confirm:'Rimuovi',danger:true}))return
     await cfgUpdate(fixture.name+' rimosso',(_,p)=>{
       p.patch=p.patch.filter(f=>f.id!==id)
       p.groups.forEach(g=>{g.members=g.members.filter(x=>x!==id)})
@@ -90,7 +91,7 @@ export function patchActions(ctx) {
   }
   const actions={
     'batch-open':()=>{
-      s.patchBatch??={items:[],universe:s.patchDraft?.universe??0,query:'',preview:null,error:'',pending:false,generation:0}
+      s.patchBatch??={items:[],universe:s.patchDraft?.universe??1,query:'',preview:null,error:'',pending:false,generation:0}
       render()
       $('#batch-patch')?.scrollIntoView({block:'start'})
     },
@@ -119,8 +120,14 @@ export function patchActions(ctx) {
       const [id,dir]=key.split('/'),i=p.patch.findIndex(f=>f.id===id),j=i+(dir==='up'?-1:1)
       ;[p.patch[i],p.patch[j]]=[p.patch[j],p.patch[i]]
     }),
+    'patch-move':key=>cfgUpdate('Ordine aggiornato',(_,p)=>{
+      const [id,to]=key.split('/'),i=p.patch.findIndex(f=>f.id===id),index=Number(to)
+      if(i<0||!Number.isInteger(index))return
+      const [item]=p.patch.splice(i,1)
+      p.patch.splice(Math.max(0,Math.min(index,p.patch.length)),0,item)
+    }),
     'patch-auto':async()=>{s.patchDraft.address=(await assignment(s.patchDraft)).address;render()},
-    'patch-save':()=>cfgUpdate('Apparecchio salvato',(_,p)=>replaceItem(p.patch,s.patchDraft)),
+    'patch-save':()=>cfgUpdate('Faro salvato',(_,p)=>replaceItem(p.patch,s.patchDraft)),
     'patch-remove':id=>removePatchedFixture(id),
     'patch-copy':()=>cfgUpdate('Copie aggiunte',(c,p)=>{
       const src=s.patchDraft, width=getMode(s,src).footprint
@@ -150,7 +157,7 @@ export function patchActions(ctx) {
       render()
     },
     'group-save':()=>cfgUpdate('Gruppo salvato',(_,p)=>replaceItem(p.groups,s.groupDraft)),
-    'group-remove':()=>cfgUpdate('Gruppo rimosso',(_,p)=>{p.groups=p.groups.filter(g=>g.id!==s.groupDraft.id)})
+    'group-remove':()=>ctx.removeWithUndo('Gruppo rimosso','groups',s.groupDraft.id)
       .then(()=>{s.groupDraft=null;render()}),
     'fixture-new':()=>{
       s.fixtureDraft={version:1,id:uid(),manufacturer:'',model:'',category:'Wash',demo:true,modes:[
@@ -161,7 +168,7 @@ export function patchActions(ctx) {
     'fixture-duplicate':()=>{s.fixtureDraft={...clone(s.fixtureDraft),id:uid(),model:s.fixtureDraft.model.slice(0,89)+' copia'};draft();render()},
     'fixture-export':()=>download('fixture.json',s.fixtureDraft),
     'fixture-icon-remove':()=>{delete s.fixtureDraft.icon;draft();render()},
-    'fixture-remove':()=>confirm('Rimuovere il profilo dalla libreria?')&&cfgUpdate('Profilo rimosso',c=>{
+    'fixture-remove':async()=>await ask('Il profilo viene tolto dalla libreria.',{title:'Rimuovere il profilo?',confirm:'Rimuovi',danger:true})&&cfgUpdate('Profilo rimosso',c=>{
       c.fixtures=c.fixtures.filter(f=>f.id!==s.fixtureDraft.id)
     }).then(()=>{s.fixtureDraft=null;render()}),
     'fixture-save':()=>cfgUpdate('Profilo salvato',c=>replaceItem(c.fixtures,s.fixtureDraft)),

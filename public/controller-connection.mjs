@@ -28,16 +28,72 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   const overlay=$('#connection-overlay')
   const title=$('#connection-title')
   let socket, retryTimer
-  let lastMessage=0, reconnects=0, retrying=false
+  let lastMessage=0, reconnects=0, retrying=false, connectionLost=false
+  // Latenza: un ping ogni 2 s se il server lo supporta; media mobile del tempo di andata e ritorno.
+  let pingSupported=false, pingSeq=0, latency=/** @type {number|null} */(null), lastPong=0
+  const pingSent=new Map()
+  function showLatency(){
+    const node=$('#latency')
+    if(!node)return
+    const stale=!state.online||!pingSupported||Date.now()-lastPong>6000
+    const ms=stale?null:latency
+    node.dataset.level=ms===null?'none':ms<60?'good':ms<150?'slow':'bad'
+    const text=node.querySelector('b')
+    if(text)text.textContent=ms===null?'--':String(Math.round(ms))
+    node.title=ms===null?'Latenza non disponibile':'Latenza con il controller: '+Math.round(ms)+' ms'
+  }
+  setInterval(()=>{
+    if(socket?.readyState===WebSocket.OPEN&&pingSupported&&!document.hidden){
+      const id=String(++pingSeq%100000)
+      pingSent.set(id,performance.now())
+      if(pingSent.size>10)pingSent.delete(pingSent.keys().next().value)
+      socket.send('ping:'+id)
+    }
+    showLatency()
+  },2000)
 
   function hideOverlay(){
-    if(overlay instanceof HTMLDialogElement&&overlay.open)overlay.close()
+    if(!(overlay instanceof HTMLDialogElement)||!overlay.open)return
+    overlay.close()
+    const wasLost=connectionLost||overlay.dataset.kind==='reboot'||overlay.dataset.kind==='poweroff'
+    connectionLost=false
+    // Al rientro si dice che lo show è andato avanti sul controller.
+    const toast=$('#toast')
+    if(wasLost&&state.online&&toast){toast.hidden=false;toast.className='';toast.textContent=overlay.dataset.kind==='reboot'||overlay.dataset.kind==='poweroff'?'Raspberry Pi di nuovo online':'Riconnesso · lo show è proseguito sul controller'
+      const text=toast.textContent
+      setTimeout(()=>{if(toast.textContent===text)toast.hidden=true},3800)}
   }
+  let lostAt=0
+  const clock=ms=>{const t=Math.max(0,Math.round(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
   function updateOverlay(){
-    if(!state.config||state.online||document.hidden){hideOverlay();return}
-    if(title)title.textContent=state.connected?'Connessione persa':'Connessione al controller'
+    if(!state.config||state.online||document.hidden){hideOverlay();lostAt=0;return}
+    lostAt||=Date.now()
+    const power=state.hostPower&&Date.now()-state.hostPower.at<10*60*1000?state.hostPower.action:null
+    const detail=$('#connection-detail'), meta=$('#connection-meta')
+    if(overlay instanceof HTMLElement)overlay.dataset.kind=power??(state.connected?'lost':'connecting')
+    const since=clock(Date.now()-(power?state.hostPower.at:lostAt))
+    const recovery=state.hostControls?.recoveryEnabled
+    if(power==='reboot'){
+      if(title)title.textContent='Riavvio del Raspberry Pi'
+      if(detail)detail.textContent='Di solito torna in uno o due minuti e l’app si ricollega da sola. '+
+        (recovery?'Con il ripristino automatico attivo Art-Net può ripartire da solo.':'Il controller riparte in simulazione: riaccendi Art-Net quando sei pronto.')
+      if(meta)meta.textContent='Riavvio in corso · '+since+(reconnects?' · tentativo '+reconnects:'')
+    }else if(power==='poweroff'){
+      if(title)title.textContent='Raspberry Pi spento'
+      if(detail)detail.textContent='Attendi una decina di secondi che il LED verde del Pi smetta di lampeggiare, poi puoi togliere l’alimentazione. '+
+        'Quando lo riaccendi l’app si ricollega da sola.'
+      if(meta)meta.textContent='Spento da '+since
+    }else{
+      if(title)title.textContent=state.connected?'Connessione persa':'Connessione al controller'
+      if(state.connected)connectionLost=true
+      if(detail)detail.textContent='Lo show continua sul controller; fumo e flash tenuti premuti si rilasciano da soli. '+
+        'Controlla che il Raspberry Pi sia acceso e di essere sulla sua rete.'
+      if(meta)meta.textContent=(state.connected?'Senza collegamento da ':'In attesa da ')+since+(reconnects?' · tentativo '+reconnects:'')+(retrying?' · collegamento…':'')
+    }
     if(overlay instanceof HTMLDialogElement&&!overlay.open)overlay.showModal()
   }
+  // Il tempo trascorso si aggiorna anche senza messaggi dal controller.
+  setInterval(()=>{if(overlay instanceof HTMLDialogElement&&overlay.open)updateOverlay()},1000)
   function closeSocket(why=''){
     const current=socket
     socket=null
@@ -79,7 +135,18 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
       let type,value
       try{({type,value}=JSON.parse(event.data))}
       catch(error){report('ws_parse',(error?.message??error)+' · '+String(event.data?.length??'?')+' caratteri');return}
-      if(type==='hello')reconnects=0
+      if(type==='pong'){
+        const sent=pingSent.get(String(value))
+        if(sent!==undefined){
+          pingSent.delete(String(value))
+          const rtt=performance.now()-sent
+          latency=latency===null?rtt:latency*.7+rtt*.3
+          lastPong=Date.now()
+          showLatency()
+        }
+        return
+      }
+      if(type==='hello'){reconnects=0;pingSupported=Boolean(value?.ping);latency=null;pingSent.clear()}
       onMessage(type,value)
     }
     current.onclose=event=>{
@@ -151,5 +218,5 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   window.addEventListener('pagehide',pause)
   window.addEventListener('pageshow',event=>{if(event.persisted)resume()})
   setInterval(checkSocket,1000)
-  return {start,pause,visible,retry,send,updateOverlay,hideOverlay}
+  return {start,pause,visible,retry,send,updateOverlay,hideOverlay,showLatency}
 }

@@ -58,7 +58,7 @@ export function batchPatchView(s) {
     button('batch-commit',placements.length?'Aggiungi '+placements.length+' '+(placements.length===1?'faro':'fari'):'Conferma aggiunta',
       {className:'primary',disabled:!placements.length||blocked||b.pending})+'</div>'+
     (placements.length?'<div class="table-wrap batch-plan"><table><caption>Indirizzi nell’universo '+b.universe+
-      '</caption><thead><tr><th>Apparecchio</th><th>Modalità</th><th>Canali DMX</th></tr></thead><tbody>'+
+      '</caption><thead><tr><th>Faro</th><th>Modalità</th><th>Canali DMX</th></tr></thead><tbody>'+
       placements.map(p=>'<tr><td>'+escape(p.name)+'</td><td>'+escape(p.modeName)+'</td><td>'+p.address+'–'+
         (p.address+p.footprint-1)+'</td></tr>').join('')+'</tbody></table></div>':'')+
     '</section></div></section>'
