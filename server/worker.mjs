@@ -1,6 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { Engine } from './engine.mjs'
 import { ArtNet } from './artnet.mjs'
+import { adapters, artRoute, verifyRoute } from './desktop-network.mjs'
 import { DjLinkReceiver } from './djlink.mjs'
 import { mixerLevels } from './pioneer-clock.mjs'
 import { WizardTest } from './wizard-output.mjs'
@@ -10,6 +11,33 @@ import { LIVE_TEST_LEASE_MS, createLiveTest, liveTestReport, sampleLiveTest } fr
 const engine=new Engine(workerData.config??workerData,performance.now())
 const testPort=name=>{const port=Number(process.env[name]);return Number.isInteger(port)&&port>0?port:undefined}
 const transport=new ArtNet({bindPort:testPort('DMX_ARTNET_TEST_BIND_PORT'),destinationPort:testPort('DMX_ARTNET_TEST_DEST_PORT')})
+const desktop=process.env.DMX_DESKTOP==='1'
+let route=null, routeError='', nextCheck=0
+function checkDesktop(now){
+  if(!route&&!transport.binding)return
+  if(now<nextCheck)return
+  nextCheck=now+1000
+  try{
+    const rows=adapters()
+    if(route)verifyRoute(route,rows,engine.project.settings)
+    if(transport.binding){
+      const card=artRoute(rows,transport.binding.id,transport.binding.target)
+      requireThat(card.netmask===transport.binding.netmask,'Maschera cambiata')
+      if(engine.live)verifyRoute(transport.binding,rows,engine.project.settings)
+    }
+  }catch(error){
+    routeError=error.message
+    route=null
+    if(transport.discovering){transport.scan.running=false;transport.scan.error=routeError}
+    transport.stop()
+    transport.binding=null
+    safeOutput=null
+    if(engine.live){
+      liveTest=null
+      engine.command({type:'mode',value:'simulation'},now)
+    }
+  }
+}
 const djLink=new DjLinkReceiver()
 let hostInterfaces=[]
 let midi=null
@@ -141,6 +169,7 @@ function tick() {
     lastStatus=now
     try{
       parentPort.postMessage({type:'status',data:{...lastTelemetry,djLink:djLink.status(now),net:transport.status(engine.live),hz,late,
+        ...(desktop?{desktopRoute:{id:route?.id??'',error:routeError}}:{}),
         wizardTest:wizardTest?{active:true,positions:wizardPositions}:null,
         liveTest:liveTest?{client:liveTest.client}:null,recoveryPending:Boolean(recoveryPending),recoveryNotice,
         fault:fault?{message:fault.message,at:fault.at,count:fault.count,active:safeOutput?.until===Infinity}:null},
@@ -171,6 +200,7 @@ function reportHealth(now){
   health.at=now;health.maxGap=0;health.late=late;health.backwards=0;health.maxBeatStep=0;engine.transitions=0
 }
 function step(now) {
+  if(desktop)checkDesktop(now)
   djLink.update(now)
   const link=engine.project.djLink
   // Con deck Automatico i fader MIDI scelgono il deck; senza MIDI vale la selezione Pro DJ Link.
@@ -224,7 +254,10 @@ function step(now) {
   else {
     safeOutput=null
     transport.tick(now)
-    if(transport.socket && !recoveryPending && !transport.discovering && now>=closeAfter)transport.stop()
+    if(transport.socket && !recoveryPending && !transport.discovering && now>=closeAfter){
+      transport.stop()
+      transport.binding=null
+    }
   }
 }
 parentPort.on('message',message=>{
@@ -259,6 +292,7 @@ parentPort.on('message',message=>{
       recoveryPending=null
       recoveryRevision=message.revision
       engine.configure(message.config,now,message.restore===true)
+      if(desktop){nextCheck=0;checkDesktop(now)}
       configureDjLink()
       interval=1000/engine.project.settings.rate
       publishRecovery(now,true)
@@ -312,10 +346,31 @@ parentPort.on('message',message=>{
         parentPort.postMessage({type:'result',id:message.id,result})
         return
       }
-      if(process.env.DMX_DESKTOP_SIMULATION==='1'){
+      if(desktop){
         const c=message.command
-        requireThat(!(c?.type==='mode'&&c.value!=='simulation')&&c?.type!=='discoverArtNet'&&
-          !(c?.type==='wizardTest'&&c.action!=='stop'),'Desktop beta in sola simulazione')
+        if(type==='desktopRoute'){
+          requireThat(!engine.live&&!safeOutput&&!transport.discovering,'Ferma prima la trasmissione o attendi la fine della ricerca.')
+          if(c.action==='scan'){
+            const card=artRoute(adapters(),c.id)
+            requireThat(card.netmask===c.netmask,'Maschera cambiata')
+            transport.stop()
+            transport.binding=card
+            transport.discover(card.broadcast,now)
+          }else if(c.action==='allow'){
+            const card=verifyRoute(c,adapters(),engine.project.settings)
+            route={...card,target:c.target}
+          }else route=null
+          nextCheck=0
+          routeError=''
+          parentPort.postMessage({type:'result',id:message.id,result:{ok:true}})
+          return
+        }
+        requireThat(type!=='discoverArtNet','Avvia la ricerca dalla scheda dedicata nel Desktop Manager.')
+        requireThat(!(type==='wizardTest'&&c.action!=='stop'),'Prova fisica del wizard non disponibile su Desktop.')
+        if(type==='mode'&&c.value==='live'){
+          requireThat(!transport.discovering&&!safeOutput,'Attendi la fine della ricerca o del blackout.')
+          verifyRoute(route,adapters(),engine.project.settings)
+        }
       }
       if(liveTest&&liveTest.client===message.client)liveTest.commands++
       if(['prepareUpdate','releaseUpdate'].includes(message.command?.type)){
@@ -377,8 +432,13 @@ parentPort.on('message',message=>{
       if(['mode','blackout','resetLive'].includes(type)){recoveryPending=null;recoveryNotice=''}
       if(safeOutput?.until===Infinity&&message.command?.type==='blackout'&&message.command.value===false)safeOutput=null
       if(engine.live!==wasLive){
-        if(engine.live) transport.start()
-        else safeStop(true)
+        if(engine.live){
+          if(desktop){transport.stop();transport.binding=route}
+          transport.start()
+        }else{
+          safeStop(true)
+          if(desktop)route=null
+        }
       }
       if(type!=='renew'&&(type!=='livePad'||message.command.phase===undefined))publishRecovery(now,true)
       parentPort.postMessage({type:'result',id:message.id,result})
@@ -392,7 +452,7 @@ parentPort.on('message',message=>{
     }
   }
 })
-if(workerData.recovered){
+if(!desktop&&workerData.recovered){
   try{
     const state=workerData.recovered
     engine.restoreRecovery(state,next)

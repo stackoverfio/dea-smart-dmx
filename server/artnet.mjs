@@ -79,8 +79,11 @@ export class ArtNet {
   lastError=''
   output=''
   scan=null
+  // A desktop binding is fixed for the lifetime of the socket.
+  binding=null
   start() {
     if(this.socket)return
+    if(process.env.DMX_DESKTOP==='1'&&!this.binding?.address)throw new Error('Scheda Art-Net non selezionata')
     const socket=dgram.createSocket('udp4')
     this.socket=socket
     this.nodes.clear()
@@ -102,7 +105,7 @@ export class ArtNet {
         if(network)this.scan.nodes.set(key,{...node,broadcast:network.broadcast})
       }
     })
-    socket.bind(this.bindPort,'0.0.0.0',()=>{
+    socket.bind(this.bindPort,this.binding?.address??'0.0.0.0',()=>{
       if(this.socket!==socket) return
       socket.setBroadcast(true)
       this.ready=true
@@ -121,6 +124,8 @@ export class ArtNet {
   }
   send(packet,ip,frame=false,onError=undefined) {
     if(!this.ready || this.pending>=96) return
+    if(this.binding && (this.binding.target?ip!==this.binding.target:
+      frame||ip!==this.binding.broadcast))return
     this.pending++
     this.socket.send(packet,this.destinationPort,ip,e=>{
       this.pending--
@@ -132,7 +137,8 @@ export class ArtNet {
   discover(preferred,now) {
     if(this.discovering)throw new Error('Ricerca Art-Net già in corso.')
     if(!isIPv4(preferred))throw new Error('Inserisci un indirizzo IPv4 valido nel campo Broadcast discovery.')
-    const networks=discoveryNetworks(preferred)
+    const networks=this.binding?[{mask:ipv4Number(this.binding.netmask),network:this.binding.network,
+      broadcast:this.binding.broadcast}]:discoveryNetworks(preferred)
     if(!networks.length)throw new Error('Nessuna interfaccia IPv4 locale disponibile per la ricerca.')
     this.scan={networks,nodes:new Map(),running:true,until:now+3000,error:''}
     this.start()
@@ -156,7 +162,7 @@ export class ArtNet {
     if(!this.ready)return
     if(now-this.lastPoll>3000) {
       this.lastPoll=now
-      this.send(artPoll(),settings.discovery)
+      this.send(artPoll(),this.binding?.target??settings.discovery)
       if(verifyTarget&&settings.ip!==settings.discovery)this.send(artPoll(),settings.ip)
     }
   }
