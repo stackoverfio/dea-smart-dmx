@@ -131,3 +131,8 @@
   .topbar .bpm{grid-template-columns:auto 62px}
   .topbar .bpm input{font-size:15px}
 }
+
+/* Modalità Prepara: striscia ciano sotto la barra, riconoscibile con la coda dell'occhio */
+.shell[data-mode=prepare] .topbar{box-shadow:inset 0 -2px var(--edit)}
+.shell[data-mode=prepare] .nav-group:not(:first-child){color:var(--tx-3)}
+.nav-more{display:none}

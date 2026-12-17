@@ -23,13 +23,15 @@ import { api, controllerConnection, report } from './controller-connection.mjs'
 addEventListener('error',event=>report('error',(event.error?.stack??event.message)+' @ '+event.filename+':'+event.lineno))
 addEventListener('unhandledrejection',event=>report('rejection',event.reason?.stack??event.reason))
 
-// Navigazione a gruppi: Live, Show, Setup, Sistema. Il titolo del gruppo compare prima della sua prima voce.
+// Navigazione in due modalità: Suona (si usa dal vivo) e Prepara (si costruisce lo show), più Sistema.
+// Il titolo del gruppo compare prima della sua prima voce.
 const navigation=[
-  ['live2','Live','grid',''],['live','Manuale','live',''],['livesim','LiveSim','beam',''],
-  ['smart','Smart Show','smart','Show'],['presets','Preset','presets','Show'],['stage','Stage','stage','Show'],
-  ['patch','Patch','patch','Setup'],['calibration','Calibrazione','target','Setup'],['fixtures','Fixture','fixture','Setup'],
+  ['live2','Live','grid','Suona'],['live','Manuale','live','Suona'],['livesim','LiveSim','beam','Suona'],
+  ['shows','Show','shows','Prepara'],['patch','Patch','patch','Prepara'],['calibration','Calibrazione','target','Prepara'],
+  ['stage','Stage','stage','Prepara'],['smart','Smart Show','smart','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
   ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
 ]
+const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Suona'?'play':'prepare'
 const views={live:liveView,live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,smart:smartView,
   presets:presetView,settings:settingsView,simulator:simulatorView,pi:hostView}
 const brandName='DEA SMART DMX'
@@ -250,6 +252,7 @@ function route() {
   $('#show-menu')?.removeAttribute('open')
   const hash=location.hash.slice(1)
   s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live2'
+  s.navMore=false
   if(s.page!=='simulator')s.dmxFrames=null
   connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
   document.title=isLiveView()?deskName(s.page)+' — '+brandName:s.page==='livesim'?'LiveSim — '+brandName:brandName
@@ -302,16 +305,18 @@ function render() {
   if(!s.config){renderLogin();return}
   const current=$('.workspace')?.scrollTop??0
   const menuOpen=$('#show-menu')?.hasAttribute('open')??false
-  app.innerHTML='<div class="shell'+(s.sidebarCollapsed?' sidebar-collapsed':'')+'"><aside id="app-navigation" class="sidebar">'+
+  app.innerHTML='<div class="shell'+(s.sidebarCollapsed?' sidebar-collapsed':'')+(s.navMore?' nav-more-open':'')+'" data-mode="'+navMode(s.page)+'"><aside id="app-navigation" class="sidebar">'+
     '<a class="brand" href="#live2" aria-label="'+brandName+'">'+brandContent+'</a><nav aria-label="Navigazione">'+
     navigation.map(([route,label,ico,group],index)=>{
       const current=s.page===route
       const newTab=route==='livesim'&&!current
       const attrs=current?' class="current" aria-current="page"':newTab?' target="_blank" rel="noopener" title="Apri LiveSim in una nuova scheda"':''
-      const heading=group&&group!==navigation[index-1][3]?'<p class="nav-group">'+group+'</p>':''
-      return heading+'<a href="#'+route+'" aria-label="'+e(label)+'"'+attrs+'>'+icon(ico)+'<span>'+label+'</span>'+
+      const heading=group&&group!==navigation[index-1]?.[3]?'<p class="nav-group">'+group+'</p>':''
+      const kind=group==='Suona'?'':' class="nav-prep"'
+      return heading+'<a href="#'+route+'" aria-label="'+e(label)+'"'+(current?attrs.replace('class="current"','class="current'+(kind?' nav-prep':'')+'"'):attrs+kind)+'>'+icon(ico)+'<span>'+label+'</span>'+
         (newTab?'<i class="nav-new-tab">'+icon('external',12)+'</i>':'')+'</a>'
-    }).join('')+'</nav><div class="sidebar-footer">'+showMenu(s,menuOpen)+
+    }).join('')+'<button type="button" class="nav-more" data-act="nav-more" aria-expanded="'+Boolean(s.navMore)+'">'+icon('menu',18)+'<span>'+(s.navMore?'Chiudi':'Prepara')+'</span></button>'+
+    '</nav><div class="sidebar-footer">'+showMenu(s,menuOpen)+
     '<button type="button" class="sidebar-artnet" data-act="artnet-toggle" role="switch"'+
     ' aria-label="Uscita Art-Net" aria-checked="false" disabled>'+icon('power',19)+
     '<span class="sidebar-artnet-label">Art-Net</span><strong id="artnet-switch-state">Spento</strong></button></div></aside>'+
@@ -642,6 +647,7 @@ const actions={
   'v2-pad-cancel':()=>command({type:'cancelLivePad'}),
   'v2-release':key=>command({type:'releaseLayer',key,groups:s.groups}),
   'v2-release-manual':()=>command({type:'releaseManual'}).then(()=>show('Parametri manuali rilasciati: tornano i pad')),
+  'nav-more':()=>{s.navMore=!s.navMore;render()},
   'sidebar-toggle':()=>{
     s.sidebarCollapsed=!s.sidebarCollapsed
     try {localStorage.setItem('smart-dmx-sidebar',s.sidebarCollapsed?'closed':'open')}catch{}

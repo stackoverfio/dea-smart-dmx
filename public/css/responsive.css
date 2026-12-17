@@ -137,3 +137,20 @@
 @media(max-width:820px){
   .settings-grid,.host-overview{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Telefono: in basso solo le viste per suonare più il menu Prepara; Art-Net e show dentro il menu */
+@media(max-width:690px){
+  .sidebar nav a.nav-prep{display:none}
+  .nav-more{display:grid;gap:2px;justify-items:center;align-content:center;min-width:64px;min-height:var(--h-control);padding:0 4px;flex:0 0 auto;
+    background:none;border-color:transparent;color:var(--tx-2);font-size:11px}
+  .nav-more svg{width:15px;height:15px}
+  .shell:not(.nav-more-open) .sidebar-footer{display:none}
+  .shell.nav-more-open .sidebar nav{flex-wrap:wrap}
+  .shell.nav-more-open .sidebar nav a.nav-prep{display:grid}
+  .shell.nav-more-open .nav-more{color:var(--tx-1);border-color:var(--line-2)}
+  .sidebar nav a,.sidebar nav span{font-size:11px}
+  .sidebar nav{justify-content:space-around}
+  .top-brand{display:none}
+  .output-pill #node-label{display:none}
+  .connection #mode-label{max-width:none}
+}
