@@ -1,3 +1,4 @@
+import { monitorLive, activeSample, trackCommand } from './live-performance.mjs'
 import { bindPatchDrag } from './patch-drag.mjs'
 import { ask } from './dialog.mjs'
 import { $, $$, icon, escape as e, button, field, getProject, getMode, readField, sortedUnique } from './ui.mjs'
@@ -60,6 +61,7 @@ s.devMode=devModeEnabled()
 let toastTimer,hold,drag,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let holdRequest=Promise.resolve()
 let lastOutputWarning=''
+const controlsFingerprint=t=>t?JSON.stringify([t.overrides,t.base,t.smart,t.levels,t.groupColor,t.net.mode,t.blackout]):''
 let swatchPress=null,colorEditor=null
 const blockedSwatches=new WeakSet()
 const padPresses=new Map()
@@ -107,6 +109,10 @@ let liveTest=null
 const command=(c,context=commandContext())=>{
   const started=performance.now()
   const request=api('/api/command','POST',{command:c,...context},3000)
+  if(activeSample){
+    const finish=trackCommand(activeSample)
+    request.then(()=>finish(performance.now()-started,false),()=>finish(performance.now()-started,true))
+  }
   if(liveTest?.running())request.then(()=>liveTest?.observeCommand(c,performance.now()-started,null),
     error=>liveTest?.observeCommand(c,performance.now()-started,error))
   return request
@@ -119,6 +125,7 @@ function applyDesk(value,authoritative=false){
   s.desk=value
 }
 function applyConfig(data) {
+  if(data.stream===1)s.stream=true
   if(s.config&&data.revision<s.revision)return
   s.hostControls=data.hostControls
   s.liveShows=data.liveShows??[]
@@ -155,6 +162,7 @@ async function mutate(fn) {
   render()
 }
 function renderLogin(message='') {
+  monitorLive(false)
   connection.hideOverlay()
   app.innerHTML='<div class="login"><div class="login-panel"><div class="brand">'+brandContent+'</div><h1>Apri il controller</h1>'+
     '<p>Accedi con la tua password o con la chiave generata dal server.</p><form id="login-form"><label class="field"><span>Password o chiave del server</span>'+
@@ -171,11 +179,12 @@ const connection=controllerConnection(s,{
 // Versione del server vista al primo collegamento: se dopo un aggiornamento cambia, la pagina aperta è vecchia e va ricaricata.
 let serverVersion=null
 function handleControllerMessage(type,value){
-  try{controllerMessage(type,value)}
+  try{controllerMessage(type,value);return true}
   catch(error){
     console.error(error)
     report('handler',type+': '+(error?.stack??error))
     show('Errore dell’interfaccia ('+type+'): '+(error?.message??error),true)
+    return false
   }
 }
 function controllerMessage(type,value){
@@ -192,11 +201,14 @@ function controllerMessage(type,value){
     }
     s.localScreen=value.local===true
     s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
+    lastFingerprint=controlsFingerprint(s.status)
     s.pioneerMidi=value.pioneerMidi
-    connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
+    if(!needsRoute)connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
     connection.updateOverlay()
     applyDesk(value.desk,true)
-    applyConfig(value); render()
+    applyConfig(value)
+    if(needsRoute){needsRoute=false;route()}
+    else {subscribeDetail();render()}
   }
   if(type==='desk'){
     applyDesk(value)
@@ -232,7 +244,8 @@ function controllerMessage(type,value){
     if(s.page==='settings')updatePages(s)
   }
   if(type==='status'){
-    const previousMode=s.status?.net.mode
+    const previous=s.status
+    const previousMode=previous?.net.mode
     const wasBlackout=s.status?.blackout
     s.status=value
     if(previousMode&&previousMode!==value.net.mode){
@@ -248,7 +261,10 @@ function controllerMessage(type,value){
     }
     if(['patch','settings','fixtures'].includes(s.page)&&previousMode&&value.net.mode!==previousMode)render()
     else updateTelemetry()
-    const fingerprint=JSON.stringify([value.overrides,value.base,value.smart,value.levels,value.groupColor,value.net.mode,value.blackout])
+    if(previous&&previousMode===value.net.mode&&wasBlackout===value.blackout&&
+      previous.base===value.base&&previous.overrides===value.overrides&&previous.levels===value.levels&&
+      previous.groupColor===value.groupColor&&previous.smart===value.smart)return
+    const fingerprint=controlsFingerprint(value)
     if(lastFingerprint && fingerprint!==lastFingerprint){
       clearTimeout(renderTimer)
       renderTimer=setTimeout(()=>{
@@ -259,6 +275,7 @@ function controllerMessage(type,value){
   }
 }
 function releaseDisconnectedControls(){
+  masterFlight=null
   colorEditor?.close()
   updateHostView(s)
   calibrationPage.releaseCalibration()
@@ -270,6 +287,9 @@ async function loadDevices(){
   try{s.devices=await api('/api/devices');renderDevices(s)}catch{}
 }
 setInterval(loadDevices,3000)
+function subscribeDetail(){
+  if(s.stream)connection.send(['settings','simulator','pi'].includes(s.page)?'detail:1':'detail:0')
+}
 function route() {
   cancelSwatchPress()
   colorEditor?.close()
@@ -278,6 +298,7 @@ function route() {
   // #live (la vecchia Manuale) e qualunque indirizzo sconosciuto aprono la Live.
   s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live2'
   s.navMore=false
+  subscribeDetail()
   if(s.page!=='simulator')s.dmxFrames=null
   connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
   document.title=isLiveView()?deskName(s.page)+' — '+brandName:s.page==='livesim'?'LiveSim — '+brandName:brandName
@@ -330,7 +351,12 @@ function deskGate(){
     button('take-live-desk','Usa '+deskName(s.page),{className:'primary',disabled:!s.client})+'</section>'+
     '<div class="desk-readonly" inert>'+views[s.page](s)+'</div>'
 }
+function syncMonitor(){
+  monitorLive(Boolean(s.config&&s.devMode&&isLiveView()&&!document.hidden))
+}
 function render() {
+  syncMonitor()
+  const started=activeSample?performance.now():0
   if(!s.config){renderLogin();return}
   const current=$('.workspace')?.scrollTop??0
   const menuOpen=$('#show-menu')?.hasAttribute('open')??false
@@ -362,6 +388,21 @@ function render() {
   updateHostView(s)
   if(s.page==='patch'&&s.patchBatch)filterPatchCatalog(s.patchBatch.query)
   updateTelemetry()
+  if(activeSample)activeSample.renderMs=Math.max(activeSample.renderMs??0,performance.now()-started)
+}
+// Solo indicazione visiva. Il clock del motore e i lanci quantizzati restano sul Pi.
+let beatAnchor,beatTime=0,beatTimer
+function paintBeat(){
+  clearTimeout(beatTimer)
+  const meter=$('#beat-meter')
+  if(!meter||!beatAnchor||!s.online||document.hidden)return
+  const {beats,bpm}=beatAnchor
+  if(!Number.isFinite(beats)||!(bpm>0)){meter.hidden=true;return}
+  meter.hidden=false
+  const position=beats+(performance.now()-beatTime)*bpm/60000
+  const beat=Math.floor(position)%4
+  ;[...meter.children].forEach((node,index)=>node.classList.toggle('on',index===beat))
+  beatTimer=setTimeout(paintBeat,Math.max(4,Math.ceil((Math.floor(position)+1-position)*60000/bpm)))
 }
 function updateTelemetry() {
   connection.updateOverlay()
@@ -427,13 +468,8 @@ function updateTelemetry() {
     const deck=t.clock.source==='djlink'?t.djLink?.devices.find(device=>device.key===t.djLink.selected)?.player:null
     $('#bpm-source').textContent=deck?clockSource+' · '+deck+(t.djLink.selectedByMidi?' MIDI':''):clockSource
     $('#bpm-source').dataset.source=t.clock.source??'manual'
-    const meter=$('#beat-meter')
-    if(meter){
-      const beats=Number(t.clock.beats)
-      meter.hidden=!Number.isFinite(beats)
-      const beat=Number.isFinite(beats)?Math.floor(beats)%4:-1
-      ;[...meter.children].forEach((node,index)=>node.classList.toggle('on',index===beat))
-    }
+    if(beatAnchor!==t.clock){beatAnchor=t.clock;beatTime=performance.now()}
+    paintBeat()
     // Safari non mette a fuoco lo slider al tocco: mentre il dito è sul fader il valore resta quello locale.
     const masterActive=document.activeElement===$('#master')||rangePointer!=null&&$('#master:active')!==null
     if(!masterActive)$('#master').value=t.master
@@ -481,8 +517,9 @@ const liveLayer=async(key,value,groups=s.groups,fade)=>{
   }
   await command({type:'layer',key,value,groups,fade})
   if(s.status){
+    s.status.overrides={...s.status.overrides}
     for(const g of groups)s.status.overrides[g]={...s.status.overrides[g],[key]:{value}}
-    if(groups.includes('all'))s.status.base[key]=value
+    if(groups.includes('all'))s.status.base={...s.status.base,[key]:value}
   }
 }
 const smartLayer=async value=>{
@@ -722,6 +759,7 @@ const actions={
     render()
   },
   'live-reset':async()=>{
+    masterFlight=null
     releaseHold(false)
     releasePadPresses(false)
     const {ok,...state}=await command({type:'resetLive'})
@@ -1015,7 +1053,8 @@ async function change(el) {
     return
   }
   if(key==='patch-copies'){s.copies=value;return}
-  if(key==='master'||key==='bpm')return command({type:key,value})
+  if(key==='master')return sendMaster(value)
+  if(key==='bpm')return command({type:key,value})
   if(key==='groupLevel')return command({type:'groupLevel',groups:s.groups,value})
   if(key==='liveTransition'){
     s.transition=Math.round(Math.min(3,Math.max(0,Number(value)))*10)*100
@@ -1256,10 +1295,32 @@ app.addEventListener('input',ev=>{
     const now=performance.now()
     if(s.online && now-lastMaster>=70){
       lastMaster=now
-      command({type:'master',value:el.valueAsNumber}).catch(()=>{})
+      sendMaster(el.valueAsNumber)?.catch(()=>{})
     }
   }
 })
+// Un solo invio in corso e solo l'ultimo movimento in attesa, mai tra due connessioni.
+let masterFlight=null
+function sendMaster(value){
+  if(!s.online||!s.client)return
+  if(masterFlight?.client===s.client){
+    masterFlight.next=value
+    return masterFlight.done
+  }
+  const flight={client:s.client,next:value,done:null}
+  masterFlight=flight
+  flight.done=(async()=>{
+    try{
+      while(flight.next!=null&&masterFlight===flight&&s.online&&s.client===flight.client){
+        const level=flight.next
+        flight.next=null
+        await command({type:'master',value:level})
+        if(flight.next===level)break
+      }
+    }finally{if(masterFlight===flight)masterFlight=null}
+  })()
+  return flight.done
+}
 function sendHold(payload,context,owner){
   const request=holdRequest.catch(()=>{}).then(()=>{
     if(!owner||hold===owner)return command(payload,context)
@@ -1299,13 +1360,17 @@ function beginPadPress(slot,key,node=null){
   const context=commandContext()
   const payload={type:'livePad',slot,project:s.config.active,pressId:uid()}
   if([...padPresses.values()].some(press=>press.payload.slot===payload.slot))return
-  const press={key,payload,context,node,timer:null}
+  const press={key,payload,context,node,timer:null,renewing:false}
   padPresses.set(key,press)
   node?.classList.add('pressed')
   queuePadPress(press,'press').then(()=>{
     if(padPresses.get(key)!==press)return
     press.timer=setInterval(()=>{
-      command({...payload,phase:'renew'},context).catch(()=>finishPadPress(key))
+      if(press.renewing)return
+      press.renewing=true
+      command({...payload,phase:'renew'},context).catch(()=>{
+        if(padPresses.get(key)===press)finishPadPress(key)
+      }).finally(()=>{press.renewing=false})
     },190)
   }).catch(err=>{
     if(padPresses.get(key)===press){finishPadPress(key,false);show(err.message,true)}
@@ -1572,20 +1637,21 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
 })
 window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releaseHold();releasePadPresses();cancelSwatchPress()})
 document.addEventListener('visibilitychange',()=>{
+  syncMonitor()
   if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();calibrationPage.stopPreview();calibrationPage.releaseCalibration();cancelSwatchPress();wizardPage.stopWizardTest();connection.pause()}
   else connection.visible()
 })
 window.addEventListener('hashchange',()=>{heldPadKeys.clear();releaseHold();releasePadPresses();calibrationPage.stopPreview();calibrationPage.releaseCalibration();wizardPage.stopWizardTest();route()})
-let loadRetry,loadAttempts=0
+let loadRetry,loadAttempts=0,needsRoute=false
 async function load(){
   clearTimeout(loadRetry)
   try{
-    const [data,status]=await Promise.all([api('/api/config'),api('/api/status?frames=0')])
+    const data=await api('/api/config')
     applyConfig(data)
-    s.status=status
+    needsRoute=true
     s.universe=sortedUnique(p().patch.map(v=>v.universe))[0]
     loadAttempts=0
-    route();connection.start()
+    connection.start()
   }catch(err){
     if(err.status===401){renderLogin('');return}
     if(err.status){renderLogin(err.message);return}

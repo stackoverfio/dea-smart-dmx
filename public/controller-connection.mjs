@@ -1,3 +1,4 @@
+import { activeSample, received } from './live-performance.mjs'
 import { $ } from './ui.mjs'
 
 // Una richiesta bloccata scade senza trattenere i comandi successivi.
@@ -27,7 +28,7 @@ export function report(kind,detail){
 export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onExpired,onLatency}){
   const overlay=$('#connection-overlay')
   const title=$('#connection-title')
-  let socket, retryTimer
+  let socket, retryTimer, freshSince=0, lastState=0
   let lastMessage=0, reconnects=0, retrying=false, connectionLost=false
   // Latenza: un ping ogni 2 s se il server lo supporta; media mobile del tempo di andata e ritorno.
   let pingSupported=false, pingSeq=0, latency=/** @type {number|null} */(null), lastPong=0
@@ -130,7 +131,10 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
     clearTimeout(retryTimer)
     closeSocket('nuovo avvio')
     const protocol=location.protocol==='https:'?'wss:':'ws:'
-    const current=new WebSocket(protocol+'//'+location.host+'/ws')
+    const current=new WebSocket(protocol+'//'+location.host+'/ws'+(state.stream?'?live='+state.revision:''))
+    let seq=0, base=null, streaming=false
+    pingSupported=false
+    freshSince=lastState=0
     const opened=Date.now()
     let messages=0
     socket=current
@@ -140,23 +144,57 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
       if(current!==socket)return
       lastMessage=Date.now()
       messages++
-      let type,value
-      try{({type,value}=JSON.parse(event.data))}
-      catch(error){report('ws_parse',(error?.message??error)+' · '+String(event.data?.length??'?')+' caratteri');return}
+      const sample=activeSample, start=sample?performance.now():0
+      let type,value,queue,revision,changes,frames
+      try{({type,value,queue,changes,frames,seq:revision}=JSON.parse(event.data))}
+      catch(error){lost(current);report('ws_parse',(error?.message??error)+' · '+String(event.data?.length??'?')+' caratteri');return}
+      if(sample)received(sample,event.data,performance.now()-start)
       if(type==='pong'){
         const sent=pingSent.get(String(value))
         if(sent!==undefined){
           pingSent.delete(String(value))
           const rtt=performance.now()-sent
+          if(rtt<4000)freshSince=performance.now()
           latency=latency===null?rtt:latency*.7+rtt*.3
           lastPong=Date.now()
           showLatency()
+          if(sample&&sent>=sample.start){
+            sample.ping=Math.max(sample.ping??0,rtt)
+            if(queue){sample.queue=queue.peak;sample.drops=queue.drops}
+          }
           onLatency?.(rtt)
         }
         return
       }
       if(type==='hello'){reconnects=0;pingSupported=Boolean(value?.ping);latency=null;pingSent.clear()}
-      onMessage(type,value)
+      const delta=type==='delta'
+      if(type==='hello'&&value.stream===1){
+        streaming=true
+        freshSince=performance.now()
+        base=value.status
+        value={...value,config:value.config??state.config,status:base&&{...base}}
+      }
+      if(delta){
+        if(!streaming||revision!==seq+1){lost(current);return}
+        seq=revision
+        if(changes){
+          const rows=base.fixture.slice()
+          for(const [i,fields] of changes)rows[i]={...rows[i],...fields}
+          value.fixture=rows
+        }
+        if(frames&&state.page==='simulator')state.dmxFrames=frames
+        base={...base,...value}
+        value={...base}
+        type='status'
+      }
+      const before=sample?performance.now():0
+      if(onMessage(type,value)===false){lost(current);return}
+      if(streaming&&(type==='hello'||delta)&&current===socket){
+        lastState=performance.now()
+        send('ack:'+seq)
+        if(type==='hello')ping()
+      }
+      if(sample&&type==='status')sample.statusMs=Math.max(sample.statusMs??0,performance.now()-before)
     }
     current.onclose=event=>{
       report('ws_close','code '+event.code+' '+(event.reason||'')+' clean '+event.wasClean+
@@ -176,7 +214,11 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
     updateOverlay()
     try{
       const config=await api('/api/config','GET',undefined,3000)
-      if(!socket&&!document.hidden){onConfig(config);start()}
+      if(!socket&&!document.hidden){
+        state.stream=config.stream===1
+        onConfig(config)
+        start()
+      }
     }catch(error){
       if(error.status===401){onExpired();return}
       report('retry',error?.stack??error?.message??error)
@@ -192,6 +234,12 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   function checkSocket(){
     if(!socket||!state.config||document.hidden)return
     const silence=Date.now()-lastMessage
+    // Anche una coda di vecchi stati può sembrare attività. Serve un round trip recente.
+    if(lastState&&performance.now()-Math.min(lastState,freshSince)>8000){
+      report('ws_stale','Stato o ping non aggiornato')
+      lost(socket)
+      return
+    }
     // Safari 26 (bug WebKit 308073): un WebSocket verso la LAN può restare in CONNECTING per sempre
     // finché la pagina non viene ricaricata. Dopo 8 s si ricarica, al massimo una volta ogni 30 s.
     if(socket.readyState===WebSocket.CONNECTING&&silence>8000&&reloadAllowed()){

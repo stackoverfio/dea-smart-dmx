@@ -1,4 +1,5 @@
 // Impostazioni → Sviluppatore: modalità sviluppatore (per dispositivo), Test live e diagnostica del controller.
+import { lastSample } from './live-performance.mjs'
 import { escape, getProject, panel } from './ui.mjs'
 import { api } from './controller-connection.mjs'
 import { networkCards } from './host-view.mjs'
@@ -16,12 +17,33 @@ const duration=seconds=>{
 }
 const list=rows=>'<dl class="host-data">'+rows.map(([key,value])=>'<dt>'+escape(key)+'</dt><dd>'+escape(value)+'</dd>').join('')+'</dl>'
 
+function performanceReport(){
+  const m=lastSample
+  const kb=n=>Number.isFinite(n)?number(n/1000,2)+' kB':'—'
+  return panel('Prestazioni Live','activity','<div id="dev-performance">'+
+    (!m||m.seconds<=0?'<p class="empty">Apri Live, usa i comandi per almeno 15 secondi e torna qui. La misura è passiva.</p>':
+    list([
+      ['Ultima sessione in primo piano',number(m.seconds,1)+' s'],
+      ['FPS medi (requestAnimationFrame)',number(m.frames/m.seconds,1)],
+      ['Pausa massima tra frame',ms(m.gap)],['Pause oltre 50 ms',number(m.stalls)],
+      ['WebSocket in ingresso',kb(m.bytes/m.seconds)+'/s'],
+      ['Messaggi al secondo',number(m.messages/m.seconds,1)],['Messaggio più grande',kb(m.largest)],
+      ['Ping WebSocket massimo',ms(m.ping)],['Lettura JSON massima',ms(m.parseMs)],
+      ['Aggiornamento stato JS massimo',ms(m.statusMs)],['Ricostruzione pagina JS massima',ms(m.renderMs)],
+      ['Comandi HTTP / errori',m.commands+' / '+m.errors],['Comandi simultanei di picco',number(m.peak)],
+      ['Risposta HTTP riuscita più lenta',ms(m.commandMs)],
+      ['Coda server prima degli invii (picco)',kb(m.queue)],['Messaggi scartati dal server',number(m.drops)]
+    ])+'<p class="empty">Traffico dei soli dati WebSocket ricevuti. Coda e scarti si riferiscono alla connessione all’ultimo ping. I tempi JS escludono la successiva visualizzazione sullo schermo.</p>')+
+    '</div>')
+}
+
 export function developerSettings(s){
   const on=Boolean(s.devMode)
   return panel('Modalità sviluppatore','settings',
     '<button type="button" class="dev-switch" data-act="dev-mode" role="switch" aria-checked="'+on+'">'+
     '<span class="dev-switch-track"><i></i></span><span>'+(on?'Attiva su questo dispositivo':'Disattivata')+'</span></button>'+
     '<p class="empty">Vale solo per questo dispositivo. Attiva mostra il tasto Test live nella barra in alto.</p>')+
+    (on?performanceReport():'')+
     panel('Test live','activity',
     '<p class="empty">Usa la Live come dal vivo: master, BPM e TAP, effetti, colori, gruppi, pad, Tutto On, raffica di comandi e blackout. '+
     'Misura latenza dei comandi e del WebSocket, frame persi e jitter dell’uscita. Il fumo non viene mai usato. '+
@@ -67,6 +89,11 @@ function serverInfo(s){
     ['RAM del processo',bytes(d?.memory?.rss)+' · heap '+bytes(d?.memory?.heapUsed)],
     ['Ritardo event loop','medio '+ms(d?.eventLoop?.mean)+' · p99 '+ms(d?.eventLoop?.p99)+' · max '+ms(d?.eventLoop?.max)],
     ['Dispositivi collegati / sessioni',number(d?.clients)+' / '+number(d?.sessions)],
+    ['Wi-Fi hotspot',d?.link?.mhz?d.link.mhz+' MHz · canale '+d.link.channel:'—'],
+    ['Segnale (una stazione)',Number.isFinite(d?.link?.signal)?d.link.signal+' dBm':'—'],
+    ['Wi-Fi · ritrasmissioni / errori',number(d?.link?.retries)+' / '+number(d?.link?.failed)],
+    ['RTT TCP WebSocket',ms(d?.link?.rtt)],
+    ['Coda TCP in byte / ritrasmissioni',number(d?.link?.queued)+' / '+number(d?.link?.retrans)],
     ['CPU',number(host?.cpu)+'% · '+number(host?.cores)+' core · carico '+(host?.load?.map(v=>number(v,2)).join(' / ')??'—')],
     ['Temperatura',Number.isFinite(host?.temperature)?number(host.temperature,1)+' °C':'—'],
     ['RAM di sistema',host?bytes(host.memory.total-host.memory.available)+' usati su '+bytes(host.memory.total):'—'],
@@ -110,6 +137,6 @@ export function updateDeveloperSettings(s){
   if(fetching||Date.now()-lastFetch<3000||!s.online)return
   fetching=true
   lastFetch=Date.now()
-  api('/api/dev/diagnostics','GET',undefined,4000).then(value=>{diagnostics=value;diagnosticsError=''},
+  api('/api/dev/diagnostics?client='+encodeURIComponent(s.client??''),'GET',undefined,4000).then(value=>{diagnostics=value;diagnosticsError=''},
     error=>{diagnosticsError='Diagnostica non disponibile: '+(error?.message??error)}).finally(()=>{fetching=false;render(s)})
 }
