@@ -39,16 +39,16 @@ async function startController() {
 }
 
 /** @typedef {{url:string,key:string,log:()=>string,stop:()=>Promise<void>}} Controller */
-/** @typedef {import('@playwright/test').Fixtures<{app:import('@playwright/test').Page,errors:string[]},{controller:Controller},import('@playwright/test').PlaywrightTestArgs&import('@playwright/test').PlaywrightTestOptions,import('@playwright/test').PlaywrightWorkerArgs&import('@playwright/test').PlaywrightWorkerOptions>} UiFixtures */
-/** @typedef {import('@playwright/test').PlaywrightTestArgs&import('@playwright/test').PlaywrightTestOptions&{app:import('@playwright/test').Page,errors:string[]}} TestArgs */
-/** @typedef {import('@playwright/test').PlaywrightWorkerArgs&import('@playwright/test').PlaywrightWorkerOptions&{controller:Controller}} WorkerArgs */
+/** @typedef {import('@playwright/test').Fixtures<{app:import('@playwright/test').Page,errors:string[],controller:Controller},{},import('@playwright/test').PlaywrightTestArgs&import('@playwright/test').PlaywrightTestOptions,import('@playwright/test').PlaywrightWorkerArgs&import('@playwright/test').PlaywrightWorkerOptions>} UiFixtures */
+/** @typedef {import('@playwright/test').PlaywrightTestArgs&import('@playwright/test').PlaywrightTestOptions&{app:import('@playwright/test').Page,errors:string[],controller:Controller}} TestArgs */
+/** @typedef {import('@playwright/test').PlaywrightWorkerArgs&import('@playwright/test').PlaywrightWorkerOptions} WorkerArgs */
 /** @type {import('@playwright/test').TestType<TestArgs,WorkerArgs>} */
 export const test=/** @type {any} */(base.extend(/** @type {UiFixtures} */({
   controller:[async({},use)=>{
     const controller=await startController()
     await use(controller)
     await controller.stop()
-  },{scope:'worker'}],
+  },{scope:'test'}],
   errors:async({page},use)=>{
     /** @type {string[]} */
     const errors=[]
