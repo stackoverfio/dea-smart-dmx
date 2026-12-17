@@ -121,7 +121,7 @@ export function patchActions(ctx) {
       ;[p.patch[i],p.patch[j]]=[p.patch[j],p.patch[i]]
     }),
     'patch-auto':async()=>{s.patchDraft.address=(await assignment(s.patchDraft)).address;render()},
-    'patch-save':()=>cfgUpdate('Apparecchio salvato',(_,p)=>replaceItem(p.patch,s.patchDraft)),
+    'patch-save':()=>cfgUpdate('Faro salvato',(_,p)=>replaceItem(p.patch,s.patchDraft)),
     'patch-remove':id=>removePatchedFixture(id),
     'patch-copy':()=>cfgUpdate('Copie aggiunte',(c,p)=>{
       const src=s.patchDraft, width=getMode(s,src).footprint

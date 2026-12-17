@@ -2,7 +2,7 @@ import { button, escape, field, getMode, getProject, icon, input, panel } from '
 import { showWizardView } from './show-wizard.mjs'
 
 const dateFormat=new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'})
-const meta=p=>p.patch.length+' apparecchi · '+p.groups.length+' gruppi · '+p.presets.length+' preset'
+const meta=p=>p.patch.length+' fari · '+p.groups.length+' gruppi · '+p.presets.length+' preset'
 const sortedShows=({active,projects})=>Object.entries(projects).sort(([a,x],[b,y])=>
   Number(b===active)-Number(a===active)||x.name.localeCompare(y.name,'it'))
 

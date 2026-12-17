@@ -187,7 +187,7 @@ export function calibrationActions(ctx) {
     'cal-paste':()=>{
       const fixture=id=>p().patch.find(f=>f.id===id)
       const c=s.cal,mode=getMode(s,fixture(c.id))
-      if(!mode.channels.some(v=>v.kind==='pan'||v.kind==='tilt'))throw new Error('Apparecchio senza capacità di movimento')
+      if(!mode.channels.some(v=>v.kind==='pan'||v.kind==='tilt'))throw new Error('Faro senza movimento')
       remember(c);draft()
       const l=c.draft.limits
       c.draft={...clone(s.calClipboard),limits:l};changeZone(c,c.zone);normalize(c);render()

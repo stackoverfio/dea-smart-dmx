@@ -63,6 +63,15 @@ export function readField(el) {
   return el.value
 }
 export const multi=(key,values,list)=>'<select multiple size="'+Math.min(7,list.length||1)+'" data-field="'+key+'">'+list.map(([id,n])=>'<option value="'+escape(id)+'"'+(values.includes(id)?' selected':'')+'>'+escape(n)+'</option>').join('')+'</select>'
+/** Nomi italiani degli effetti: un solo dizionario per Manuale, Smart Show e Preset. */
+export const effectWords={Static:'Fermo',Circle:'Cerchio','Figure Eight':'Figura a otto','Horizontal Sweep':'Sweep X','Vertical Sweep':'Sweep Y',
+  Wave:'Onda',Fan:'Ventaglio',Square:'Quadrato',Diamond:'Rombo',Spiral:'Spirale',Bounce:'Rimbalzo',Cross:'Croce',
+  Solid:'Fisso','Two Color':'Due colori',Rainbow:'Arcobaleno','Color Chase':'Sequenza','Color Bounce':'Rimbalzo',
+  'Color Wave':'Onda','Random Palette':'Casuale',Alternating:'Alternato',Fade:'Dissolvenza',Pulse:'Impulso',Chase:'Sequenza',Sparkle:'Scintille',Strobe:'Strobo',Lissajous:'Lissajous','Beat Pulse':'Impulso a tempo','Random Smooth':'Casuale morbido',Random:'Casuale'}
+export const effectLabel=name=>effectWords[name]??name
+const zoneWords={Dancefloor:'Pista','Dance Floor':'Pista',Ceiling:'Soffitto',Stage:'Palco','DJ Booth':'Consolle DJ','Full Room':'Tutta la sala'}
+/** Le zone di serie hanno un nome interno inglese: in interfaccia si mostrano in italiano. */
+export const zoneLabel=name=>zoneWords[name]??name
 export const beatIntervals = [[.125,'8 beat'],[.25,'4 beat'],[.5,'2 beat'],[1,'1 beat'],[2,'½ beat'],[4,'¼ beat'],[8,'⅛ beat']]
 export const effects={
   move:['Static','Circle','Figure Eight','Horizontal Sweep','Vertical Sweep','Wave','Fan','Square','Diamond','Spiral','Bounce','Random Smooth','Cross','Lissajous'],

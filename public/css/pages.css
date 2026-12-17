@@ -199,3 +199,7 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 #toast[hidden]{display:none}
 .palette-remove{min-width:var(--h-control);min-height:var(--h-control);padding:0;color:var(--danger-text)}
 #connection-overlay{background:var(--bg-2);color:var(--tx-1);border:1px solid var(--danger-line);box-shadow:inset 0 3px var(--danger)}
+/* Manuale: fader più larghi da prendere con il dito */
+.live-fader-lane{grid-template-columns:minmax(0,1fr) 76px}
+.live-faders input[type=range]{width:56px}
+.live-faders .slider output{font-family:var(--font-mono)}

@@ -1,9 +1,6 @@
-import { icon,escape,slider,select,field,button,panel,chip,toggle,effects,distributions,beatIntervals,getProject,getMode,input } from './ui.mjs'
+import { effectWords,zoneLabel,icon,escape,slider,select,field,button,panel,chip,toggle,effects,distributions,beatIntervals,getProject,getMode,input } from './ui.mjs'
 import { paletteEffects, effectColorSlots, spatialColorEffects } from './color-palette.mjs'
-const words={Static:'Fermo',Circle:'Cerchio','Figure Eight':'Figura a otto','Horizontal Sweep':'Sweep X','Vertical Sweep':'Sweep Y',
-  Wave:'Onda',Fan:'Ventaglio',Square:'Quadrato',Diamond:'Rombo',Spiral:'Spirale',Bounce:'Rimbalzo',Cross:'Croce',
-  Solid:'Fisso','Two Color':'Due colori',Rainbow:'Arcobaleno','Color Chase':'Sequenza','Color Bounce':'Rimbalzo',
-  'Color Wave':'Onda','Random Palette':'Casuale',Alternating:'Alternato',Fade:'Dissolvenza',Pulse:'Impulso',Chase:'Sequenza',Sparkle:'Scintille',Strobe:'Strobo'}
+const words=effectWords
 const effectIcons={Static:'target',Circle:'circle','Figure Eight':'eight','Horizontal Sweep':'horizontal','Vertical Sweep':'vertical',
   Wave:'wave',Fan:'fan',Square:'square',Diamond:'diamond',Spiral:'spiral',Bounce:'bounce','Random Smooth':'shuffle',Cross:'cross',
   Lissajous:'lissajous',Solid:'solid','Two Color':'split',Rainbow:'rainbow','Color Chase':'chase','Color Bounce':'bounce',
@@ -98,7 +95,7 @@ export function liveControls(s,v2=false) {
   const has=(...k)=>channels.some(c=>k.includes(c.kind))
   const smoke=p.patch.filter(f=>getMode(s,f)?.channels.some(c=>c.kind==='smoke'))
   const groups='<section class="live-targets" aria-label="Gruppi da controllare"><div class="live-target-meta"><strong>Gruppi</strong><span>'+
-    target.length+(target.length===1?' apparecchio selezionato':' apparecchi selezionati')+
+    target.length+(target.length===1?' faro selezionato':' fari selezionati')+
     (s.groups.length>1&&!s.groups.includes('all')?' · effetti distribuiti insieme, riga per riga':'')+'</span></div>'+
     '<div class="group-bar"><div class="group-buttons">'+[['all','Tutte le luci'],...p.groups.map(g=>[g.id,g.name])].map(([id,n])=>
       '<button class="live-group" type="button" data-act="group" data-value="'+escape(id)+'" aria-pressed="'+s.groups.includes(id)+'">'+
@@ -110,7 +107,7 @@ export function liveControls(s,v2=false) {
     '<div class="v2-layer-body"><div>'+body+'</div><section class="v2-layer-settings"><div class="v2-section-head"><h3>'+
     title+'</h3>'+extra+'</div>'+settings+'</section></div>':body+liveDetails(s,key,title,settings)
   const moveSettings='<div class="two">'+slider('move.x',movement.x,'Ampiezza X')+slider('move.y',movement.y,'Ampiezza Y')+'</div>'+
-    '<div class="two">'+field('Zona',select('move.zone',movement.zone,p.zones))+field('Distribuzione',select('move.distribution',movement.distribution,distributions))+'</div>'+
+    '<div class="two">'+field('Zona',select('move.zone',movement.zone,p.zones.map(z=>[z,zoneLabel(z)])))+field('Distribuzione',select('move.distribution',movement.distribution,distributions))+'</div>'+
     '<div class="two">'+slider('move.phase',movement.phase,'Fase',-1,1,.01)+slider('move.spread',movement.spread,'Distribuzione fase')+
     slider('move.rotation',movement.rotation,'Rotazione',-180,180,1,v=>v+'°')+slider('move.smooth',movement.smooth,'Smussatura')+
     slider('move.offsetX',movement.offsetX,'Offset X',-1,1)+slider('move.offsetY',movement.offsetY,'Offset Y',-1,1)+'</div>'+
@@ -160,7 +157,7 @@ export function liveControls(s,v2=false) {
 export function liveView(s) {
   const p=getProject(s)
   const {groups,cards,extras}=liveControls(s)
-  return '<div class="page-title"><div><h1>Manuale</h1><p>'+escape(p.name)+' <span class="sep">/</span> '+p.patch.length+' apparecchi</p></div>'+
+  return '<div class="page-title"><div><h1>Manuale</h1><p>'+escape(p.name)+' <span class="sep">/</span> '+p.patch.length+' fari</p></div>'+
     '<div class="title-actions"><a class="small-link" href="#livesim" target="_blank" rel="noopener" title="Nuova scheda">'+icon('beam',17)+' LiveSim '+icon('external',13)+'</a></div></div>'+
     groups+'<div class="live-grid">'+
     Object.values(cards).join('')+
