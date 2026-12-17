@@ -19,7 +19,7 @@ import { HostMonitor, djLinkAdapter } from './host-monitor.mjs'
 import { PioneerMidi } from './pioneer-midi.mjs'
 import { installedVersion, OtaController } from './ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
-import { SessionStore, SESSION_DAYS, MAX_SESSIONS, publicId } from './sessions.mjs'
+import { SessionStore, SESSION_DAYS, MAX_SESSIONS, publicId, cleanIp } from './sessions.mjs'
 import { recoveryForBoot } from './show-recovery.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../public')
@@ -126,6 +126,36 @@ const push=(type,value)=>{
     if(type==='pioneerMidi')c.socket.sendLatest(wire)
     else c.socket.send(wire,droppable)
   }
+}
+// Schermo locale (kiosk): accesso senza password solo da 127.0.0.1 e con il token che legge l'utente del kiosk.
+// Il file del token esiste solo se il kiosk è attivato; senza file la pagina rimanda al login normale.
+const KIOSK_NAME='Schermo locale'
+const loopback=ip=>/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(String(ip??''))
+async function kioskToken(){
+  const file=process.env.DMX_KIOSK_TOKEN
+  if(!file)return null
+  const token=(await readFile(file,'utf8').catch(()=>'')).trim()
+  return token.length>=16?token:null
+}
+async function kioskLogin(req,res){
+  const done=headers=>{res.writeHead(303,{Location:'/','Cache-Control':'no-store',...headers});res.end()}
+  if(signed(req)){done();return}
+  const host=String(req.headers.host??'').replace(/:\d+$/,'')
+  const candidate=new URL(req.url,'http://local').searchParams.get('t')??''
+  const token=loopback(req.socket.remoteAddress)&&(host==='127.0.0.1'||host==='localhost')?await kioskToken():null
+  if(!token||!sameSecret(candidate,token)){
+    if(token||candidate)log('kiosk_login_refused',{ip:cleanIp(req.socket.remoteAddress)})
+    done();return
+  }
+  // Una sola sessione per lo schermo locale: ogni riavvio del browser sostituisce la precedente.
+  for(const s of [...sessions.items.values()])if(s.name===KIOSK_NAME&&s.passwordHash===null)disconnectSession(s.id)
+  refreshSessions()
+  if(sessions.size>=MAX_SESSIONS){const oldest=sessions.oldest();if(oldest)sessions.remove(oldest.id)}
+  const {token:value,session}=sessions.create({passwordHash:null,ip:req.socket.remoteAddress,agent:req.headers['user-agent']})
+  session.name=KIOSK_NAME
+  sessions.update(session)
+  log('kiosk_login')
+  done({'Set-Cookie':sessionCookie(value)})
 }
 function refreshSessions(now=Date.now()) {
   const hash=currentPasswordHash()
@@ -266,6 +296,7 @@ async function handle(req,res) {
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
   if(path==='/health' && method==='GET'){json(res,latest?200:503,{ok:Boolean(latest)});return}
+  if(path==='/kiosk' && method==='GET'){await kioskLogin(req,res);return}
   if(path.startsWith('/api/')){
     if(!allowedOrigin(req)){json(res,403,{error:'Origine non autorizzata'});return}
     if(path==='/api/login' && method==='POST'){

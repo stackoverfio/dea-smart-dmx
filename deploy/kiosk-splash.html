@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEA SMART DMX</title>
+<style>
+  html,body{margin:0;height:100%;background:#120b0e;color:#e0ccd1;cursor:none;overflow:hidden;
+    font-family:system-ui,"DejaVu Sans",sans-serif;user-select:none}
+  main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+  img{width:min(26vh,200px);height:auto;animation:pulse 2.2s ease-in-out infinite}
+  .bar{width:min(46vw,320px);height:4px;border-radius:2px;background:#2c1d22;overflow:hidden}
+  .bar i{display:block;width:35%;height:100%;border-radius:2px;background:#ff5366;animation:run 1.4s ease-in-out infinite}
+  p{margin:0;font-size:clamp(14px,2.2vh,20px);letter-spacing:.04em;opacity:.85;text-align:center;padding:0 24px}
+  @keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
+  @keyframes run{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+</style>
+</head>
+<body>
+<main>
+  <img src="file:///opt/smart-dmx/public/icon.svg" alt="">
+  <div class="bar"><i></i></div>
+  <p id="state">Avvio del controller…</p>
+</main>
+<script>
+  // Aspetta che il controller risponda (immagine statica, nessun dato), poi apre l'interfaccia.
+  const target='@TARGET@', probe='@PROBE@', started=Date.now()
+  const state=document.getElementById('state')
+  function attempt(){
+    const img=new Image()
+    const retry=()=>{
+      const waited=(Date.now()-started)/1000
+      if(waited>120)state.textContent='Il controller non risponde ancora. Riprovo…'
+      else if(waited>30)state.textContent='Il controller si sta ancora avviando…'
+      setTimeout(attempt,700)
+    }
+    img.onload=()=>{state.textContent='Apertura interfaccia…';location.replace(target)}
+    img.onerror=retry
+    img.src=probe+'?t='+Date.now()
+  }
+  attempt()
+</script>
+</body>
+</html>

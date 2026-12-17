@@ -11,10 +11,16 @@ WorkingDirectory=/opt/smart-dmx
 Environment=DMX_HOST=0.0.0.0
 Environment=DMX_PORT=8080
 Environment=DMX_DATA=/var/lib/smart-dmx
+# Token dello schermo locale: il file esiste solo se il kiosk è installato.
+Environment=DMX_KIOSK_TOKEN=/etc/smart-dmx/kiosk-token
 ExecStart=@NODE@ /opt/smart-dmx/server/app.mjs
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=5
+# Il controller luci ha la precedenza su tutto il resto (browser del kiosk compreso).
+CPUWeight=1000
+IOWeight=1000
+OOMScoreAdjust=-900
 StateDirectory=smart-dmx
 StateDirectoryMode=0700
 RuntimeDirectory=smart-dmx-power

@@ -1,0 +1,7 @@
+[Unit]
+Description=DEA SMART DMX - monitor collegato a caldo
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/smart-dmx-kiosk hotplug
+TimeoutStartSec=30

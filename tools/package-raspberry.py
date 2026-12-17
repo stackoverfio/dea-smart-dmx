@@ -9,7 +9,7 @@ parser.add_argument('output', nargs='?', type=Path, default=app/'dist')
 out=parser.parse_args().output.resolve()
 out.mkdir(parents=True,exist_ok=True)
 version=json.loads((app/'package.json').read_text(encoding='utf-8'))['version']
-linux_files=('.sh','.service','.path','.socket')
+linux_files=('.sh','.service','.path','.socket','.rules','.pam','.plymouth','.script')
 
 def contents(path):
     payload=path.read_bytes()
