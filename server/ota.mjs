@@ -28,8 +28,8 @@ const run=(file,args,options={})=>exec(file,args,{timeout:3500,maxBuffer:16384,.
 const allowed=(raw,channel)=>!raw?.draft&&validVersion(raw?.tag_name)&&
   (channel==='beta'||!raw.prerelease&&!isPrerelease(raw.tag_name))
 
-export function parseRelease(raw,installed=installedVersion,repo=repository,channel='stable'){
-  if(!allowed(raw,channel)||!newerVersion(raw.tag_name,installed))return null
+export function parseRelease(raw,installed=installedVersion,repo=repository,channel='stable',anyVersion=false){
+  if(!allowed(raw,channel)||!anyVersion&&!newerVersion(raw.tag_name,installed))return null
   const tag=raw.tag_name
   const url='https://github.com/'+repo+'/releases/download/'+tag+'/'+installerName
   const asset=Array.isArray(raw.assets)?raw.assets.find(item=>item.name===installerName&&item.state==='uploaded'):null
@@ -61,6 +61,17 @@ export function pickRelease(list,installed=installedVersion,repo=repository,chan
   return best?parseRelease(best,installed,repo,channel):null
 }
 
+// Elenco per scegliere una versione, anche precedente: solo release del canale con installer verificabile,
+// esclusa quella installata, dalla più recente. La prima resta quella suggerita.
+export function listReleases(list,installed=installedVersion,repo=repository,channel='stable',limit=12){
+  requireThat(Array.isArray(list),'GitHub ha restituito un elenco di release non valido')
+  return list.filter(raw=>allowed(raw,channel)&&compareVersions(raw.tag_name,installed)!==0)
+    .sort((a,b)=>compareVersions(b.tag_name,a.tag_name))
+    .flatMap(raw=>{try{const release=parseRelease(raw,installed,repo,channel,true);return release?[release]:[]}catch{return []}})
+    .slice(0,limit)
+    .map(release=>({...release,changelog:release.changelog.slice(0,4000),older:compareVersions(release.tag,installed)<0}))
+}
+
 async function github(path,maxBuffer){
   const endpoint='https://api.github.com/repos/'+repository+path
   const {stdout}=await run('curl',['-q','--ipv4','--interface',updateInterface,'--noproxy','*',
@@ -71,6 +82,19 @@ async function github(path,maxBuffer){
   if(code==='404')return null
   requireThat(code==='200','GitHub non ha restituito la release (HTTP '+code+')')
   return JSON.parse(stdout.slice(0,split))
+}
+
+export async function channelReleases(channel='stable'){
+  const list=await github('/releases?per_page=30',6*1024*1024)??[]
+  return {latest:pickRelease(list,installedVersion,repository,channel),releases:listReleases(list,installedVersion,repository,channel)}
+}
+// Per installare una versione scelta dall'elenco, anche precedente: la release viene riletta da GitHub.
+export async function releaseByTag(channel,tag){
+  requireThat(validVersion(tag),'Versione non valida')
+  const raw=await github('/releases/tags/'+encodeURIComponent(tag),512*1024)
+  const release=raw&&parseRelease(raw,installedVersion,repository,channel,true)
+  requireThat(release?.tag===tag,'La release scelta non è disponibile sul canale '+(channel==='beta'?'Beta':'Stabile'))
+  return release
 }
 
 export async function latestRelease(channel='stable'){
@@ -93,6 +117,7 @@ export class OtaController {
     this.resultFile=resultFile
     this.state=enabled?'offline':'unsupported'
     this.release=null
+    this.releases=[]
     this.error=''
     this.checkedAt=0
     this.job=null
@@ -115,6 +140,7 @@ export class OtaController {
     }finally{await unlink(temporary).catch(()=>{})}
     this.channel=channel
     this.release=null
+    this.releases=[]
     this.checkedAt=0
     if(['available','current','error'].includes(this.state))this.state='checking'
     this.error=''
@@ -149,6 +175,7 @@ export class OtaController {
         this.state='offline'
         this.error=''
         this.release=null
+        this.releases=[]
         this.checkedAt=0
         return
       }
@@ -157,24 +184,34 @@ export class OtaController {
       this.state='checking'
       const channel=this.channel
       try{
-        const release=await latestRelease(channel)
+        const {latest:release,releases}=await channelReleases(channel)
         if(channel!==this.channel){this.checkedAt=0;return}
         this.release=release
+        this.releases=releases
         this.state=release?'available':'current'
         this.error=''
       }catch(error){
         if(channel!==this.channel){this.checkedAt=0;return}
         this.release=null
+        this.releases=[]
         this.state='error'
         this.error=error.message
       }
     }finally{this.refreshing=false}
   }
-  async schedule(tag){
-    requireThat(this.enabled&&this.state==='available'&&this.release?.tag===tag,'La release non è più disponibile')
+  async schedule(tag,{older=false}={}){
     requireThat(this.job?.state!=='pending','Aggiornamento già in corso')
+    if(this.enabled&&this.state==='available'&&this.release?.tag===tag){
+      await this.discard()
+      await this.enqueue({tag,id:uid(),at:Date.now(),state:'pending',channel:this.channel})
+      return
+    }
+    // Versione scelta dall'elenco: se è precedente serve la conferma esplicita del ritorno indietro.
+    const chosen=this.enabled&&['available','current'].includes(this.state)?this.releases.find(release=>release.tag===tag):null
+    requireThat(chosen,'La release non è più disponibile')
+    requireThat(!chosen.older||older===true,'Conferma il ritorno a una versione precedente')
     await this.discard()
-    await this.enqueue({tag,id:uid(),at:Date.now(),state:'pending',channel:this.channel})
+    await this.enqueue({tag,id:uid(),at:Date.now(),state:'pending',channel:this.channel,pick:true})
   }
   // Riceve un installer dal browser, lo verifica e lo conserva per l'installazione confermata.
   async receive(stream,{length,expected=null,name=''}){
@@ -233,7 +270,7 @@ export class OtaController {
   status(){
     return {installed:installedVersion,prerelease:isPrerelease(installedVersion),channel:this.channel,
       repository,interface:updateInterface,state:this.state,
-      release:this.release,error:this.error,checkedAt:this.checkedAt||null,job:this.job,
+      release:this.release,releases:this.releases??[],error:this.error,checkedAt:this.checkedAt||null,job:this.job,
       upload:this.upload,receiving:this.receiving,maxUpload:INSTALLER_MAX_BYTES}
   }
 }

@@ -28,6 +28,24 @@ function uploadSection(s,update,pending,armed){
     field('Pacchetto di aggiornamento','<input id="update-file" type="file" multiple'+(pending||busy||!s.online?' disabled':'')+'>'))
 }
 
+// Altre versioni del canale, anche precedenti. La più recente resta quella suggerita, in cima.
+function versionsSection(s,update,pending,armed){
+  const list=update?.releases??[]
+  if(!list.length)return ''
+  const suggested=update.release?.tag
+  const date=value=>value?new Date(value).toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'}):''
+  return '<details class="update-versions"><summary>Installa un’altra versione</summary>'+
+    '<p class="empty">Le versioni precedenti servono per tornare indietro se una release dà problemi. Prima di installare il Pi salva il database; '+
+    'se la versione scelta non si avvia, l’installazione torna da sola a quella attuale.</p><ul>'+
+    list.map(item=>'<li'+(item.tag===suggested?' class="suggested"':'')+'><div><strong>'+escape(item.tag)+'</strong>'+
+      (item.tag===suggested?'<span class="update-badge new">Consigliata</span>':'')+
+      (item.prerelease?'<span class="update-badge">Beta</span>':'')+
+      (item.older?'<span class="update-badge old">Precedente</span>':'')+
+      '<small>'+escape(date(item.publishedAt))+'</small></div>'+
+      button('install-version',item.older?'Torna a questa':'Installa',{value:item.tag,className:item.tag===suggested?'primary':'ghost',
+        disabled:pending||armed||!s.online})+'</li>').join('')+'</ul></details>'
+}
+
 export function updateSettings(){
   return panel('Aggiornamenti Raspberry Pi','power','<div id="update-status"></div>')
 }
@@ -67,6 +85,7 @@ export function renderUpdateStatus(s){
       '<p><a href="'+escape(release.page)+'" target="_blank" rel="noopener noreferrer">Apri la release su GitHub</a></p>'+
       button('install-update','Installa aggiornamento',{className:'primary',disabled:pending||armed||!s.online})+
       (armed?'<p class="empty">Spegni Art-Net e chiudi la prova del wizard prima di installare.</p>':''):'')+
+    versionsSection(s,update,pending,armed)+
     uploadSection(s,update,pending,armed)
   if(node.dataset.content!==html){node.dataset.content=html;node.innerHTML=html}
 }

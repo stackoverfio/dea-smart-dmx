@@ -45,6 +45,17 @@ export function settingsActions(ctx) {
       s.updates=await api('/api/updates','POST',{tag})
       renderUpdateStatus(s)
     },
+    'install-version':async tag=>{
+      const item=s.updates?.releases?.find(release=>release.tag===tag)
+      if(!item)return
+      const message=item.older?
+        'Torni a '+tag+' dalla '+s.updates.installed+'. Il database viene salvato prima dell’installazione. Ciò che hai creato con funzioni nuove '+
+        '(per esempio le icone dei gruppi) può non comparire nella versione precedente. Se la versione non si avvia, il Pi torna da solo a quella attuale. L’app si riavvierà.':
+        (item.prerelease?'È una beta, non ancora collaudata dal vivo. ':'')+'L’app si riavvierà.'
+      if(!await ask(message,{title:(item.older?'Tornare alla versione ':'Installare la versione ')+tag+'?',confirm:item.older?'Torna a '+tag:'Installa',danger:item.older}))return
+      s.updates=await api('/api/updates','POST',{tag,older:item.older})
+      renderUpdateStatus(s)
+    },
     'install-upload':async()=>{
       const upload=s.updates?.upload
       if(!upload||!await ask('L’app si riavvierà; in caso di errore torna alla versione precedente.',{title:'Installare la versione '+upload.version+'?',confirm:'Installa'}))return

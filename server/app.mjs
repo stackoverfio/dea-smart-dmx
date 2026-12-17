@@ -445,7 +445,7 @@ async function handle(req,res) {
       json(res,200,ota.status());return
     }
     if(path==='/api/updates' && method==='POST'){
-      const {tag,sha256}=await body(req,4096)
+      const {tag,sha256,older}=await body(req,4096)
       requireThat(!powerPending&&!otaStarting&&ota.job?.state!=='pending','Aggiornamento, spegnimento o riavvio già in corso')
       requireThat(!modeChange&&!live,'Spegni Art-Net prima di aggiornare')
       otaStarting=true
@@ -453,7 +453,7 @@ async function handle(req,res) {
         await dispatch({type:'prepareUpdate'})
         updateLockHeld=true
         if(typeof sha256==='string')await ota.scheduleUpload(sha256)
-        else await ota.schedule(tag)
+        else await ota.schedule(tag,{older:older===true})
         pushUpdates()
         json(res,202,ota.status())
       }catch(error){

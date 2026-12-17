@@ -221,3 +221,14 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 #connection-overlay[data-kind=poweroff] .connection-spinner{animation:none;border-color:var(--tx-3)}
 #connection-overlay[data-kind=connecting]{border-color:var(--line-2);box-shadow:inset 0 3px var(--armed)}
 @media(prefers-reduced-motion:reduce){.connection-spinner{animation:none}}
+/* Aggiornamenti: elenco delle versioni del canale, la consigliata in evidenza. */
+.update-versions{margin-top:var(--sp-4)}
+.update-versions ul{list-style:none;margin:var(--sp-2) 0 0;padding:0;display:grid;gap:6px}
+.update-versions li{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:8px 10px;border:1px solid var(--line-1);border-radius:var(--r-control);background:var(--bg-2)}
+.update-versions li.suggested{border-color:var(--run-line)}
+.update-versions li>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.update-versions strong{font-family:var(--font-mono)}
+.update-versions small{color:var(--tx-2)}
+.update-badge{font:600 10px/1 var(--font-condensed);letter-spacing:.05em;text-transform:uppercase;padding:3px 6px;border-radius:var(--r-pill);background:var(--bg-3);color:var(--tx-2)}
+.update-badge.new{background:var(--run-soft);color:var(--run-text)}
+.update-badge.old{background:var(--armed-soft);color:var(--armed-text)}
