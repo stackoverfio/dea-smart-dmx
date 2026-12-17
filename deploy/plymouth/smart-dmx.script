@@ -8,6 +8,11 @@ logo_sprite = Sprite(logo);
 logo_sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - side / 2);
 logo_sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - side / 2 - 30);
 label_sprite = Sprite();
+# Stesso logo per avvio, riavvio e spegnimento: cambia solo la scritta.
+mode = Plymouth.GetMode();
+title = "Avvio in corso";
+if (mode == "shutdown") title = "Spegnimento in corso";
+if (mode == "reboot") title = "Riavvio in corso";
 tick = 0;
 dots = -1;
 fun refresh_callback() {
@@ -16,7 +21,7 @@ fun refresh_callback() {
   step = Math.Int(tick / 25) % 4;
   if (step != dots) {
     dots = step;
-    text = "Avvio in corso";
+    text = title;
     for (i = 0; i < step; i++) text = text + ".";
     label = Image.Text(text, 0.86, 0.80, 0.82, 1, "Sans 14");
     label_sprite.SetImage(label);
