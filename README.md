@@ -6,6 +6,8 @@
 
 Controller locale Art-Net per DJ set, con dashboard live, simulatore DMX e calibrazione Pan/Tilt indipendente dalla fixture. Il processo sul computer o sul Raspberry Pi continua a generare lo show quando il browser viene chiuso.
 
+Per usare il Wi-Fi USB a 5 GHz e mantenere la rete interna di riserva, segui la [guida al doppio hotspot](RASPBERRY_INSTALL.md#doppio-hotspot-usb). Dopo la configurazione di rete basta `sudo smart-dmx-wifi` dalla console locale.
+
 ![Controllo live](docs/img/live.png)
 
 | LiveSim | Patch DMX |
