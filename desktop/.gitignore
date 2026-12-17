@@ -1,0 +1,5 @@
+target/
+gen/
+runtime/
+node_modules/
+icons/

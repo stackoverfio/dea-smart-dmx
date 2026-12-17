@@ -1,0 +1,16 @@
+{
+  "productName": "DEA Smart DMX",
+  "version": "0.7.0-beta.1",
+  "identifier": "it.deasmartdmx.desktop",
+  "app": { "windows": [], "security": { "capabilities": [] } },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.icns", "icons/128x128.png"],
+    "resources": ["runtime/"],
+    "windows": {
+      "webviewInstallMode": {"type": "offlineInstaller"},
+      "nsis": {"installMode": "currentUser", "compression":"zlib"}
+    }
+  }
+}
