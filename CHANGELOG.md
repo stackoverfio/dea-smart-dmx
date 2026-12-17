@@ -11,6 +11,9 @@ Beta: versione di collaudo, pubblicata come pre-release. Nuova veste grafica sec
 - Navigazione Suona / Prepara / Sistema, con Show in sidebar e una striscia ciano nelle pagine di preparazione. Su telefono in basso restano Live, Manuale e LiveSim più il menu Prepara.
 - Un solo vocabolario: faro invece di apparecchio, effetti e zone in italiano anche in Smart Show.
 - Wizard con passi numerati; Patch con Sposta e Rimuovi in un menu di riga; Calibrazione con Gruppi e Fari separati; scelte multiple a chip; Stage con i nomi dei fari; LiveSim in grafite; Impostazioni con sotto-menu verticale e icone dedicate; fader del Manuale più larghi.
+- Caratteri compatti installati nell'app e disponibili anche offline: Inter per il testo, Barlow Semi Condensed per barra, etichette, intestazioni e chip (licenza SIL OFL).
+- Patch: ogni riga si riordina trascinando la maniglia. L'universo proposto è sempre 1 (Aggiungi fari, vista DMX, wizard); gli show salvati non cambiano.
+- Latenza con il controller nella barra, con LED verde, ambra o rosso. La schermata di collegamento indica da quanto manca il controller e i tentativi; riavvio e spegnimento del Raspberry Pi hanno schermate dedicate su tutti i dispositivi collegati.
 
 ## 0.4.0-beta.4
 
