@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0-beta.1
+
+Prototipo Desktop Windows per simulazione, con WebView2, controller Node privato, SQLite per utente, istanza unica e gestione dall’area di notifica. Il desktop blocca Art-Net, discovery e prova del wizard. Conserva le correzioni 0.6.1-beta.1. Nessuna release pubblicata.
+
 ## 0.6.1-beta.1
 
 - In Live trovi **Reset override** a tutta larghezza sopra i controlli di destra. Rimuove i parametri manuali e lascia invariati i pad attivi e in coda, il master e i livelli di gruppo.

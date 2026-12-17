@@ -16,7 +16,7 @@ Sul Raspberry Pi con nodo e fari reali, verificare spegnimento e riavvio dall’
 ## Idee da riprendere
 
 - Kiosk: collaudare su Pi 4 e Pi 5 con monitor HDMI, display touch, hotplug, Ctrl+Alt+F2/F7, memoria del browser sotto carico DMX.
-- Packaging per uso locale su Windows e macOS.
+- [Desktop Edition](DESKTOP_ROADMAP.md) · Prototipo Windows in simulazione. Da verificare i DMG Intel e Apple Silicon.
 - Pad MIDI fisici e nuovi ingressi. Riprendere dopo il collaudo della XDJ-XZ già integrata.
 
 ## Implementato e verificabile in locale

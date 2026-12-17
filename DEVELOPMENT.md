@@ -1,5 +1,7 @@
 # Sviluppo e API
 
+Per la build Desktop vedi [DESKTOP_ROADMAP.md](DESKTOP_ROADMAP.md). Il processo privato usa una porta loopback assegnata dal sistema. Dopo GET /health restituisce sul pipe di uscita una riga JSON con il campo desktop. È un URL riservato da usare una volta entro 60 secondi su /kiosk, da escludere dai log. La chiusura del pipe di ingresso avvia lo stesso arresto ordinato di SIGTERM. DMX_DESKTOP_SIMULATION=1 inibisce le uscite nel worker. Il controller standard conserva il comportamento precedente.
+
 ## Comandi Live 0.6.1-beta.1
 
 POST /api/command accetta command.flashSeq facoltativo, intero positivo crescente per client WebSocket. Ogni pressione e rilascio flash avanza la sequenza. renew ripete il numero della pressione. Anche blackout, resetLive e liveTest con action stop avanzano il limite. Un flash duplicato o superato o un rinnovo con numero diverso riceve HTTP 200 con `{"ok":true,"ignored":true}`. I client precedenti possono omettere il campo.
