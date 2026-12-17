@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+Versione stabile con lo stesso codice applicativo della 0.6.0-beta.3.
+
+Rispetto alla 0.3.0 la Live riunisce pad e controlli, include Test Live e diagnostica delle prestazioni. Sono disponibili lo schermo locale con Chromium sul Raspberry e la selezione delle versioni precedenti negli aggiornamenti.
+
+- Il controller invia all’iPad le variazioni di stato e riparte dallo stato completo dopo una riconnessione. Il clock resta sul Raspberry.
+- Doppio hotspot opzionale con TP-Link USB a 5 GHz e radio interna a 2,4 GHz. Profili AES-CCMP con WPS disabilitato, riconoscimento della chiavetta per MAC e controllo della rete interna dopo 45 secondi.
+- Con la configurazione predefinita apri http://192.168.51.1:8080 su **DEA Smart DMX** e http://192.168.50.1:8080 su **low_DEA Smart DMX**.
+
+**Aggiornamento** — Esporta lo show e aggiorna a banco fermo, con Art-Net spento. L’aggiornamento lascia invariati i profili di rete. Per configurare il doppio hotspot da console locale, con la scheda USB collegata e l’hotspot interno attivo, esegui `sudo smart-dmx-wifi --check` e poi `sudo smart-dmx-wifi`. Se hai già configurato il doppio hotspot con una versione precedente del comando, puoi aggiungere il controllo all’avvio con `sudo smart-dmx-wifi --enable-low`. Consulta la [guida al doppio hotspot](https://github.com/stackoverfio/dea-smart-dmx/blob/v0.6.0/RASPBERRY_INSTALL.md#doppio-hotspot-usb).
+
+**Limite noto** — Toccando rapidamente «Tutto On» si può perdere un impulso se la risposta al rilascio precedente arriva in ritardo. Il Test Live attuale prova una pressione lunga. Prima di uno spettacolo verifica anche i tocchi rapidi e la riconnessione con il tuo impianto.
+
 ## 0.6.0-beta.3
 
 Beta per il collaudo del doppio hotspot. Mantiene la Live della 0.6.0-beta.2.
