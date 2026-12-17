@@ -163,3 +163,50 @@ test('Prestazioni Live conserva il campione quando si torna in Impostazioni',asy
   await expect(report).toContainText(/WebSocket in ingresso[0-9,]+ kB\/s/)
   await expect(report).toContainText(/Messaggi scartati dal server0/)
 })
+
+test('Live incrementale si riallinea dopo una perdita di rete',async({app})=>{
+  const root=app.url().split('#')[0]
+  await app.goto(root+'#live2')
+  await expect(app.locator('#latency b')).toHaveText(/^\d+$/)
+  const slider=app.locator('#master')
+  await slider.evaluate(el=>{
+    const input=/** @type {HTMLInputElement} */(el)
+    input.value='0.42'
+    input.dispatchEvent(new Event('change',{bubbles:true}))
+  })
+  await expect.poll(async()=> (await (await app.request.get(root+'api/status?frames=0')).json()).master).toBe(.42)
+  await app.evaluate(()=>window.dispatchEvent(new Event('offline')))
+  await expect(app.locator('#connection-overlay')).toBeVisible()
+  const changed=await app.request.post(root+'api/command',{data:{command:{type:'master',value:.63},view:'live2'}})
+  expect(changed.ok()).toBe(true)
+  await expect(app.locator('#connection-overlay')).toBeHidden({timeout:10000})
+  await expect(slider).toHaveValue('0.63')
+  await expect(app.locator('#latency b')).toHaveText(/^\d+$/)
+})
+
+test('Master lento conserva solo l’ultimo valore in attesa',async({app})=>{
+  const sent=[]
+  let resume=()=>{}
+  const gate=new Promise(resolve=>{resume=()=>resolve(null)})
+  await app.route('**/api/command',async route=>{
+    const {command}=route.request().postDataJSON()
+    if(command.type==='master'){
+      sent.push(command.value)
+      if(sent.length===1)await gate
+    }
+    await route.continue()
+  })
+  const setMaster=level=>app.locator('#master').evaluate((el,val)=>{
+    const input=/** @type {HTMLInputElement} */(el)
+    input.value=val
+    input.dispatchEvent(new Event('change',{bubbles:true}))
+  },level)
+  try{
+    await setMaster('0.11')
+    await expect.poll(()=>sent).toEqual([.11])
+    for(const level of ['0.22','0.33','0.44'])await setMaster(level)
+    expect(sent).toEqual([.11])
+  }finally{resume()}
+  await expect.poll(()=>sent).toEqual([.11,.44])
+  await expect.poll(async()=> (await (await app.request.get(new URL('/api/status?frames=0',app.url()).href)).json()).master).toBe(.44)
+})

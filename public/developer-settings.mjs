@@ -89,6 +89,11 @@ function serverInfo(s){
     ['RAM del processo',bytes(d?.memory?.rss)+' · heap '+bytes(d?.memory?.heapUsed)],
     ['Ritardo event loop','medio '+ms(d?.eventLoop?.mean)+' · p99 '+ms(d?.eventLoop?.p99)+' · max '+ms(d?.eventLoop?.max)],
     ['Dispositivi collegati / sessioni',number(d?.clients)+' / '+number(d?.sessions)],
+    ['Wi-Fi hotspot',d?.link?.mhz?d.link.mhz+' MHz · canale '+d.link.channel:'—'],
+    ['Segnale (una stazione)',Number.isFinite(d?.link?.signal)?d.link.signal+' dBm':'—'],
+    ['Wi-Fi · ritrasmissioni / errori',number(d?.link?.retries)+' / '+number(d?.link?.failed)],
+    ['RTT TCP WebSocket',ms(d?.link?.rtt)],
+    ['Coda TCP in byte / ritrasmissioni',number(d?.link?.queued)+' / '+number(d?.link?.retrans)],
     ['CPU',number(host?.cpu)+'% · '+number(host?.cores)+' core · carico '+(host?.load?.map(v=>number(v,2)).join(' / ')??'—')],
     ['Temperatura',Number.isFinite(host?.temperature)?number(host.temperature,1)+' °C':'—'],
     ['RAM di sistema',host?bytes(host.memory.total-host.memory.available)+' usati su '+bytes(host.memory.total):'—'],
@@ -132,6 +137,6 @@ export function updateDeveloperSettings(s){
   if(fetching||Date.now()-lastFetch<3000||!s.online)return
   fetching=true
   lastFetch=Date.now()
-  api('/api/dev/diagnostics','GET',undefined,4000).then(value=>{diagnostics=value;diagnosticsError=''},
+  api('/api/dev/diagnostics?client='+encodeURIComponent(s.client??''),'GET',undefined,4000).then(value=>{diagnostics=value;diagnosticsError=''},
     error=>{diagnosticsError='Diagnostica non disponibile: '+(error?.message??error)}).finally(()=>{fetching=false;render(s)})
 }

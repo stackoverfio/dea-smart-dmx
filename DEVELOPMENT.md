@@ -1,5 +1,13 @@
 # Sviluppo e API
 
+## Telemetria incrementale 0.6.0-beta.2
+
+GET /api/config annuncia stream=1. Il client apre /ws?live=REVISIONE con la revisione appena ricevuta. Il server include la configurazione in hello solo se nel frattempo è cambiata. Lo stato operativo è sempre incluso e la sequenza riparte da zero. /ws resta compatibile con le app precedenti.
+
+Dopo hello il client invia ack:0. Ogni delta ha seq crescente, value con i campi di primo livello da sostituire e, se necessario, changes con coppie [indice, campi del faro]. Un cambio di struttura sostituisce fixture. In modalità detail:1 si aggiornano anche i dettagli del clock e del MIDI. Con dmx:1 i frame del monitor sono inclusi nel delta. Il client conferma con ack:N dopo aver applicato N. Senza conferma il server salta i campioni intermedi. Un salto di sequenza, un errore di applicazione o otto secondi senza stato o ping recente provocano una riconnessione. Il clock visivo viene riallineato ogni due secondi e ai cambi di tempo, fase o sorgente. Nessuna variazione al motore DMX.
+
+GET /api/dev/diagnostics?client=ID restituisce anche link. Su Linux i campi dipendono da iw e ss e dai permessi del servizio. Segnale e contatori Wi-Fi sono mostrati solo per una stazione singola. I dati TCP riguardano il WebSocket della sessione richiesta. Un dato assente vale null.
+
 Nel WebSocket il messaggio pong mantiene value e aggiunge queue opzionale. Per connessione, peak misura il massimo di writableLength in byte prima degli invii e drops conta i messaggi di testo scartati per pressione sulla coda. Non comprende i buffer TCP del sistema né gli aggiornamenti MIDI accorpati. Il pannello Prestazioni Live usa il campione più recente ricevuto durante la Live. I massimi HTTP e WebSocket sono tempi di andata e ritorno applicativi. I comandi ancora in corso all’uscita contano tra gli invii ma non tra le risposte.
 
 Su Windows usa `npm.cmd` se PowerShell blocca `npm.ps1`. Su macOS/Linux sostituiscilo con `npm`.

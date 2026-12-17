@@ -9,6 +9,7 @@ import { resolve, dirname, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
 import { openStorage } from './storage.mjs'
+import { liveStream } from './live-stream.mjs'
 import { upgrade } from './socket.mjs'
 import { requireThat, validateConfig, autoAddress, reserveSmokeShortcut } from './model.mjs'
 import { updateLegacyCatalog } from './catalog.mjs'
@@ -16,7 +17,7 @@ import { importers } from './fixture.mjs'
 import { applyShowAction, capturesLive, guidedPatch, makeGuidedShow } from './shows.mjs'
 import { fixturesFromPlan, planPatch } from './patch.mjs'
 import { updatePatchDefaults } from './patch-defaults.mjs'
-import { HostMonitor, djLinkAdapter } from './host-monitor.mjs'
+import { inspectLink, HostMonitor, djLinkAdapter } from './host-monitor.mjs'
 import { PioneerMidi } from './pioneer-midi.mjs'
 import { installedVersion, OtaController } from './ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
@@ -139,8 +140,25 @@ function saveRecovery(state,stateRevision){
 }
 // Solo status e host si possono perdere: il successivo li sostituisce. Gli altri messaggi chiudono un client troppo lento.
 const push=(type,value)=>{
-  const wire=JSON.stringify({type,value}), droppable=type==='status'||type==='host'
+  let wire
+  const droppable=type==='status'||type==='host'
   for(const c of clients.values()){
+    if(c.stream){
+      if(type==='status'){
+        const packet=c.stream.next(value,performance.now(),c.detail)
+        if(packet){
+          if(c.monitor)packet.frames=dmxFrames()
+          c.socket.send(JSON.stringify(packet))
+        }
+        continue
+      }
+      if(type==='pioneerMidi'&&!c.detail)continue
+      if(type==='host'&&!c.detail){
+        if(value.at-c.hostAt<10000)continue
+        c.hostAt=value.at
+      }
+    }
+    wire??=JSON.stringify({type,value})
     if(type==='pioneerMidi')c.socket.sendLatest(wire)
     else c.socket.send(wire,droppable)
   }
@@ -243,7 +261,7 @@ worker.on('message',m=>{
     if(!modeChange)live=m.data.net?.mode==='live'
     lastStatus=performance.now()
     push('status',latest)
-    const monitors=[...clients.values()].filter(client=>client.monitor)
+    const monitors=[...clients.values()].filter(client=>client.monitor&&!client.stream)
     if(monitors.length){
       const wire=JSON.stringify({type:'dmxFrames',value:dmxFrames()})
       for(const client of monitors)client.socket.send(wire,true)
@@ -374,7 +392,7 @@ async function handle(req,res) {
       json(res,200,authStatus())
       return
     }
-    if(path==='/api/config' && method==='GET'){json(res,200,snapshot());return}
+    if(path==='/api/config' && method==='GET'){json(res,200,{...snapshot(),stream:1});return}
     if(path==='/api/host' && method==='GET'){json(res,200,hostMonitor.reading);return}
     if(path==='/api/host/recovery' && method==='PUT'){
       const {enabled,confirm}=await body(req,1024)
@@ -510,10 +528,12 @@ async function handle(req,res) {
       json(res,200,await dispatch({type:'wizardTest',action:input.action,project,profiles,point:input.point},input.client));return
     }
     if(path==='/api/dev/diagnostics' && method==='GET'){
+      const peer=[...clients.values()].find(c=>c.session===session&&c.id===new URL(req.url,'http://local').searchParams.get('client'))
+      const link=await inspectLink(hostMonitor.network,peer?.peer)
       const memory=process.memoryUsage()
       json(res,200,{version:installedVersion,node:process.version,pid:process.pid,uptime:Math.round(process.uptime()),
         memory:{rss:memory.rss,heapUsed:memory.heapUsed,heapTotal:memory.heapTotal},eventLoop:eventLoopStats(),
-        clients:clients.size,sessions:sessions.size,desk,logs:recentLogs.slice(-100)})
+        link,clients:clients.size,sessions:sessions.size,desk,logs:recentLogs.slice(-100)})
       return
     }
     if(path==='/api/status' && method==='GET'){
@@ -637,7 +657,8 @@ server.on('upgrade',(req,socket,head)=>{
   // Node rimuove il gestore errori del server dal socket in upgrade: senza questo un reset del client fa uscire il processo.
   socket.on('error',()=>socket.destroy())
   const session=signed(req)
-  const refused=req.url!=='/ws'?'url':!session?'session':!allowedOrigin(req)?'origin':clients.size>=32?'clients':''
+  const requested=/^\/ws\?live=(\d{1,16})$/.exec(req.url)
+  const refused=!requested&&req.url!=='/ws'?'url':!session?'session':!allowedOrigin(req)?'origin':clients.size>=32?'clients':''
   if(refused){
     log('ws_refused',{reason:refused,ip:req.socket.remoteAddress,origin:String(req.headers.origin??'').slice(0,80),
       host:String(req.headers.host??'').slice(0,80),clients:clients.size,agent:String(req.headers['user-agent']??'').slice(0,160)})
@@ -645,7 +666,9 @@ server.on('upgrade',(req,socket,head)=>{
   }
   const opened=Date.now()
   const id=randomBytes(18).toString('base64url')
-  const client={session,socket:null,monitor:false}
+  const client={session,id,socket:null,monitor:false,detail:false,hostAt:Date.now(),
+    peer:{remoteAddress:req.socket.remoteAddress,remotePort:req.socket.remotePort,localPort:req.socket.localPort},
+    stream:requested?liveStream(latest):null}
   const ws=upgrade(req,socket,head,reason=>{
     log('ws_closed',{ip:req.socket.remoteAddress,session:session.slice(0,8),reason,ms:Date.now()-opened,sent:/** @type {any} */(socket).bytesWritten,received:/** @type {any} */(socket).bytesRead})
     clients.delete(id)
@@ -653,15 +676,26 @@ server.on('upgrade',(req,socket,head)=>{
   },message=>{
     // Misura della latenza dal client: risposta immediata con lo stesso numero.
     if(message.startsWith('ping:')&&message.length<=24){client.socket?.send(JSON.stringify({type:'pong',value:message.slice(5),queue:client.socket.queueStats()}));return true}
+    if(client.stream&&/^ack:\d+$/.test(message))return client.stream.ack(Number(message.slice(4)))
+    if(client.stream&&(message==='detail:1'||message==='detail:0')){
+      if(client.detail===(message==='detail:1'))return true
+      client.detail=message==='detail:1'
+      if(client.detail&&client.socket){
+        client.socket.sendLatest(JSON.stringify({type:'pioneerMidi',value:midi.snapshot()}))
+        if(hostMonitor.reading)client.socket.send(JSON.stringify({type:'host',value:hostMonitor.reading}),true)
+      }
+      return true
+    }
     if(message!=='dmx:0'&&message!=='dmx:1')return false
     client.monitor=message==='dmx:1'
-    if(client.monitor&&client.socket)client.socket.send(JSON.stringify({type:'dmxFrames',value:dmxFrames()}),true)
+    if(client.monitor&&!client.stream&&client.socket)client.socket.send(JSON.stringify({type:'dmxFrames',value:dmxFrames()}),true)
     return true
   })
   if(!ws){log('ws_refused',{reason:'handshake',ip:req.socket.remoteAddress});return}
   client.socket=ws
   clients.set(id,client)
-  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,local:localScreen(session,req),...snapshot(),status:latest,host:hostMonitor.reading,
+  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,local:localScreen(session,req),...snapshot(),
+    ...(requested?{stream:1,...(Number(requested[1])===revision?{config:undefined}:{})}:{}),status:latest,host:hostMonitor.reading,
     pioneerMidi:midi.snapshot(),updates:ota.status()}})
   ws.send(hello)
   log('ws_open',{ip:req.socket.remoteAddress,session:session.slice(0,8),clients:clients.size,hello:Buffer.byteLength(hello),

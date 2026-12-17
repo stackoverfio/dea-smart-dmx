@@ -122,3 +122,30 @@ export class HostMonitor {
     return this.reading
   }
 }
+
+// Solo sulla pagina diagnostica. Nessun identificativo delle stazioni viene esposto.
+export function linkStats(info,stations,tcp){
+  const radio=info?.match(/channel\s+(\d+)\s+\((\d+) MHz\)/)
+  const peers=stations?.split(/^Station /m).slice(1)??[]
+  const single=peers.length===1?peers[0]:''
+  const field=match=>match?Number(match[1]):null
+  return {
+    channel:field(radio),mhz:radio?Number(radio[2]):null,
+    signal:field(single.match(/\bsignal:\s*(-?\d+)/)),
+    retries:field(single.match(/tx retries:\s*(\d+)/)),
+    failed:field(single.match(/tx failed:\s*(\d+)/)),
+    rtt:field(tcp?.match(/\brtt:([\d.]+)\//)),
+    retrans:field(tcp?.match(/\bretrans:\d+\/(\d+)/)),
+    queued:field(tcp?.match(/^(?:ESTAB\s+)?\d+\s+(\d+)\s+/m))
+  }
+}
+export async function inspectLink(interfaces,peer){
+  if(!linux)return null
+  const name=interfaces.find(i=>i.role==='hotspot')?.name
+  const [info,stations,tcp]=await Promise.all([
+    name?command('iw',['dev',name,'info']):null,
+    name?command('iw',['dev',name,'station','dump']):null,
+    peer?command('ss',['-Htin','state','established','sport','=',':'+peer.localPort,'and','dport','=',':'+peer.remotePort,'and','dst',peer.remoteAddress]):null
+  ])
+  return linkStats(info,stations,tcp)
+}

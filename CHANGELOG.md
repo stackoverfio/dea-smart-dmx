@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-beta.2
+
+- Live invia le variazioni di stato e dei singoli fari. Attende la conferma del dispositivo prima di inviare la variazione successiva. Dopo una disconnessione riparte dallo stato completo del Pi.
+- Il Raspberry continua a gestire clock e lanci. L’iPad anima l’indicatore del beat e si riallinea periodicamente.
+- Ridotto il traffico all’avvio. Il master accorpa i movimenti in attesa e i rinnovi Flash non si sovrappongono.
+- La scheda Sviluppatore mostra anche i dati Wi-Fi e TCP disponibili. Verificare su hardware reale la latenza con lo stesso show della beta.1.
+
 ## 0.6.0-beta.1
 
 In Impostazioni → Sviluppatore, attiva la modalità sviluppatore e passa alla Live. Tornando alla scheda trovi il report Prestazioni Live con fluidità, traffico ricevuto, tempi JS, ping, comandi e coda del server. La misura non invia comandi. Il report resta in memoria fino alla sessione successiva o al ricaricamento.
