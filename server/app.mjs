@@ -296,6 +296,11 @@ async function handle(req,res) {
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
   if(path==='/health' && method==='GET'){json(res,latest?200:503,{ok:Boolean(latest)});return}
+  // Per la pagina di avvio del kiosk (file://), che non può leggere JSON da un'altra origine: un'immagine carica solo a motore pronto.
+  if(path==='/health.svg' && method==='GET'){
+    res.writeHead(latest?200:503,{'Content-Type':'image/svg+xml','Cache-Control':'no-store'})
+    res.end('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');return
+  }
   if(path==='/kiosk' && method==='GET'){await kioskLogin(req,res);return}
   if(path.startsWith('/api/')){
     if(!allowedOrigin(req)){json(res,403,{error:'Origine non autorizzata'});return}
