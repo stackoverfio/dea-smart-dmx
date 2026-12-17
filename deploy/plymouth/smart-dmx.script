@@ -1,20 +1,49 @@
-# Logo che pulsa e scritta di caricamento, con gli stessi colori della pagina del kiosk.
+# Logo che pulsa, scritta di stato e messaggi per l'attesa, con gli stessi colori della pagina del kiosk.
 Window.SetBackgroundTopColor(0.07, 0.043, 0.055);
 Window.SetBackgroundBottomColor(0.07, 0.043, 0.055);
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
 logo_raw = Image("logo.png");
 side = Math.Min(Window.GetHeight() * 0.26, 200);
 logo = logo_raw.Scale(side, side);
 logo_sprite = Sprite(logo);
-logo_sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - side / 2);
-logo_sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - side / 2 - 30);
+logo_sprite.SetX(cx - side / 2);
+logo_sprite.SetY(cy - side / 2 - 40);
 label_sprite = Sprite();
+status_sprite = Sprite();
+fun_sprite = Sprite();
 # Stesso logo per avvio, riavvio e spegnimento: cambia solo la scritta.
 mode = Plymouth.GetMode();
 title = "Avvio in corso";
 if (mode == "shutdown") title = "Spegnimento in corso";
 if (mode == "reboot") title = "Riavvio in corso";
+fun_count = 0;
+if (mode == "boot") {
+  fun[0] = "Aspetto che arrivi Cecchi";
+  fun[1] = "Corrado Ditto sta per arrivare in console";
+  fun[2] = "Dave ha messo la trap";
+  fun[3] = "Fio torna dal bar";
+  fun_count = 4;
+}
+fun center(sprite, image, y) {
+  sprite.SetImage(image);
+  sprite.SetX(cx - image.GetWidth() / 2);
+  sprite.SetY(y);
+}
+# Stato reale in verde: systemd comunica a Plymouth le unità che sta avviando.
+fun status_callback(status) {
+  text = "";
+  if (status == "NetworkManager.service") text = "Rete in avvio";
+  if (status == "network-online.target") text = "Rete pronta";
+  if (status == "smart-dmx.service") text = "App DEA SMART DMX avviata";
+  if (status == "smart-dmx-djlink.socket") text = "Pro DJ Link in ascolto";
+  if (status == "smart-dmx-kiosk.service") text = "Schermo in preparazione";
+  if (text != "") center(status_sprite, Image.Text(text, 0.36, 0.86, 0.47, 1, "Sans 13"), cy + side / 2 + 4);
+}
+Plymouth.SetUpdateStatusFunction(status_callback);
 tick = 0;
 dots = -1;
+shown = -1;
 fun refresh_callback() {
   tick++;
   logo_sprite.SetOpacity(0.6 + 0.4 * Math.Sin(tick / 14));
@@ -23,10 +52,14 @@ fun refresh_callback() {
     dots = step;
     text = title;
     for (i = 0; i < step; i++) text = text + ".";
-    label = Image.Text(text, 0.86, 0.80, 0.82, 1, "Sans 14");
-    label_sprite.SetImage(label);
-    label_sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - label.GetWidth() / 2);
-    label_sprite.SetY(Window.GetY() + Window.GetHeight() / 2 + side / 2);
+    center(label_sprite, Image.Text(text, 0.86, 0.80, 0.82, 1, "Sans 14"), cy + side / 2 - 22);
+  }
+  if (fun_count > 0) {
+    pick = Math.Int(tick / 150) % fun_count;
+    if (pick != shown) {
+      shown = pick;
+      center(fun_sprite, Image.Text(fun[pick], 0.62, 0.55, 0.58, 1, "Sans 12"), cy + side / 2 + 30);
+    }
   }
 }
 Plymouth.SetRefreshFunction(refresh_callback);

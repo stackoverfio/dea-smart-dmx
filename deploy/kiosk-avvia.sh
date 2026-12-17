@@ -28,7 +28,7 @@ runtime="${XDG_RUNTIME_DIR:-}"
 if [[ -z "$runtime" || ! -d "$runtime" ]]; then runtime="$(mktemp -d)"; fi
 splash="$runtime/smart-dmx-avvio.html"
 umask 077
-sed -e "s|@TARGET@|$target|g" -e "s|@PROBE@|$base/icon-192.png|g" \
+sed -e "s|@TARGET@|$target|g" -e "s|@BASE@|$base|g" \
   /usr/local/lib/smart-dmx-kiosk/splash.html > "$splash"
 profile="$HOME/chromium"
 mkdir -p "$profile/Default"
