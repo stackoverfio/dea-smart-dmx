@@ -1,7 +1,17 @@
 # Changelog
 
-## Non rilasciato
+## 0.5.0-beta.4
 
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- La sidebar si apre e si chiude toccando il logo; il tasto apposito nella barra in alto non c'è più.
+- Tolta la vista Manuale: la Live è l'unica vista di controllo e l'app si apre sempre lì, senza banner da sbloccare. Il vecchio indirizzo #live porta alla Live.
+- Sidebar: il tasto DMX (uscita Art-Net) sta in alto, separato da show e comandi del Pi, più grande, verde quando è acceso e rosso quando è spento.
+- Live senza riquadri attorno a In onda, pad e Gruppi: le sezioni sono separate da una linea. I gruppi vanno a capo invece di uscire dal bordo; In onda è più basso e con molti gruppi scorre di lato.
+- Pad: icone dei gruppi più grandi e più leggibili; il pad attivo in simulazione ha più contrasto.
+- Modifica pad: il tasto Salva, con il nome del pad, è una barra fissa in fondo a tutta larghezza, sempre visibile.
+- Aggiornamenti: oltre all'ultima versione (consigliata, in cima) si può installare un'altra release del canale, anche precedente. Il ritorno indietro chiede conferma; la release viene riletta da GitHub con il suo SHA-256, il database viene salvato prima e se la versione non si avvia l'installazione torna da sola a quella attuale.
+- Schermo collegato al Pi: se il controller non risponde l'overlay dice che il motore si sta riavviando (o che è in corso un aggiornamento) invece di chiedere di controllare la rete. Nella sidebar compare Terminale, che porta il monitor sul terminale (come Ctrl+Alt+F2); per tornare si usa Ctrl+Alt+F7. Sui dispositivi esterni non cambia nulla.
 - Impostazioni → Sviluppatore: modalità sviluppatore per dispositivo e diagnostica (versione, uptime, RAM ed event loop del controller, Art-Net e nodi, refresh misurato, latenza WebSocket, CPU, temperatura, interfacce di rete con IP, log recenti).
 - Test live nella barra in alto (con la modalità sviluppatore): usa la Live con gli stessi comandi dell’interfaccia (pad, effetti, colori, gruppi, master, BPM, Tutto On, blackout; mai il fumo) e misura latenza, jitter e frame persi. Stop immediato con FERMA o Esc; lo stato di prima torna alla fine, allo stop, alla disconnessione o se il lease scade.
 
