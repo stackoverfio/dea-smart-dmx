@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0-beta.1
+
+Beta: versione di collaudo, pubblicata come pre-release. Nuova veste grafica secondo LINEE-GUIDA-UI-UX.md; Blackout e Reset restano come prima.
+
+- Design system: un'unica scala grafite e colori con un solo significato (verde = luce che esce davvero, ambra = in coda, ciano = preparazione, rosso = pericolo, selezione neutra). Testo minimo 11 px, numeri in carattere mono, hover solo con il mouse, pulsanti disabilitati tratteggiati invece che trasparenti.
+- Barra superiore identica in tutte le view: Smart, Fumo e Tutto On sempre al loro posto (con lucchetto fuori dalla Live), pill di uscita SIMULAZIONE / ART-NET LIVE che diventa verde solo con Art-Net acceso, fonte del BPM colorata (DJ Link, link perso) e indicatore della battuta. Il reset di fase ha un'icona diversa dal Reset.
+- Live: all'avvio si apre la Live; se il controllo è sul Manuale si vedono pad e In onda in sola lettura con un banner compatto, e prendere il controllo chiede conferma. Pad con barra di stato, verde pieno solo con uscita reale, coda che pulsa a tempo.
+- Conferme scure dentro l'app al posto dei dialoghi bianchi del sistema; pad, preset, palette e gruppi si rimuovono con un Annulla di 5 secondi. La schermata di disconnessione spiega che lo show continua sul controller.
+- Navigazione Suona / Prepara / Sistema, con Show in sidebar e una striscia ciano nelle pagine di preparazione. Su telefono in basso restano Live, Manuale e LiveSim più il menu Prepara.
+- Un solo vocabolario: faro invece di apparecchio, effetti e zone in italiano anche in Smart Show.
+- Wizard con passi numerati; Patch con Sposta e Rimuovi in un menu di riga; Calibrazione con Gruppi e Fari separati; scelte multiple a chip; Stage con i nomi dei fari; LiveSim in grafite; Impostazioni con sotto-menu verticale e icone dedicate; fader del Manuale più larghi.
+
 ## 0.4.0-beta.4
 
 Beta: versione di collaudo, pubblicata come pre-release.
