@@ -312,6 +312,11 @@ parentPort.on('message',message=>{
         parentPort.postMessage({type:'result',id:message.id,result})
         return
       }
+      if(process.env.DMX_DESKTOP_SIMULATION==='1'){
+        const c=message.command
+        requireThat(!(c?.type==='mode'&&c.value!=='simulation')&&c?.type!=='discoverArtNet'&&
+          !(c?.type==='wizardTest'&&c.action!=='stop'),'Desktop beta in sola simulazione')
+      }
       if(liveTest&&liveTest.client===message.client)liveTest.commands++
       if(['prepareUpdate','releaseUpdate'].includes(message.command?.type)){
         const prepare=message.command.type==='prepareUpdate'

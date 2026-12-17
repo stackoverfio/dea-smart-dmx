@@ -169,6 +169,13 @@ const KIOSK_NAME='Schermo locale'
 // Vero solo per la sessione dello schermo collegato al Pi: decide overlay e comandi che hanno senso lì.
 const localScreen=(id,req)=>{const s=sessions.items.get(id);return Boolean(s&&s.name===KIOSK_NAME&&s.passwordHash===null&&loopback(req.socket.remoteAddress))}
 const loopback=ip=>/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(String(ip??''))
+let desktopTicket=''
+export function issueDesktopTicket(){
+  desktopTicket=randomBytes(32).toString('base64url')
+  const timer=setTimeout(()=>{desktopTicket=''},60000)
+  timer.unref()
+  return desktopTicket
+}
 async function kioskToken(){
   const file=process.env.DMX_KIOSK_TOKEN
   if(!file)return null
@@ -180,11 +187,13 @@ async function kioskLogin(req,res){
   if(signed(req)){done();return}
   const host=String(req.headers.host??'').replace(/:\d+$/,'')
   const candidate=new URL(req.url,'http://local').searchParams.get('t')??''
-  const token=loopback(req.socket.remoteAddress)&&(host==='127.0.0.1'||host==='localhost')?await kioskToken():null
+  const local=loopback(req.socket.remoteAddress)&&(host==='127.0.0.1'||host==='localhost')
+  const token=local?(desktopTicket||await kioskToken()):null
   if(!token||!sameSecret(candidate,token)){
     if(token||candidate)log('kiosk_login_refused',{ip:cleanIp(req.socket.remoteAddress)})
     done();return
   }
+  desktopTicket=''
   // Una sola sessione per lo schermo locale: ogni riavvio del browser sostituisce la precedente.
   for(const s of [...sessions.items.values()])if(s.name===KIOSK_NAME&&s.passwordHash===null)disconnectSession(s.id)
   refreshSessions()
@@ -739,3 +748,4 @@ function stop(){
 }
 process.on('SIGINT',stop)
 process.on('SIGTERM',stop)
+export {server,stop}
