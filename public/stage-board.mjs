@@ -11,5 +11,5 @@ export function stageBoard(fixtures,names,selected,action='stage-select',showNam
       (showNames?'<span class="stage-fixture-name" data-align="'+align+'" data-position="'+position+'" aria-hidden="true">'+name+'</span>':'')+
       '</button>'
   }).join('')
-  return '<div id="stage-board"><span class="stage-label">DJ BOOTH</span><div id="stage-field">'+markers+'</div></div>'
+  return '<div id="stage-board"><span class="stage-label">CONSOLLE DJ</span><div id="stage-field">'+markers+'</div></div>'
 }

@@ -205,3 +205,8 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .live-faders .slider output{font-family:var(--font-mono)}
 .cal-subhead{margin:var(--sp-3) 0 var(--sp-2);font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2)}
 .cal-subhead small{margin-left:var(--sp-2);text-transform:none;letter-spacing:0;color:var(--tx-3);font-weight:400}
+/* Scelta multipla a chip */
+.chip-row{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.chip-multi .chip{min-height:var(--h-control);padding:0 var(--sp-3)}
+.chip-multi .chip[aria-pressed=true]{background:var(--sel-bg);border-color:var(--sel-line);color:var(--tx-1)}
+.chip-multi .chip[aria-pressed=true]::before{content:"";width:8px;height:8px;border-radius:var(--r-pill);background:var(--tx-1);margin-right:2px}

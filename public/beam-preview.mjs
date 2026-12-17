@@ -24,27 +24,27 @@ function oval(ctx,x,y,radius,fill,aspect=.23) {
 }
 function room(ctx) {
   const bg=ctx.createLinearGradient(0,0,0,baseH)
-  bg.addColorStop(0,'#0c101b')
-  bg.addColorStop(.63,'#181d29')
-  bg.addColorStop(1,'#0d1018')
+  bg.addColorStop(0,'#0A0A0C')
+  bg.addColorStop(.63,'#17171B')
+  bg.addColorStop(1,'#0A0A0C')
   ctx.fillStyle=bg
   ctx.fillRect(0,0,baseW,baseH)
   const left=point(-1.06,0), right=point(1.06,0)
   const floor=ctx.createLinearGradient(0,left[1],0,baseH)
-  floor.addColorStop(0,'#1e2630')
-  floor.addColorStop(1,'#131923')
+  floor.addColorStop(0,'#1F1F24')
+  floor.addColorStop(1,'#111114')
   ctx.beginPath()
   ;[left,right,point(1.06,1.15),point(-1.06,1.15)].forEach(([x,y],i)=>i===0?ctx.moveTo(x,y):ctx.lineTo(x,y))
   ctx.fillStyle=floor;ctx.fill()
   for(let i=0;i<=12;i++){
     const x=(i-6)/6
-    line(ctx,[point(x,0),point(x,1.15)],'#52627335')
+    line(ctx,[point(x,0),point(x,1.15)],'#7C7C8630')
   }
   for(const z of [0,.08,.17,.28,.4,.54,.71,.9,1.15]){
-    line(ctx,[point(-1.06,z),point(1.06,z)],'#56667a45')
+    line(ctx,[point(-1.06,z),point(1.06,z)],'#7C7C8640')
   }
   for(const x of [-1.06,1.06]){
-    line(ctx,[[point(x,0)[0],18],point(x,0),point(x,1.15)],'#56667a50')
+    line(ctx,[[point(x,0)[0],18],point(x,0),point(x,1.15)],'#7C7C8648')
   }
 }
 function positions(f) {
@@ -159,9 +159,9 @@ function washFace(ctx,v,anchor,faceScale) {
   ctx.save()
   ctx.translate(x,y)
   ctx.scale(1,faceScale)
-  oval(ctx,0,0,radius+2,'#67798b',1)
-  oval(ctx,0,0,radius,'#101722',1)
-  oval(ctx,0,0,radius*.79,lit?paint(v.rgb,.18+.35*v.gain):'#212b37',1)
+  oval(ctx,0,0,radius+2,'#7C7C86',1)
+  oval(ctx,0,0,radius,'#111114',1)
+  oval(ctx,0,0,radius*.79,lit?paint(v.rgb,.18+.35*v.gain):'#29292F',1)
   const leds=lit?v.rgb.map(channel=>lerp(83,lerp(channel,255,.32),Math.sqrt(v.gain))):[58,72,86]
   const dot=paint(leds)
   oval(ctx,0,0,radius*.18,dot,1)
@@ -176,9 +176,9 @@ function hardware(ctx,item,faceScale) {
   const {f,v,anchor,g}=item
   const [x,y]=anchor.source, [gx,gy]=anchor.ground
   if(f.kind==='none')return
-  line(ctx,[[gx,gy],[x,y]],'#7a8a9d44',1)
+  line(ctx,[[gx,gy],[x,y]],'#9C9CA644',1)
   if(f.kind==='smoke'){
-    ctx.fillStyle='#414b5b'
+    ctx.fillStyle='#3A3A42'
     ctx.fillRect(gx-8,gy-6,16,6)
     if(v.smoke){
       const haze=ctx.createRadialGradient(gx,gy-17,0,gx,gy-17,58)
@@ -195,15 +195,15 @@ function hardware(ctx,item,faceScale) {
   ctx.save()
   ctx.translate(x,y)
   ctx.rotate(theta)
-  ctx.fillStyle='#101722'
-  ctx.strokeStyle='#68798d'
+  ctx.fillStyle='#111114'
+  ctx.strokeStyle='#7C7C86'
   ctx.lineWidth=1.5
   ctx.beginPath()
   ctx.roundRect(-6,-8,12,17,3)
   ctx.fill();ctx.stroke()
   const lit=v.gain>.008
   if(lit){ctx.shadowBlur=12;ctx.shadowColor=paint(v.rgb);ctx.fillStyle=paint(v.rgb,.95)}
-  else ctx.fillStyle='#566373'
+  else ctx.fillStyle='#3A3A42'
   ctx.fillRect(-6,4,12,3)
   ctx.restore()
 }

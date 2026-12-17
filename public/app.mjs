@@ -1065,6 +1065,17 @@ app.addEventListener('submit',ev=>{
   }
 })
 app.addEventListener('click',ev=>{
+  const option=ev.target.closest('[data-multi-opt]')
+  if(option){
+    const field=option.closest('.chip-multi')?.querySelector('select')
+    const entry=field?[...field.options].find(item=>item.value===option.dataset.multiOpt):null
+    if(field&&entry){
+      entry.selected=!entry.selected
+      option.setAttribute('aria-pressed',String(entry.selected))
+      field.dispatchEvent(new Event('change',{bubbles:true}))
+    }
+    return
+  }
   if(!ev.target.closest('#show-menu')||ev.target.closest('#show-menu a'))$('#show-menu')?.removeAttribute('open')
   const node=ev.target.closest('[data-act]')
   if(node?.dataset.act==='swatch'&&(colorEditor||ev.detail>0&&blockedSwatches.has(node)))return

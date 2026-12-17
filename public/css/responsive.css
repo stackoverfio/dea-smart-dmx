@@ -154,3 +154,12 @@
   .output-pill #node-label{display:none}
   .connection #mode-label{max-width:none}
 }
+
+/* Impostazioni: sotto-menu verticale a sinistra su schermi larghi */
+@media(min-width:900px){
+  .settings-shell{display:grid;grid-template-columns:210px minmax(0,1fr);gap:var(--sp-5);align-items:start}
+  .settings-shell>.settings-tabs{flex-direction:column;flex-wrap:nowrap;position:sticky;top:0;margin:0}
+  .settings-shell>.settings-tabs button{justify-content:flex-start;width:100%}
+}
+@media(max-width:899px){.settings-shell>.settings-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:var(--sp-1)}}
+.settings-tabs [aria-pressed=true]{color:var(--tx-1);border-color:var(--sel-line);background:var(--sel-bg)}

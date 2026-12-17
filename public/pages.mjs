@@ -119,7 +119,7 @@ export function stageView(s) {
   return title('Stage','Disposizione fisica ed effetti spaziali',primary('stage-save','Salva posizioni'))+
     '<div class="stage-tools">'+panel('Faro','fixture','<div class="stage-fields">'+fixtureTools+'</div>')+
     panel('Layout','stage','<div class="stage-fields">'+layoutTools+'</div>')+'</div>'+
-    stageBoard(s.stage,names,s.stageSelected)
+    stageBoard(s.stage,names,s.stageSelected,'stage-select',true)
 }
 export function smartView(s) {
   const p=getProject(s), v=s.status?.smart??p.smart
@@ -156,8 +156,8 @@ export function presetView(s) {
 export function settingsView(s) {
   const p=getProject(s), v=s.settingsDraft??p.settings
   const section=s.settingsSection??'network'
-  const sections=[['network','Rete DMX','link'],['pioneer','Pioneer','link'],['music','Clock','clock'],['show','Show e backup','shows'],
-    ['security','Sicurezza','power'],['devices','Dispositivi','link'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','power']]
+  const sections=[['network','Rete DMX','network'],['pioneer','Pioneer','deck'],['music','Clock','clock'],['show','Show e backup','shows'],
+    ['security','Sicurezza','shield'],['devices','Dispositivi','tablet'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','download']]
   let content
   if(section==='network'){
     content=panel('Art-Net','link',liveLock(s.status?.net.mode==='live','<div class="two">'+field('IP destinazione',input('settings.ip',v.ip))+
@@ -201,9 +201,9 @@ export function settingsView(s) {
       action('logout','Esci')+'</div></form>')
   }
   return title('Impostazioni','',['updates','pioneer','devices'].includes(section)?'':primary('settings-save','Salva impostazioni'))+
-    '<div class="settings-tabs" role="group" aria-label="Sezioni impostazioni">'+sections.map(([key,label,mark])=>
+    '<div class="settings-shell"><div class="settings-tabs" role="group" aria-label="Sezioni impostazioni">'+sections.map(([key,label,mark])=>
       '<button type="button" data-act="settings-section" data-value="'+key+'" aria-pressed="'+(key===section)+'">'+
-      icon(mark,18)+' '+label+'</button>').join('')+'</div><div class="settings-grid">'+content+'</div>'
+      icon(mark,18)+' '+label+'</button>').join('')+'</div><div class="settings-grid">'+content+'</div></div>'
 }
 export function simulatorView(s) {
   const p=getProject(s), universes=sortedUnique(p.patch.map(f=>f.universe))
