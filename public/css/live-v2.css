@@ -195,3 +195,9 @@ body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--bg-3)}
 .group-icons{display:flex;flex-wrap:wrap;gap:6px}
 .group-icons button{width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center}
 .group-icons button[aria-pressed=true]{background:var(--sel-bg);border-color:var(--sel-line);color:var(--tx-1)}
+/* Pad attivo: cambia colore di sfondo invece della cornice. Verde pieno solo con uscita Art-Net reale, chiaro neutro in simulazione. */
+.v2-pad[data-state=active]{box-shadow:none;background:var(--run);border-color:var(--run);border-style:solid;color:#0B1A10}
+body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--tx-2);border-color:var(--tx-2);color:var(--bg-0)}
+.v2-pad[data-state=active] :is(strong,small,.v2-pad-state,.v2-pad-fade,.v2-pad-groups){color:inherit}
+.v2-pad[data-state=active] .v2-pad-key{background:transparent;color:inherit;border-color:currentColor}
+@media(hover:hover){.v2-pad[data-state=active]:hover{filter:brightness(1.06)}}
