@@ -1,3 +1,4 @@
+import { activeSample, received } from './live-performance.mjs'
 import { $ } from './ui.mjs'
 
 // Una richiesta bloccata scade senza trattenere i comandi successivi.
@@ -140,9 +141,11 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
       if(current!==socket)return
       lastMessage=Date.now()
       messages++
-      let type,value
-      try{({type,value}=JSON.parse(event.data))}
+      const sample=activeSample, start=sample?performance.now():0
+      let type,value,queue
+      try{({type,value,queue}=JSON.parse(event.data))}
       catch(error){report('ws_parse',(error?.message??error)+' · '+String(event.data?.length??'?')+' caratteri');return}
+      if(sample)received(sample,event.data,performance.now()-start)
       if(type==='pong'){
         const sent=pingSent.get(String(value))
         if(sent!==undefined){
@@ -151,12 +154,18 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
           latency=latency===null?rtt:latency*.7+rtt*.3
           lastPong=Date.now()
           showLatency()
+          if(sample&&sent>=sample.start){
+            sample.ping=Math.max(sample.ping??0,rtt)
+            if(queue){sample.queue=queue.peak;sample.drops=queue.drops}
+          }
           onLatency?.(rtt)
         }
         return
       }
       if(type==='hello'){reconnects=0;pingSupported=Boolean(value?.ping);latency=null;pingSent.clear()}
+      const before=sample?performance.now():0
       onMessage(type,value)
+      if(sample&&type==='status')sample.statusMs=Math.max(sample.statusMs??0,performance.now()-before)
     }
     current.onclose=event=>{
       report('ws_close','code '+event.code+' '+(event.reason||'')+' clean '+event.wasClean+

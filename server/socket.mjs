@@ -24,13 +24,18 @@ export function upgrade(req,socket,head,onClose,onMessage) {
   let lastPong=Date.now()
   let latest=null
   // Motivo della chiusura, per la diagnostica nel journal.
+  let peak=0,drops=0
   let reason=''
   const why=text=>{if(!reason)reason=text}
   const send=(op,data,droppable=false)=>{
     if(socket.destroyed)return
     // Lo stato si rigenera ogni 90 ms: se il client non sta smaltendo i dati (Wi-Fi lento o connessione
     // morta) non se ne accodano altri, così una connessione vecchia non occupa la radio.
-    if(droppable&&socket.writableLength>=32_000)return
+    peak=Math.max(peak,socket.writableLength)
+    if(droppable&&socket.writableLength>=32_000){
+      if(op===1)drops++
+      return
+    }
     if(socket.writableLength<512_000)socket.write(frame(op,data))
     else{why('coda piena');socket.destroy()}
   }
@@ -78,6 +83,7 @@ export function upgrade(req,socket,head,onClose,onMessage) {
   socket.once('close',()=>{clearInterval(ping);onClose(reason||'chiuso')})
   if(head.length) read(head)
   return {
+    queueStats:()=>({peak,drops}),
     send(data,droppable=false){flushLatest();send(1,Buffer.from(data),droppable)},
     sendLatest(data){latest=Buffer.from(data);flushLatest()},
     close

@@ -1,5 +1,9 @@
 # Stato e roadmap
 
+## Prestazioni 0.6
+
+Confrontare sulla stessa Live e sullo stesso iPad 30 secondi a riposo e 30 secondi con fader e pad, annotando ogni report prima di rientrare. Verificare anche la risposta dei fari separatamente. Usare le misure per decidere le priorità tra rendering, telemetria, comandi e carico del Pi. Ripetere infine sotto carico prolungato.
+
 ## Prossimo collaudo
 
 Sul Raspberry Pi con nodo e fari reali, verificare spegnimento e riavvio dall’app, recupero dopo perdita di corrente, nodo scollegato durante l’avvio e annullamento dell’attesa. Controllare pad toggle, blackout e comandi momentanei. Usare [lo script di aggiornamento PowerShell](tools/deploy-pi.ps1) per installare la versione da collaudare.

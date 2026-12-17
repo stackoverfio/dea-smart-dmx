@@ -652,7 +652,7 @@ server.on('upgrade',(req,socket,head)=>{
     if(!shutting) worker.postMessage({type:'release',client:id})
   },message=>{
     // Misura della latenza dal client: risposta immediata con lo stesso numero.
-    if(message.startsWith('ping:')&&message.length<=24){client.socket?.send(JSON.stringify({type:'pong',value:message.slice(5)}));return true}
+    if(message.startsWith('ping:')&&message.length<=24){client.socket?.send(JSON.stringify({type:'pong',value:message.slice(5),queue:client.socket.queueStats()}));return true}
     if(message!=='dmx:0'&&message!=='dmx:1')return false
     client.monitor=message==='dmx:1'
     if(client.monitor&&client.socket)client.socket.send(JSON.stringify({type:'dmxFrames',value:dmxFrames()}),true)

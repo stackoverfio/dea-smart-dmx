@@ -1,5 +1,7 @@
 # Sviluppo e API
 
+Nel WebSocket il messaggio pong mantiene value e aggiunge queue opzionale. Per connessione, peak misura il massimo di writableLength in byte prima degli invii e drops conta i messaggi di testo scartati per pressione sulla coda. Non comprende i buffer TCP del sistema né gli aggiornamenti MIDI accorpati. Il pannello Prestazioni Live usa il campione più recente ricevuto durante la Live. I massimi HTTP e WebSocket sono tempi di andata e ritorno applicativi. I comandi ancora in corso all’uscita contano tra gli invii ma non tra le risposte.
+
 Su Windows usa `npm.cmd` se PowerShell blocca `npm.ps1`. Su macOS/Linux sostituiscilo con `npm`.
 
 ```powershell

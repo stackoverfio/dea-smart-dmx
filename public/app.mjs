@@ -1,3 +1,4 @@
+import { monitorLive, activeSample, trackCommand } from './live-performance.mjs'
 import { bindPatchDrag } from './patch-drag.mjs'
 import { ask } from './dialog.mjs'
 import { $, $$, icon, escape as e, button, field, getProject, getMode, readField, sortedUnique } from './ui.mjs'
@@ -107,6 +108,10 @@ let liveTest=null
 const command=(c,context=commandContext())=>{
   const started=performance.now()
   const request=api('/api/command','POST',{command:c,...context},3000)
+  if(activeSample){
+    const finish=trackCommand(activeSample)
+    request.then(()=>finish(performance.now()-started,false),()=>finish(performance.now()-started,true))
+  }
   if(liveTest?.running())request.then(()=>liveTest?.observeCommand(c,performance.now()-started,null),
     error=>liveTest?.observeCommand(c,performance.now()-started,error))
   return request
@@ -155,6 +160,7 @@ async function mutate(fn) {
   render()
 }
 function renderLogin(message='') {
+  monitorLive(false)
   connection.hideOverlay()
   app.innerHTML='<div class="login"><div class="login-panel"><div class="brand">'+brandContent+'</div><h1>Apri il controller</h1>'+
     '<p>Accedi con la tua password o con la chiave generata dal server.</p><form id="login-form"><label class="field"><span>Password o chiave del server</span>'+
@@ -330,7 +336,12 @@ function deskGate(){
     button('take-live-desk','Usa '+deskName(s.page),{className:'primary',disabled:!s.client})+'</section>'+
     '<div class="desk-readonly" inert>'+views[s.page](s)+'</div>'
 }
+function syncMonitor(){
+  monitorLive(Boolean(s.config&&s.devMode&&isLiveView()&&!document.hidden))
+}
 function render() {
+  syncMonitor()
+  const started=activeSample?performance.now():0
   if(!s.config){renderLogin();return}
   const current=$('.workspace')?.scrollTop??0
   const menuOpen=$('#show-menu')?.hasAttribute('open')??false
@@ -362,6 +373,7 @@ function render() {
   updateHostView(s)
   if(s.page==='patch'&&s.patchBatch)filterPatchCatalog(s.patchBatch.query)
   updateTelemetry()
+  if(activeSample)activeSample.renderMs=Math.max(activeSample.renderMs??0,performance.now()-started)
 }
 function updateTelemetry() {
   connection.updateOverlay()
@@ -1572,6 +1584,7 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
 })
 window.addEventListener('blur',()=>{rangePointer=null;heldPadKeys.clear();releaseHold();releasePadPresses();cancelSwatchPress()})
 document.addEventListener('visibilitychange',()=>{
+  syncMonitor()
   if(document.hidden){heldPadKeys.clear();releaseHold();releasePadPresses();calibrationPage.stopPreview();calibrationPage.releaseCalibration();cancelSwatchPress();wizardPage.stopWizardTest();connection.pause()}
   else connection.visible()
 })

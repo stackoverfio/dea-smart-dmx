@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0-beta.1
+
+In Impostazioni → Sviluppatore, attiva la modalità sviluppatore e passa alla Live. Tornando alla scheda trovi il report Prestazioni Live con fluidità, traffico ricevuto, tempi JS, ping, comandi e coda del server. La misura non invia comandi. Il report resta in memoria fino alla sessione successiva o al ricaricamento.
+
 ## 0.5.0-beta.4
 
 Beta: versione di collaudo, pubblicata come pre-release.
