@@ -7,6 +7,7 @@ import { pioneerSettings, updatePioneerSettings } from './pioneer-settings.mjs'
 import { clockSettings, updateClockSettings } from './clock-settings.mjs'
 import { updateSettings } from './update-settings.mjs'
 import { devicesSettings } from './devices-settings.mjs'
+import { developerSettings, updateDeveloperSettings } from './developer-settings.mjs'
 const title=(name,summary,tools='')=>'<div class="page-title"><div><h1>'+name+'</h1><p>'+summary+'</p></div><div class="title-actions">'+tools+'</div></div>'
 const num=(k,value,min,max,step=1)=>input(k,value,'number','min="'+min+'" max="'+max+'" step="'+step+'"')
 const action=(act,label,value='')=>button(act,label,{value,className:'action'})
@@ -159,7 +160,7 @@ export function settingsView(s) {
   const p=getProject(s), v=s.settingsDraft??p.settings
   const section=s.settingsSection??'network'
   const sections=[['network','Rete DMX','network'],['pioneer','Pioneer','deck'],['music','Clock','clock'],['show','Show e backup','shows'],
-    ['security','Sicurezza','shield'],['devices','Dispositivi','tablet'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','download']]
+    ['security','Sicurezza','shield'],['devices','Dispositivi','tablet'],['updates',s.updates?.state==='available'?'Aggiornamenti · '+s.updates.release.tag:'Aggiornamenti','download'],['developer','Sviluppatore','activity']]
   let content
   if(section==='network'){
     content=panel('Art-Net','link',liveLock(s.status?.net.mode==='live','<div class="two">'+field('IP destinazione',input('settings.ip',v.ip))+
@@ -183,6 +184,8 @@ export function settingsView(s) {
     content=updateSettings()
   }else if(section==='devices'){
     content=devicesSettings()
+  }else if(section==='developer'){
+    content=developerSettings(s)
   }else{
     content=panel('Sicurezza delle uscite','power',toggle('settings.smokeLimitsEnabled',v.smokeLimitsEnabled!==false,'Limiti fumo')+
       '<p class="empty">Durata massima e pausa tra due erogazioni. Il comando resta a pressione.</p>'+
@@ -202,7 +205,7 @@ export function settingsView(s) {
       '<div class="row wrap"><button type="submit" class="primary">Salva password</button>'+
       action('logout','Esci')+'</div></form>')
   }
-  return title('Impostazioni','',['updates','pioneer','devices'].includes(section)?'':primary('settings-save','Salva impostazioni'))+
+  return title('Impostazioni','',['updates','pioneer','devices','developer'].includes(section)?'':primary('settings-save','Salva impostazioni'))+
     '<div class="settings-shell"><div class="settings-tabs" role="group" aria-label="Sezioni impostazioni">'+sections.map(([key,label,mark])=>
       '<button type="button" data-act="settings-section" data-value="'+key+'" aria-pressed="'+(key===section)+'">'+
       icon(mark,18)+' '+label+'</button>').join('')+'</div><div class="settings-grid">'+content+'</div></div>'
@@ -255,6 +258,7 @@ export function updatePages(s) {
       (t.net.lastError?'<p class="empty">'+e(t.net.lastError)+'</p>':'')
   }
   if(s.page==='settings'){
+    updateDeveloperSettings(s)
     updatePioneerSettings(s)
     updateDjLinkSettings(s)
     updateClockSettings(s)

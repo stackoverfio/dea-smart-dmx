@@ -6,6 +6,7 @@ import { mixerLevels } from './pioneer-clock.mjs'
 import { WizardTest } from './wizard-output.mjs'
 import { requireThat } from './model.mjs'
 import { djLinkAdapter } from './host-monitor.mjs'
+import { LIVE_TEST_LEASE_MS, createLiveTest, liveTestReport, sampleLiveTest } from './live-test.mjs'
 const engine=new Engine(workerData.config??workerData,performance.now())
 const testPort=name=>{const port=Number(process.env[name]);return Number.isInteger(port)&&port>0?port:undefined}
 const transport=new ArtNet({bindPort:testPort('DMX_ARTNET_TEST_BIND_PORT'),destinationPort:testPort('DMX_ARTNET_TEST_DEST_PORT')})
@@ -46,6 +47,35 @@ function reportFault(error,now) {
   if(report)parentPort.postMessage({type:'fault',message,stack:error instanceof Error?error.stack:undefined,count:fault.count})
 }
 let wizardTest=null
+// Riga del journal: anche al processo principale, per la sezione Sviluppatore.
+function journal(entry){
+  console.log(JSON.stringify(entry))
+  try{parentPort.postMessage({type:'log',entry})}catch{}
+}
+// Test live (modalità sviluppatore): istantanea dello stato all'avvio, ripristinata alla fine, allo stop,
+// alla disconnessione del dispositivo o se il lease non viene rinnovato.
+let liveTest=null
+function finishLiveTest(now,reason){
+  const test=liveTest
+  if(!test)return null
+  liveTest=null
+  const net=transport.status(engine.live)
+  const report={...liveTestReport(test,{now,interval,net,late,faults:fault?.count??0,live:engine.live}),reason,restored:false,restoreError:/** @type {string|null} */(null)}
+  try{
+    engine.restoreRecovery(test.state,now)
+    engine.blackout=test.state.blackout
+    report.restored=true
+  }catch(error){
+    report.restoreError=error instanceof Error?error.message:String(error)
+    reportFault(error,now)
+  }
+  publishRecovery(now,true)
+  const {frames,artnet}=report
+  journal({time:new Date().toISOString(),event:'live_test',reason,restored:report.restored,
+    duration:report.duration,commands:report.commands,frames:frames.frames,jitter:frames.jitter,maxGap:frames.maxGap,
+    missed:frames.missed,artnetErrors:artnet.errors})
+  return report
+}
 // Il blocco per aggiornamento scade da solo: nessun errore lato server può lasciare Live bloccato per sempre.
 const UPDATE_LOCK_MS=600000
 let updateLocked=0
@@ -99,13 +129,20 @@ function tick() {
     }catch(inner){reportFault(inner,now)}
   }
   ticks++
+  if(liveTest){
+    try{
+      sampleLiveTest(liveTest,now)
+      if(now>liveTest.lease)finishLiveTest(now,'lease')
+    }catch(error){reportFault(error,now)}
+  }
   reportHealth(now)
   if(now-measuredAt>1000){hz=ticks*1000/(now-measuredAt); ticks=0; measuredAt=now}
   if(now-lastStatus>=90&&lastTelemetry){
     lastStatus=now
     try{
       parentPort.postMessage({type:'status',data:{...lastTelemetry,djLink:djLink.status(now),net:transport.status(engine.live),hz,late,
-        wizardTest:wizardTest?{active:true,positions:wizardPositions}:null,recoveryPending:Boolean(recoveryPending),recoveryNotice,
+        wizardTest:wizardTest?{active:true,positions:wizardPositions}:null,
+        liveTest:liveTest?{client:liveTest.client}:null,recoveryPending:Boolean(recoveryPending),recoveryNotice,
         fault:fault?{message:fault.message,at:fault.at,count:fault.count,active:safeOutput?.until===Infinity}:null},
         frames:engine.frames})
     }catch(error){reportFault(error,now)}
@@ -128,9 +165,9 @@ function reportHealth(now){
   const elapsed=now-health.at
   const anomaly=health.maxGap>interval*2.5||health.backwards>0||(engine.transitions??0)>0
   if(elapsed<10000||!engine.live||!anomaly&&elapsed<60000){if(!engine.live){health.at=now;health.maxGap=0;engine.transitions=0;health.backwards=0;health.maxBeatStep=0}return}
-  console.log(JSON.stringify({time:new Date().toISOString(),event:'engine',hz:Math.round(hz*10)/10,late:late-health.late,
+  journal({time:new Date().toISOString(),event:'engine',hz:Math.round(hz*10)/10,late:late-health.late,
     maxGap:Math.round(health.maxGap),transitions:engine.transitions??0,beatBackwards:health.backwards,
-    maxBeatStep:Math.round(health.maxBeatStep*1000)/1000,bpm:engine.clock?.bpm}))
+    maxBeatStep:Math.round(health.maxBeatStep*1000)/1000,bpm:engine.clock?.bpm})
   health.at=now;health.maxGap=0;health.late=late;health.backwards=0;health.maxBeatStep=0;engine.transitions=0
 }
 function step(now) {
@@ -197,9 +234,10 @@ parentPort.on('message',message=>{
     if(message.type==='pioneerMidi'){midi=message.value;return}
     if(message.type==='release'){
       if(wizardTest?.client===message.client)stopWizardTest(now)
+      if(liveTest?.client===message.client)finishLiveTest(now,'disconnect')
       engine.release(message.client,now);return
     }
-    if(message.type==='deskChange'){engine.changeDesk(now,message.view);publishRecovery(now,true);return}
+    if(message.type==='deskChange'){finishLiveTest(now,'desk');engine.changeDesk(now,message.view);publishRecovery(now,true);return}
     if(message.type==='shutdown'){
       clearTimeout(timer)
       djLink.stop()
@@ -213,6 +251,11 @@ parentPort.on('message',message=>{
     }
     if(message.type==='config'){
       stopWizardTest(now)
+      // Cambio di show durante il test: l'istantanea non vale più per il nuovo show.
+      if(liveTest&&message.config.active!==engine.projectId){
+        liveTest=null
+        journal({time:new Date().toISOString(),event:'live_test',reason:'show',restored:false})
+      }
       recoveryPending=null
       recoveryRevision=message.revision
       engine.configure(message.config,now,message.restore===true)
@@ -237,7 +280,10 @@ parentPort.on('message',message=>{
           if(recoveryPending)recoveryNotice='Ripristino Art-Net annullato.'
           recoveryPending=null
         }
-        else powerPreparing=type==='preparePower'
+        else {
+          if(type==='preparePower')finishLiveTest(now,'power')
+          powerPreparing=type==='preparePower'
+        }
         publishRecovery(now,true)
         parentPort.postMessage({type:'result',id:message.id,result:{
           state:type==='preparePower'&&recoveryEnabled&&!recoveryPending?engine.captureRecovery():null,
@@ -245,6 +291,28 @@ parentPort.on('message',message=>{
         return
       }
       requireThat(!powerPreparing,'Spegnimento o riavvio in corso')
+      if(type==='liveTest'){
+        const {action}=message.command
+        const owner=Boolean(liveTest)&&liveTest.client===message.client
+        let result={ok:true}
+        if(action==='start'){
+          requireThat(typeof message.client==='string'&&message.client,'Test live disponibile solo da un dispositivo collegato')
+          requireThat(!liveTest||owner,'Test live già in corso su un altro dispositivo')
+          requireThat(!wizardTest&&!recoveryPending&&updateLocked<=now,'Chiudi la prova del wizard, il ripristino o l’aggiornamento prima del test')
+          if(liveTest)liveTest.lease=now+LIVE_TEST_LEASE_MS
+          else liveTest=createLiveTest({client:message.client,now,state:engine.captureRecovery(),net:transport.status(engine.live),
+            late,faults:fault?.count??0,live:engine.live,rate:engine.project.settings.rate})
+          result={ok:true,live:engine.live,rate:engine.project.settings.rate}
+        }else if(action==='renew'){
+          requireThat(owner,'Test live concluso: lo stato precedente è stato ripristinato')
+          liveTest.lease=now+LIVE_TEST_LEASE_MS
+        }else if(action==='stop'){
+          result={ok:true,report:owner?finishLiveTest(now,message.command.reason==='aborted'?'aborted':'completed'):null}
+        }else requireThat(false,'Azione del test live non valida')
+        parentPort.postMessage({type:'result',id:message.id,result})
+        return
+      }
+      if(liveTest&&liveTest.client===message.client)liveTest.commands++
       if(['prepareUpdate','releaseUpdate'].includes(message.command?.type)){
         const prepare=message.command.type==='prepareUpdate'
         if(prepare)requireThat(!engine.live&&!wizardTest&&!recoveryPending,'Chiudi la prova del wizard e spegni Art-Net o annulla il ripristino prima di aggiornare')

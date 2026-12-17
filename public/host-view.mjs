@@ -95,7 +95,7 @@ export function updateHostControls(s){
   if(status.textContent!==label)status.textContent=label
 }
 
-function networkCards(host){
+export function networkCards(host){
   return host.interfaces.map(info=>{
     const state=info.carrier===true?'Link attivo':info.carrier===false?'Link assente':info.state??'—'
     const ipv4=info.addresses.filter(a=>a.family==='IPv4').map(a=>a.cidr??a.address)
