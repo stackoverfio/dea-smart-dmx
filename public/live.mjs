@@ -1,7 +1,7 @@
 import { effectWords,zoneLabel,icon,escape,slider,select,field,button,panel,chip,toggle,effects,distributions,beatIntervals,getProject,getMode,input } from './ui.mjs'
 import { paletteEffects, effectColorSlots, spatialColorEffects } from './color-palette.mjs'
 const words=effectWords
-const effectIcons={Static:'target',Circle:'circle','Figure Eight':'eight','Horizontal Sweep':'horizontal','Vertical Sweep':'vertical',
+export const effectIcons={Static:'target',Circle:'circle','Figure Eight':'eight','Horizontal Sweep':'horizontal','Vertical Sweep':'vertical',
   Wave:'wave',Fan:'fan',Square:'square',Diamond:'diamond',Spiral:'spiral',Bounce:'bounce','Random Smooth':'shuffle',Cross:'cross',
   Lissajous:'lissajous',Solid:'solid','Two Color':'split',Rainbow:'rainbow','Color Chase':'chase','Color Bounce':'bounce',
   'Color Wave':'wave','Random Palette':'shuffle',Alternating:'alternate',Fade:'fade',Off:'off',Pulse:'pulse',Chase:'chase',

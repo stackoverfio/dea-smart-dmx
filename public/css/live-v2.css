@@ -59,7 +59,6 @@
 .v2-air-rows dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
 .v2-air-rows dt{font-size:11px;color:var(--tx-2)}
 .v2-air-rows dd{margin:0;font-size:11px;overflow-wrap:anywhere}
-.v2-air-rows [data-air-swatch]:not([hidden]){display:inline-block;width:15px;height:7px;margin-left:4px;border-radius:3px;border:1px solid #fff3}
 .v2-manual-head{justify-content:flex-start;flex-wrap:wrap}
 .v2-manual-head>button{margin-left:auto}
 .v2-sync{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;
@@ -173,3 +172,15 @@ body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--bg-3)}
 .v2-native-colors .native-led{width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:var(--r-pill);background:var(--bg-1);border:1px solid var(--line-2)}
 .v2-native-colors .native-led i{width:18px;height:18px;border-radius:var(--r-pill);border:0;background:var(--native-color);box-shadow:0 0 10px 2px color-mix(in srgb,var(--native-color) 55%,transparent)}
 .v2-native-colors .native-led[aria-pressed=true]{background:var(--bg-3);border-color:var(--tx-1);box-shadow:0 0 0 2px var(--bg-0),0 0 0 3px var(--tx-1)}
+/* In onda compatto: un riquadro per gruppo con nome, fari, livello, pallino colore e icone degli effetti. */
+.v2-air-rows{grid-auto-columns:minmax(148px,1fr)}
+.v2-air-rows article{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'name level' 'count count' 'fx fx';
+  row-gap:4px;column-gap:6px;padding:7px 9px}
+.v2-air-rows h3{grid-area:name;margin:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.air-count{grid-area:count;color:var(--tx-2);font-size:11px}
+.air-level{grid-area:level;color:var(--tx-2);font:600 11px/1.4 var(--font-mono)}
+.air-fx{grid-area:fx;display:flex;align-items:center;gap:8px}
+.v2-air-rows .air-dot{display:inline-block!important;width:16px;height:16px;margin:0;border-radius:var(--r-pill);border:1px solid #fff3;flex:none}
+.v2-air-rows .air-dot.empty{background:var(--bg-1)!important}
+.air-icon{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:var(--r-chip);background:var(--bg-1);color:var(--tx-1);font-size:11px}
+.air-icon.mixed{color:var(--armed-text)}

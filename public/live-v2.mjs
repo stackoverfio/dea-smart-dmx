@@ -1,5 +1,5 @@
-import { button, escape, field, getMode, getProject, icon, input, select, toggle } from './ui.mjs'
-import { groupColorView, liveControls, nativeColors, scopedLayer } from './live.mjs'
+import { button, effectLabel, escape, field, getMode, getProject, icon, input, select, toggle } from './ui.mjs'
+import { effectIcons, groupColorView, liveControls, nativeColors, scopedLayer } from './live.mjs'
 
 // Ordine voluto da Andrea: Dimmer, Colore, Movimento.
 const layers=[['dim','Dimmer','dim','dim'],['color','Colore','palette','colorFx'],['move','Movimento','move','move']]
@@ -122,11 +122,18 @@ function onAirView(s) {
     '<h2 id="v2-on-air-title">'+icon('activity',19)+' In onda</h2><strong id="v2-output-state"></strong>'+
     '<button type="button" class="ghost" id="v2-release-manual" data-act="v2-release-manual" hidden'+(s.client?'':' disabled')+
     ' title="I parametri toccati a mano vincono sui pad finché li rilasci">Rilascia manuale</button></div>'+
-    '<div class="v2-air-rows">'+groups.map(group=>'<article data-air-group="'+escape(group.id)+'"'+
+    // Una riga per gruppo: nome e fari, livello, pallino del colore reale, icone degli effetti dimmer e movimento.
+    '<div class="v2-air-rows">'+groups.map(group=>{
+      const ids=new Set(group.id==='all'?project.patch.map(f=>f.id):group.members??[])
+      const fixtures=project.patch.filter(f=>ids.has(f.id))
+      const moves=fixtures.some(f=>getMode(s,f)?.channels.some(c=>capabilities.move.includes(c.kind)))
+      return '<article data-air-group="'+escape(group.id)+'"'+
       (editing.some(entry=>entry.keys.length&&(entry.group==='all'||entry.group===group.id))?' class="pad-involved"':'')+
-      '><h3>'+escape(group.name)+'<span data-air-level></span></h3>'+
-      '<dl>'+layers.map(([key,label])=>'<div><dt>'+label+'</dt><dd><span data-air-layer="'+key+'">—</span>'+
-      (key==='color'?'<i data-air-swatch hidden></i>':'')+'</dd></div>').join('')+'</dl></article>').join('')+
+      '><h3>'+escape(group.name)+'</h3><small class="air-count">'+fixtures.length+(fixtures.length===1?' faro':' fari')+'</small>'+
+      '<span class="air-level" data-air-level></span>'+
+      '<span class="air-fx"><i class="air-dot" data-air-swatch title="Colore"></i>'+
+      '<span class="air-icon" data-air-layer="dim" title="Dimmer"></span>'+
+      (moves?'<span class="air-icon" data-air-layer="move" title="Movimento"></span>':'')+'</span></article>'}).join('')+
     '</div></section>'
 }
 
@@ -173,8 +180,6 @@ export function liveV2View(s) {
     '</section>'+controls.extras)+'</div>')+'</div>'
 }
 
-const labels={Solid:'Fisso',Off:'Off',Static:'Fermo',Circle:'Cerchio',Square:'Quadrato',
-  'Beat Pulse':'Impulso a tempo',Rainbow:'Arcobaleno',Fan:'Ventaglio','Two Color':'Due colori'}
 export function updateLiveV2(s) {
   const status=s.status, project=getProject(s)
   if(!status||!document.querySelector('.live-v2'))return
@@ -208,17 +213,27 @@ export function updateLiveV2(s) {
     const ids=new Set(groupIds(row.getAttribute('data-air-group')))
     const peak=Math.max(0,...status.fixture.filter(fixture=>ids.has(fixture.id)).map(fixture=>fixture.intensity))
     row.querySelector('[data-air-level]').textContent=ids.size?Math.round(100*peak)+'%':''
-    for(const [key,,,property] of layers){
+    for(const [key,label,,property] of layers){
       const fixtures=lightFixtures(ids,key)
       const values=new Set(fixtures.map(fixture=>fixture[property]))
-      row.querySelector('[data-air-layer='+key+']').textContent=values.size>1||mixedSettings(fixtures,key)&&key!=='color'?'Misto':
-        [...values].map(value=>labels[value]??value)[0]??'—'
+      const mixed=values.size>1||mixedSettings(fixtures,key)&&key!=='color'
+      const value=[...values][0]
       if(key==='color'){
         const swatch=row.querySelector('[data-air-swatch]')
         const colors=[...new Set(fixtures.map(fixture=>fixture.color).filter(color=>/^#[0-9a-f]{6}$/i.test(color)))].slice(0,3)
-        swatch.toggleAttribute('hidden',!colors.length||status.blackout)
-        if(swatch instanceof HTMLElement)swatch.style.background=colors.length>1?'linear-gradient(90deg,'+colors.join(',')+')':colors[0]??''
+        if(swatch instanceof HTMLElement){
+          swatch.style.background=status.blackout||!colors.length?'':colors.length>1?'conic-gradient('+colors.join(',')+','+colors[0]+')':colors[0]
+          swatch.classList.toggle('empty',status.blackout||!colors.length)
+          swatch.title='Colore: '+(mixed?'misto':value?effectLabel(String(value)):'—')
+        }
+        continue
       }
+      const node=row.querySelector('[data-air-layer='+key+']')
+      if(!node)continue
+      const mark=mixed?'shuffle':value?effectIcons[value]??'activity':''
+      if(node.getAttribute('data-icon')!==mark){node.setAttribute('data-icon',mark);node.innerHTML=mark?icon(mark,16):'—'}
+      node.setAttribute('title',label+': '+(mixed?'misto':value?effectLabel(String(value)):'—'))
+      node.classList.toggle('mixed',mixed)
     }
   }
   document.querySelector('#v2-output-state').textContent=status.blackout?'Blackout':status.net.mode==='live'?'Art-Net':'Simulazione'

@@ -160,3 +160,13 @@
 .top-health-stack{display:grid!important;gap:1px;line-height:1.1}
 .top-health-stack>span{display:flex;align-items:center;gap:4px;font:600 11px/1.1 var(--font-mono)}
 .top-health-stack small{font:600 10px/1 var(--font-condensed);letter-spacing:.04em}
+/* Sidebar: interruttore DMX e, sotto, riavvio e spegnimento del Pi */
+.sidebar-power{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.sidebar-power button{min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;font-size:12px}
+.sidebar-power svg{color:var(--tx-2)}
+.sidebar-power .sidebar-poweroff{color:var(--danger-text);border-color:var(--danger-line)}
+.sidebar-power .sidebar-poweroff svg{color:var(--danger-text)}
+@media(hover:hover){.sidebar-power .sidebar-poweroff:not(:disabled):hover{background:var(--danger-soft)}}
+.sidebar-collapsed .sidebar-power{grid-template-columns:1fr}
+.sidebar-collapsed .sidebar-power span{display:none}
+@media(max-width:1150px){.sidebar-power span{display:none}}

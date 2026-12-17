@@ -163,3 +163,18 @@
 }
 @media(max-width:899px){.settings-shell>.settings-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:var(--sp-1)}}
 .settings-tabs [aria-pressed=true]{color:var(--tx-1);border-color:var(--sel-line);background:var(--sel-bg)}
+/* Raspberry Pi: impostazione di ripristino e comandi di alimentazione in due blocchi separati. */
+.host-power-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--sp-4)}
+.host-block{display:grid;align-content:start;gap:var(--sp-2);padding:var(--sp-3) 0}
+.host-block+.host-block{border-left:1px solid var(--line-1);padding-left:var(--sp-4)}
+.host-block header{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+.host-block h3{margin:0;font-size:14px}
+.host-block p{margin:0;color:var(--tx-2);line-height:1.4}
+.host-badge{font:600 11px/1 var(--font-condensed);letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;border-radius:var(--r-pill);
+  background:var(--bg-3);color:var(--tx-2);border:1px solid var(--line-2)}
+.host-badge[data-state=on]{background:var(--armed-soft);color:var(--armed-text);border-color:var(--armed-line)}
+.host-badge[data-state=pending]{background:var(--info-soft);color:var(--info-text);border-color:var(--info-line)}
+.host-control-actions button{display:inline-flex;align-items:center;gap:6px}
+.host-danger{background:var(--danger-soft);color:var(--danger-text);border-color:var(--danger-line)}
+@media(hover:hover){.host-danger:not(:disabled):hover{background:var(--danger-line);color:var(--tx-1)}}
+@media(max-width:700px){.host-block+.host-block{border-left:0;padding-left:0;border-top:1px solid var(--line-1)}}

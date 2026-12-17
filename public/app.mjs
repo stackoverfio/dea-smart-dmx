@@ -323,9 +323,14 @@ function render() {
         (newTab?'<i class="nav-new-tab">'+icon('external',12)+'</i>':'')+'</a>'
     }).join('')+'<button type="button" class="nav-more" data-act="nav-more" aria-expanded="'+Boolean(s.navMore)+'">'+icon('menu',18)+'<span>'+(s.navMore?'Chiudi':'Prepara')+'</span></button>'+
     '</nav><div class="sidebar-footer">'+showMenu(s,menuOpen)+
+    // DMX: stesso interruttore Art-Net di prima. Sotto, riavvio e spegnimento del Pi con conferma.
     '<button type="button" class="sidebar-artnet" data-act="artnet-toggle" role="switch"'+
-    ' aria-label="Uscita Art-Net" aria-checked="false" disabled>'+icon('power',19)+
-    '<span class="sidebar-artnet-label">Art-Net</span><strong id="artnet-switch-state">Spento</strong></button></div></aside>'+
+    ' aria-label="Uscita DMX (Art-Net)" aria-checked="false" disabled>'+icon('network',19)+
+    '<span class="sidebar-artnet-label">DMX</span><strong id="artnet-switch-state">Spento</strong></button>'+
+    '<div class="sidebar-power" role="group" aria-label="Raspberry Pi">'+
+    '<button type="button" class="ghost" data-act="pi-power" data-value="reboot" disabled title="Riavvia il Raspberry Pi" aria-label="Riavvia il Raspberry Pi">'+icon('reboot',17)+'<span>Riavvia</span></button>'+
+    '<button type="button" class="ghost sidebar-poweroff" data-act="pi-power" data-value="poweroff" disabled title="Spegni il Raspberry Pi" aria-label="Spegni il Raspberry Pi">'+icon('power',17)+'<span>Spegni</span></button>'+
+    '</div></div></aside>'+
     '<div class="main">'+header()+'<div class="workspace">'+(deskLocked()?deskGate():views[s.page](s))+'</div></div></div>'
   $('.workspace').scrollTop=current
   updateHostView(s)
@@ -358,7 +363,7 @@ function updateTelemetry() {
     artnet.classList.toggle('is-on',mode)
     artnet.setAttribute('aria-checked',String(mode))
     artnet.disabled=Boolean(armReason)
-    artnet.title=armReason||(mode?'Spegni Art-Net':'Accendi Art-Net')
+    artnet.title=armReason||(mode?'Spegni l’uscita DMX (Art-Net)':'Accendi l’uscita DMX (Art-Net)')
     if(t?.recoveryPending)artnet.title='Ripristino Art-Net in attesa del nodo'
     $('#artnet-switch-state').textContent=mode?'Acceso':t?.recoveryPending?'In attesa':'Spento'
   }

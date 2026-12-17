@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0-beta.3
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Live più essenziale: niente titolo, nome dello show e selettore Affiancata/Manuale/LiveSim; pad sempre affiancati ai controlli, quadrati e dimensionati per stare sullo schermo senza scorrere. La colonna dei controlli è più larga, con schede a tutta larghezza nell'ordine Dimmer, Colore, Movimento e meno riquadri annidati.
+- In onda a icone: per ogni gruppo nome, numero di fari, livello, un pallino con il colore reale e le icone dell'effetto dimmer e movimento (il movimento solo per i gruppi che si muovono).
+- Smart Show nascosto per ora; il pulsante nella barra compare solo se è rimasto acceso, per poterlo spegnere.
+- Tolti Flash gruppo, Strobe e Mix LED dagli altri comandi live. Torna allo show diventa Ripristina colore / dimmer / movimento. Bianco LED, Ambra LED e UV sono tasti tondi senza scritte, separati dalla palette.
+- Latenza, CPU e temperatura in un'unica bubble nella barra, visibile anche su iPad.
+- Sidebar: il tasto DMX accende e spegne Art-Net come prima; sotto ci sono Riavvia e Spegni del Raspberry Pi, con conferma.
+- Raspberry Pi: Alimentazione e ripristino divisi in due blocchi, con lo stato del ripristino dopo un riavvio e il motivo quando i comandi non sono disponibili.
+
 ## 0.5.0-beta.2
 
 Beta: versione di collaudo, pubblicata come pre-release.
