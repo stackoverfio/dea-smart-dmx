@@ -10,6 +10,7 @@ Beta: versione di collaudo, pubblicata come pre-release.
 - Tolti Flash gruppo, Strobe e Mix LED dagli altri comandi live. Torna allo show diventa Ripristina colore / dimmer / movimento. Bianco LED, Ambra LED e UV sono tasti tondi senza scritte, separati dalla palette.
 - Crea show: per le teste mobili il wizard aggiunge i preset e i pad di movimento Centro, Cerchio, Sweep X e Sweep Y. Gli show esistenti non cambiano.
 - Dimmer, Colore e Movimento: effetti sopra e parametri sotto; Music Sync è un solo tasto a tutta larghezza sopra le divisioni, senza l'etichetta Battuta.
+- Modifica pad: un solo Salva grande in cima con il nome del pad, impostazioni generali sotto i pad, parametri richiamati dal pad evidenziati nelle schede. Il salvataggio non ridisegna più due volte la pagina e il server calcola lo stato una volta sola.
 - Pad attivo a colore pieno invece della cornice: verde con Art-Net acceso, grigio chiaro in simulazione.
 - Pad con il nome al centro e, in basso, le icone dei gruppi a cui si applicano. Teste mobili, fari fissi e fumo hanno un'icona dedicata; per i gruppi personalizzati l'icona si sceglie nel Patch e compare anche nei pulsanti dei gruppi e in In onda.
 - Latenza, CPU e temperatura in un'unica bubble nella barra, visibile anche su iPad.

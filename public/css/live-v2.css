@@ -206,3 +206,20 @@ body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--tx-2);b
 .v2-beats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .v2-beats button{max-width:none;min-width:0}
 #v2-controls .v2-tabs button svg{flex:none}
+/* Modifica pad: un solo Salva grande con il nome del pad, impostazioni generali sotto i pad, parametri coinvolti evidenziati. */
+@media(min-width:901px){.live-split>.v2-pad-general{grid-column:1}}
+.v2-pad-savebar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-2);margin-bottom:var(--sp-3)}
+.v2-pad-savebar .primary{min-height:56px;font-size:16px;justify-content:center;gap:8px;min-width:0}
+.v2-pad-savebar .primary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2-pad-savebar .ghost{min-height:56px}
+.v2-pad-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+.v2-pad-tabs button{justify-content:center;gap:5px}
+.v2-pad-tabs button[data-included=false]{border-style:dashed;color:var(--tx-3);background:transparent}
+.v2-pad-tabs button[data-included=true]{background:var(--edit-soft);border-color:var(--edit-line);color:var(--edit-text)}
+.v2-pad-tabs button[data-included=true][aria-pressed=true]{background:var(--edit);border-color:var(--edit);color:var(--bg-0)}
+.v2-pad-tabs button[data-included=false][aria-pressed=true]{border-color:var(--tx-2);color:var(--tx-1)}
+@media(min-width:901px){.live-split>.v2-pad-workspace{display:block}}
+@media(min-width:950px){.v2-editor .v2-section-head [data-act=v2-jump]{display:none}}
+.v2-pad-settings>.panel:not(.v2-pad-targets){border:0;background:none;padding:0;box-shadow:none}
+.v2-pad-settings>.panel:not(.v2-pad-targets)>.panel-head:not(:has(button)){display:none}
+.v2-pad-settings .v2-sync{background:none;border:0;border-bottom:1px solid var(--line-1);border-radius:0;padding:0 0 var(--sp-3)}

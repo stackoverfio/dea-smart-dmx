@@ -43,9 +43,7 @@ function padEditor(s) {
         '<div>'+options+'</div></fieldset>':'')
   }
   return '<section class="panel v2-editor" aria-labelledby="v2-editor-title"><div class="v2-section-head">'+
-    '<h2 id="v2-editor-title">'+(edit.name?escape(edit.name):'Configura pad')+'</h2>'+button('v2-pad-close','Chiudi',{className:'ghost'})+'</div>'+
-    '<div class="v2-editor-actions">'+button('v2-jump','Vai ai controlli',{value:'v2-controls',className:'ghost'})+
-    button('v2-pad-save','Salva pad',{className:'primary'})+'</div>'+
+    '<h2 id="v2-editor-title">Impostazioni del pad</h2>'+button('v2-jump','Vai ai controlli',{value:'v2-controls',className:'ghost'})+'</div>'+
     '<div class="v2-pad-entry">'+field('Nome',input('live-pad.name',edit.name,'text','maxlength="96"'))+
     field('Modalità',select('live-pad.mode',edit.mode,[['toggle','Attiva / Disattiva'],['flash','Flash · Tieni premuto']],
       'aria-label="Modalità del pad"'))+'</div>'+
@@ -147,9 +145,11 @@ function padSettings(s) {
     '" aria-pressed="'+(i===index)+'">'+escape(groupName(item.group))+(edit.entries[1].preset?' · '+(i+1):'')+'</button>').join('')
   const controls=liveControls({...s,groups:[entry.group]},true)
   return '<section id="v2-controls" class="v2-pad-settings" aria-label="Controlli del pad">'+
-    '<div class="panel v2-pad-targets"><div class="v2-section-head"><h2>Controlli del pad</h2>'+
-    button('v2-pad-save','Salva modifiche',{className:'primary'})+'</div>'+
-    '<p class="empty">Le modifiche valgono dal prossimo richiamo del pad.</p>'+
+    '<div class="v2-pad-savebar">'+button('v2-pad-save',icon('check',18)+' Salva · <span id="v2-save-name">'+
+      escape(s.padEdit.name.trim()||'Pad '+(s.padEdit.slot+1))+'</span>',{className:'primary'})+
+      button('v2-pad-close','Chiudi',{className:'ghost'})+'</div>'+
+    '<div class="panel v2-pad-targets"><div class="v2-section-head"><h2>Controlli del pad</h2></div>'+
+    '<p class="empty">Evidenziati i parametri che il pad richiama. Le modifiche valgono dal prossimo richiamo.</p>'+
     '<div class="row wrap" role="group" aria-label="Gruppi del pad">'+assignments+'</div></div>'+
     '<div class="v2-tabs v2-pad-tabs" role="group" aria-label="Parametri del pad">'+padLayers.map(([id,label])=>
       '<button type="button" data-act="v2-pad-control" data-value="'+id+'" data-included="'+entry.keys.includes(id)+
@@ -167,7 +167,8 @@ export function liveV2View(s) {
   return '<div class="live-v2 live-split"><h1 class="sr-only">Live · '+escape(project.name)+'</h1>'+
     '<nav class="v2-jump" aria-label="Sezioni Live">'+sections.map(([id,label])=>button('v2-jump',label,{value:id})).join('')+'</nav>'+
     onAirView(s)+padsView(s)+(s.padEdit?
-    '<div class="v2-pad-workspace">'+padEditor(s)+padSettings(s)+'</div>':
+    // Impostazioni generali sotto i pad, controlli e Salva nella colonna di destra.
+    '<div class="v2-pad-general">'+padEditor(s)+'</div><div class="v2-pad-workspace">'+padSettings(s)+'</div>':
     '<div id="v2-controls"><div class="v2-tabs v2-workspace-tabs" role="group" aria-label="Viste dei controlli">'+
     [['controls','Controlli','settings'],['colors','Colori rapidi','palette'],['combos','Combo A/B','split']].map(([id,label,mark])=>
       '<button type="button" data-act="v2-tab" data-value="'+id+'" aria-pressed="'+(id===tab)+'">'+icon(mark,18)+' '+label+'</button>').join('')+

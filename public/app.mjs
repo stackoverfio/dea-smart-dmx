@@ -189,7 +189,13 @@ function controllerMessage(type,value){
     if(isLiveView()||s.page==='livesim')render()
     else updateTelemetry()
   }
-  if(type==='config'){applyConfig(value); if(draftRevision===undefined)render();else updateTelemetry()}
+  if(type==='config'){
+    // Chi ha salvato ha già applicato e disegnato questa revisione dalla risposta: niente secondo render completo.
+    const known=Boolean(s.config)&&value.revision===s.revision
+    applyConfig(value)
+    if(known)updateTelemetry()
+    else if(draftRevision===undefined)render();else updateTelemetry()
+  }
   if(type==='auth')updateAuth(value)
   if(type==='hostControls'){s.hostControls=value;updateTelemetry()}
   if(type==='hostPower'&&(value?.action==='reboot'||value?.action==='poweroff')){s.hostPower={action:value.action,at:Date.now()};return}
@@ -888,7 +894,11 @@ async function change(el) {
       $(`[data-field="${key}"]`)?.focus()
     }
     else if(name==='timing')s.padEdit.timing=Number(value)
-    else if(name==='name')s.padEdit.name=value
+    else if(name==='name'){
+      s.padEdit.name=value
+      const label=$('#v2-save-name')
+      if(label)label.textContent=value.trim()||'Pad '+(s.padEdit.slot+1)
+    }
     return
   }
   if(scope==='batch'){
@@ -1175,6 +1185,11 @@ app.addEventListener('input',ev=>{
   const el=ev.target
   if(el.dataset.field==='wizard.name'&&s.showWizard)s.showWizard.name=el.value
   if(el.id==='layout-name')s.stageLayoutName=el.value
+  if(el.dataset.field==='live-pad.name'&&s.padEdit){
+    s.padEdit.name=el.value
+    const label=$('#v2-save-name')
+    if(label)label.textContent=el.value.trim()||'Pad '+(s.padEdit.slot+1)
+  }
   if(el.dataset.field==='batch.query'&&s.patchBatch){
     s.patchBatch.query=el.value
     filterPatchCatalog(el.value)
