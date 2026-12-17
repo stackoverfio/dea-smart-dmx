@@ -16,6 +16,8 @@ Schermate della [beta 0.6.1-beta.1](https://github.com/stackoverfio/dea-smart-dm
 | --- | --- |
 | ![LiveSim](docs/img/livesim.png) | ![Patch DMX](docs/img/patch-dmx.png) |
 
+**Come funziona?** Scopri [architettura, tecnologie e scelte progettuali](ARCHITECTURE.md), dal tocco sul tablet all’uscita DMX.
+
 **Nuovo utente?** Parti dalla [Guida all’uso](GUIDA_UTENTE.md): primo avvio, creazione dello show, patch, Live, checklist per la serata e risoluzione dei problemi.
 
 Per un **Raspberry Pi 4 o 5**, installa **Raspberry Pi OS Lite (64-bit)** e segui la [guida dalla microSD al primo show](RASPBERRY_INSTALL.md).
