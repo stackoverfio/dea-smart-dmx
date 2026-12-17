@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0-beta.5
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Schermo locale sul Raspberry (kiosk): con un monitor HDMI o touch collegato l'interfaccia si apre a tutto schermo, senza Wi-Fi, iPad o PC. Si attiva una volta con `sudo smart-dmx-kiosk installa` (serve Internet) e un riavvio.
+- Boot silenzioso: logo e barra di caricamento al posto delle scritte di avvio.
+- Monitor collegato a Pi acceso: l'interfaccia si apre da sola; comandi `smart-dmx-kiosk avvia`, `ferma`, `terminale`, `schermo`, `stato`. Terminale con Ctrl+Alt+F2, ritorno con Ctrl+Alt+F7.
+- Il browser ha priorità più bassa del controller luci: un suo crash non tocca l'uscita DMX.
+
 ## 0.4.0-beta.4
 
 Beta: versione di collaudo, pubblicata come pre-release.
