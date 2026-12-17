@@ -134,8 +134,12 @@ test('La latenza con il controller compare con il LED di stato',async({app})=>{
 
 test('Modifica pad: un solo Salva con il nome del pad crea il pad',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#live2')
-  await app.locator('.desk-banner [data-act=take-live-desk]').click()
-  await app.locator('#app-confirm [data-confirm=yes]').click()
+  await expect(app.locator('.v2-pad').first()).toBeVisible()
+  // Il controllo può essere già sulla Live per un test precedente: si prende solo se serve.
+  if(await app.locator('.desk-banner [data-act=take-live-desk]').count()){
+    await app.locator('.desk-banner [data-act=take-live-desk]').click()
+    await app.locator('#app-confirm [data-confirm=yes]').click()
+  }
   await app.locator('.v2-section-head button:has-text("Modifica pad")').first().click()
   await app.locator('.v2-pad').first().click()
   await expect(app.locator('[data-act=v2-pad-save]')).toHaveCount(1)
