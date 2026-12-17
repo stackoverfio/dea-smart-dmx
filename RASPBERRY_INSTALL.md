@@ -82,6 +82,48 @@ Scegli sottoreti diverse per hotspot, Art-Net e router. Per esempio, un router s
 
 Quando NetworkManager attiva i profili, collega il telefono o l'iPad all'hotspot e apri [http://192.168.50.1:8080](http://192.168.50.1:8080). Se il dispositivo segnala che l'hotspot è senza Internet, scegli di restare connesso. Quando vedi la pagina di accesso, conferma dalla console del Pi entro il tempo indicato. Senza conferma, il controllo temporaneo scade dopo 150 secondi e NetworkManager ripristina la rete precedente. L'installatore salva nello show attivo l'IP del nodo e l'indirizzo di discovery, `10.20.30.255` per l'esempio. [Documentazione NetworkManager](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli-examples.html)
 
+### Doppio hotspot USB
+
+Con una seconda scheda Wi-Fi puoi tenere l’iPad sulla rete a 5 GHz e usare la radio interna come riserva. Il comando è opzionale. L’installazione dell’app da sola lascia le reti come sono.
+
+| Radio | Nome Wi-Fi | Indirizzo nel browser con le impostazioni predefinite |
+| --- | --- | --- |
+| USB, 5 GHz, canale 36 | `DEA Smart DMX` | http://192.168.51.1:8080 |
+| Interna, 2,4 GHz | `low_DEA Smart DMX` | http://192.168.50.1:8080 |
+
+Entrambe usano la password attuale dell’hotspot interno. La chiave di accesso all’app resta separata. Il comando conserva l’indirizzo interno esistente. Se hai configurato IP, HTTPS o porta diversi, adegua i link. Il controller deve ascoltare anche sull’indirizzo della rete USB. Per la riserva salva entrambi gli indirizzi e seleziona la rete corrispondente sull’iPad.
+
+**Prima della prova** completa il wizard `--rete` con la scheda interna e verifica che il profilo `Smart DMX Hotspot` sia attivo in modalità AP condivisa WPA-PSK. Usa una seconda scheda USB libera con driver, firmware e supporto AP sul canale 36 nel paese impostato. La rete `192.168.51.0/24` deve essere libera. Sul banco di prova abbiamo usato Raspberry Pi 4 e TP-Link Archer T3U Plus V1 (USB `2357:0138`). Con questa combinazione abbiamo verificato anche la riattivazione automatica dopo lo spostamento tra due porte USB 3. Controlla la revisione e le capacità del driver anche se il nome commerciale coincide.
+
+**A banco fermo**, collega la chiavetta ed esegui dalla console locale del controller. Il cambio di SSID interrompe Wi-Fi e SSH.
+
+```bash
+sudo smart-dmx-wifi --check
+sudo smart-dmx-wifi
+```
+
+Il primo comando verifica i prerequisiti senza cambiare la rete. Se hai più schede USB, usa `nmcli device status` e aggiungi ad entrambi i comandi `--usb wlan1` sostituendo il nome effettivo. Il secondo salva il profilo USB, prova ad attivarlo e solo dopo rinomina la rete interna. La password viene copiata al momento della configurazione. Prima di rifare il wizard, cambiare password o sostituire la chiavetta usa `sudo smart-dmx-wifi --undo`, poi ripeti la configurazione.
+
+**Avvio e cambio porta.** Una regola udev riconosce il MAC permanente della chiavetta all’avvio e quando viene reinserita. Il servizio `smart-dmx-5g.service` identifica l’interfaccia corrente, applica le regole nftables e attiva il profilo `Smart DMX 5 GHz`. Per questo il profilo USB ha l’autoconnect di NetworkManager disattivato. Le regole bloccano l’inoltro da e verso la radio USB e il traffico UDP diretto alla porta Art-Net 6454 in ingresso da quella radio. Scollegando la chiavetta si interrompe la sessione a 5 GHz. La scheda interna rimane disponibile. Prima di un live prova il riavvio, il reinserimento in un’altra porta e l’accesso da entrambe le reti.
+
+```bash
+nmcli device status
+iw dev
+sudo journalctl -b -u smart-dmx-5g.service --no-pager
+sudo nft list table inet smart_dmx_5g
+```
+
+**Ripristino.** Esegui `sudo smart-dmx-wifi --undo` dalla console locale per rimuovere l’hotspot USB e ripristinare nome, banda e avvio automatico precedenti della radio interna. La chiavetta può essere scollegata.
+
+**Altri Raspberry o PC Debian.** Ripeti la procedura su ogni macchina. I file generati contengono identificatori locali e il profilo Wi-Fi contiene la password. L’installatore completo Raspberry richiede ARM64. Su Debian con systemd, udev e NetworkManager puoi installare separatamente il comando dalla radice di questo repository. Su un PC prepara prima un hotspot interno NetworkManager con il nome profilo e le impostazioni indicate sopra. Questa procedura installa solo la gestione Wi-Fi. Il funzionamento su PC dipende dalle schede e dai driver e va collaudato sul dispositivo.
+
+```bash
+sudo apt install python3 network-manager dnsmasq-base iw ethtool nftables iproute2
+sudo install -m 755 deploy/dual-wifi.py /usr/local/sbin/smart-dmx-wifi
+sudo smart-dmx-wifi --check
+sudo smart-dmx-wifi
+```
+
 ## 5. Accedi e prova un faro
 
 1. Leggi la chiave di accesso sul Pi e usala nel browser. In **Impostazioni → Password di accesso** puoi creare la password dell'app. La chiave rimane disponibile per il recupero.
