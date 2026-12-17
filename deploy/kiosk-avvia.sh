@@ -8,6 +8,8 @@ KIOSK_OPZIONI=''
 # Personalizzazioni facoltative (porta, scala dello schermo, opzioni extra di Chromium).
 if [[ -r /etc/smart-dmx/kiosk.env ]]; then source /etc/smart-dmx/kiosk.env; fi
 [[ "$KIOSK_PORTA" =~ ^[0-9]{2,5}$ ]] || KIOSK_PORTA=8080
+# Interfaccia di Chromium in italiano come la pagina: altrimenti propone di tradurla.
+export LANGUAGE=it
 browser=''
 for candidate in /usr/bin/chromium /usr/bin/chromium-browser; do
   if [[ -x "$candidate" ]]; then browser="$candidate"; break; fi
@@ -37,7 +39,7 @@ if [[ -f "$prefs" ]]; then
 fi
 flags=(--kiosk --ozone-platform=wayland --user-data-dir="$profile" --lang=it --no-first-run
   --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-translate
-  --disable-features=Translate,TranslateUI,MediaRouter,DialMediaRouteProvider
+  --disable-features=Translate,TranslateUI,MediaRouter,DialMediaRouteProvider,HardwareMediaKeyHandling,GlobalMediaControls
   --overscroll-history-navigation=0 --disable-pinch --password-store=basic
   --check-for-update-interval=31536000 --disable-component-update --renderer-process-limit=2
   --disk-cache-size=33554432)
