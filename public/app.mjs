@@ -26,15 +26,15 @@ import { createLiveTest, devModeEnabled, setDevMode } from './live-test.mjs'
 addEventListener('error',event=>report('error',(event.error?.stack??event.message)+' @ '+event.filename+':'+event.lineno))
 addEventListener('unhandledrejection',event=>report('rejection',event.reason?.stack??event.reason))
 
-// Navigazione in due modalità: Suona (si usa dal vivo) e Prepara (si costruisce lo show), più Sistema.
+// Navigazione in due modalità: Live (si usa dal vivo) e Prepara (si costruisce lo show), più Preferenze.
 // Il titolo del gruppo compare prima della sua prima voce.
 const navigation=[
-  ['live2','Live','grid','Suona'],['livesim','LiveSim','beam','Suona'],
+  ['live2','Live','grid','Live'],['livesim','LiveSim','beam','Live'],
   ['shows','Show','shows','Prepara'],['patch','Patch','patch','Prepara'],['calibration','Calibrazione','target','Prepara'],
   ['stage','Stage','stage','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
-  ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
+  ['settings','Impostazioni','settings','Preferenze'],['simulator','Monitor DMX','sim','Preferenze'],['pi','Raspberry Pi','activity','Preferenze']
 ]
-const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Suona'?'play':'prepare'
+const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Live'?'play':'prepare'
 // Smart Show nascosto per ora (decisione del 17/12): la vista resta nel codice ma non ha più una rotta.
 const views={live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,
   presets:presetView,settings:settingsView,simulator:simulatorView,pi:hostView}
@@ -60,6 +60,7 @@ try {s.liveSplit=localStorage.getItem('smart-dmx-live-split')==='on'}catch{s.liv
 s.devMode=devModeEnabled()
 let toastTimer,hold,drag,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let holdRequest=Promise.resolve()
+let flashSeq=0
 let lastOutputWarning=''
 const controlsFingerprint=t=>t?JSON.stringify([t.overrides,t.base,t.smart,t.levels,t.groupColor,t.net.mode,t.blackout]):''
 let swatchPress=null,colorEditor=null
@@ -108,6 +109,10 @@ const commandContext=()=>({client:s.client,view:isLiveView()?s.page:s.desk.view,
 let liveTest=null
 const command=(c,context=commandContext())=>{
   const started=performance.now()
+  // Ogni fronte del flash parte subito. Anche reset e stop invalidano i fronti ancora in rete.
+  if(context.client&&(c.type==='flash'||c.type==='blackout'||c.type==='resetLive'||c.type==='liveTest'&&c.action==='stop')){
+    c={...c,flashSeq:++flashSeq}
+  }
   const request=api('/api/command','POST',{command:c,...context},3000)
   if(activeSample){
     const finish=trackCommand(activeSample)
@@ -260,7 +265,7 @@ function controllerMessage(type,value){
       if(s.calControl?.point)s.calControl.point.identify=false
     }
     if(['patch','settings','fixtures'].includes(s.page)&&previousMode&&value.net.mode!==previousMode)render()
-    else updateTelemetry()
+    else updateTelemetry(previous)
     if(previous&&previousMode===value.net.mode&&wasBlackout===value.blackout&&
       previous.base===value.base&&previous.overrides===value.overrides&&previous.levels===value.levels&&
       previous.groupColor===value.groupColor&&previous.smart===value.smart)return
@@ -368,7 +373,7 @@ function render() {
       const newTab=route==='livesim'&&!current
       const attrs=current?' class="current" aria-current="page"':newTab?' target="_blank" rel="noopener" title="Apri LiveSim in una nuova scheda"':''
       const heading=group&&group!==navigation[index-1]?.[3]?'<p class="nav-group">'+group+'</p>':''
-      const kind=group==='Suona'?'':' class="nav-prep"'
+      const kind=group==='Live'?'':' class="nav-prep"'
       return heading+'<a href="#'+route+'" aria-label="'+e(label)+'"'+(current?attrs.replace('class="current"','class="current'+(kind?' nav-prep':'')+'"'):attrs+kind)+'>'+icon(ico)+'<span>'+label+'</span>'+
         (newTab?'<i class="nav-new-tab">'+icon('external',12)+'</i>':'')+'</a>'
     }).join('')+'<button type="button" class="nav-more" data-act="nav-more" aria-expanded="'+Boolean(s.navMore)+'">'+icon('menu',18)+'<span>'+(s.navMore?'Chiudi':'Prepara')+'</span></button>'+
@@ -404,7 +409,16 @@ function paintBeat(){
   ;[...meter.children].forEach((node,index)=>node.classList.toggle('on',index===beat))
   beatTimer=setTimeout(paintBeat,Math.max(4,Math.ceil((Math.floor(position)+1-position)*60000/bpm)))
 }
-function updateTelemetry() {
+// I delta mantengono i riferimenti dei campi invariati. Durante gli effetti
+// aggiorniamo solo la Live, senza riscrivere barra, fader e menu a ogni frame.
+const headerKeys=['clock','djLink','master','blackout','net','fault','wizardTest','liveReady','liveBlock',
+  'recoveryPending','smart','smoke','smokeFixtures','cooldown','groupColor','liveTest']
+function updateTelemetry(previous=undefined) {
+  if(previous&&s.page==='live2'&&s.status&&!s.artnetRequest&&
+    headerKeys.every(key=>previous[key]===s.status[key])){
+    updateLiveV2(s,previous)
+    return
+  }
   connection.updateOverlay()
   connection.showLatency()
   updateHostControls(s)
@@ -482,7 +496,7 @@ function updateTelemetry() {
   }
   updateBeamPreview(s)
   if(isLiveView())updateLive(s)
-  if(s.page==='live2')updateLiveV2(s)
+  if(s.page==='live2')updateLiveV2(s,previous)
   if(s.page==='calibration')drawCalibration(s)
   if(s.page==='shows'&&s.showWizard?.step===1)wizardPage.drawWizardCalibration()
   updatePages(s)
@@ -518,7 +532,7 @@ const liveLayer=async(key,value,groups=s.groups,fade)=>{
   await command({type:'layer',key,value,groups,fade})
   if(s.status){
     s.status.overrides={...s.status.overrides}
-    for(const g of groups)s.status.overrides[g]={...s.status.overrides[g],[key]:{value}}
+    for(const g of groups)s.status.overrides[g]={...s.status.overrides[g],[key]:{value,manual:s.page==='live2'}}
     if(groups.includes('all'))s.status.base={...s.status.base,[key]:value}
   }
 }
@@ -728,7 +742,7 @@ const actions={
   'v2-pad-fire':slot=>firePad(Number(slot)),
   'v2-pad-cancel':()=>command({type:'cancelLivePad'}),
   'v2-release':key=>command({type:'releaseLayer',key,groups:s.groups}),
-  'v2-release-manual':()=>command({type:'releaseManual'}).then(()=>show('Parametri manuali rilasciati: tornano i pad')),
+  'v2-release-manual':()=>command({type:'releaseManual'}).then(()=>show('Override manuali rimossi')),
   'nav-more':()=>{s.navMore=!s.navMore;render()},
   'sidebar-toggle':()=>{
     s.sidebarCollapsed=!s.sidebarCollapsed
@@ -1322,6 +1336,8 @@ function sendMaster(value){
   return flight.done
 }
 function sendHold(payload,context,owner){
+  if(payload.type==='flash')return command(payload,context)
+  if(payload.type==='renew'&&owner?.type==='flash')return command({...payload,flashSeq},context)
   const request=holdRequest.catch(()=>{}).then(()=>{
     if(!owner||hold===owner)return command(payload,context)
     return undefined

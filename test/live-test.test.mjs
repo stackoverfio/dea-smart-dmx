@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { frameStats } from '../server/live-test.mjs'
+import { createLiveTest, liveTestReport, frameStats } from '../server/live-test.mjs'
 import { grade, summarize } from '../public/live-test.mjs'
 
 async function waitFor(fn,timeout=6000){
@@ -17,6 +17,15 @@ async function waitFor(fn,timeout=6000){
   }
   throw new Error('Timeout attendendo la condizione')
 }
+
+test('Art-Net nel report include solo errori sorti durante la prova',()=>{
+  const net={sent:42,errors:1,lastError:'ENETUNREACH'}
+  const context={now:1,interval:23,net,late:0,faults:0,live:true}
+  const run=createLiveTest({...context,client:'client',state:{},rate:44})
+  assert.equal(liveTestReport(run,context).artnet.lastError,null)
+  net.errors++
+  assert.equal(liveTestReport(run,context).artnet.lastError,'ENETUNREACH')
+})
 
 test('Statistiche dei frame: jitter, ritardi e frame persi rispetto al periodo atteso',()=>{
   const regular=frameStats(new Float32Array([25,25,25,25]),4,25)
@@ -74,6 +83,16 @@ test('Test live: istantanea e ripristino a stop, disconnessione e lease scaduto;
     const started=await cmd(a,'liveTest',{action:'start'})
     assert.equal(started.status,200)
     assert.equal((await started.json()).live,false)
+    const flash=(value,flashSeq)=>cmd(a,'flash',{value,flashSeq}).then(r=>r.json())
+    await flash(true,1)
+    await sleep(100)
+    await flash(false,2)
+    await flash(true,3)
+    assert.equal((await flash(false,2)).ignored,true)
+    await sleep(100)
+    await flash(false,4)
+    assert.equal((await flash(true,3)).ignored,true)
+    assert.equal((await (await cmd(a,'renew',{flashSeq:3})).json()).ignored,true)
     const busy=await cmd(b,'liveTest',{action:'start'})
     assert.equal(busy.status,400)
     assert.match((await busy.json()).error,/altro dispositivo/)
@@ -84,6 +103,7 @@ test('Test live: istantanea e ripristino a stop, disconnessione e lease scaduto;
     assert.equal((await cmd(a,'liveTest',{action:'renew'})).status,200)
     const stopped=await (await cmd(a,'liveTest',{action:'stop'})).json()
     assert.equal(stopped.report.restored,true)
+    assert.equal(stopped.report.flashes,2)
     assert.equal(stopped.report.reason,'completed')
     assert.ok(stopped.report.frames.frames>5)
     assert.ok(stopped.report.commands>=2)

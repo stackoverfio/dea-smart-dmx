@@ -26,7 +26,9 @@
 .v2-pad-state{color:var(--tx-1);text-align:right;margin-left:auto}
 .v2-pad[data-state=queued] .v2-pad-state{color:var(--armed-text)}
 .v2-launch{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--armed-text);padding:5px 0 0}
-.v2-launch[hidden],#v2-release-manual[hidden]{display:none}
+.v2-launch[hidden]{display:none}
+#v2-release-manual{width:100%;min-height:44px;margin:0 0 10px;justify-content:center;gap:8px}
+#v2-release-manual:enabled{color:var(--armed-text);border-color:var(--armed);background:var(--line-1)}
 .v2-editor{border-color:var(--sel-line)}
 .v2-pad-workspace{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px}
 .v2-editor-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:8px}

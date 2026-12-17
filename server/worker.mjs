@@ -131,7 +131,7 @@ function tick() {
   ticks++
   if(liveTest){
     try{
-      sampleLiveTest(liveTest,now)
+      sampleLiveTest(liveTest,now,engine.flash)
       if(now>liveTest.lease)finishLiveTest(now,'lease')
     }catch(error){reportFault(error,now)}
   }

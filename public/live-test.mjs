@@ -41,6 +41,9 @@ export function grade(report){
     add('Frame persi',frames.missed===0?'good':frames.missed<=3?'slow':'bad')
     add('Jitter',frames.jitter<2?'good':frames.jitter<6?'slow':'bad')
   }
+  if(report.expectedFlashes&&report.engine?.flashes!=null){
+    add('Tutto On',report.engine.flashes===report.expectedFlashes?'good':'bad')
+  }
   if(report.engine?.artnet)add('Errori Art-Net',report.engine.artnet.errors===0?'good':'bad')
   add('Errori comandi',report.failures.length===0?'good':report.failures.length<=2?'slow':'bad')
   const level=checks.some(c=>c.level==='bad')?'bad':checks.some(c=>c.level==='slow')?'slow':'good'
@@ -186,9 +189,22 @@ export function createLiveTest(d){
     add('Tutto On',async()=>{
       const node=document.querySelector('[data-act=hold][data-value=flash]')
       if(!(node instanceof HTMLButtonElement)||node.disabled)throw new Error('Tutto On non disponibile')
+      run.expectedFlashes++
       d.beginHold(node,'flash')
       try{await wait(1500)}finally{d.releaseHold()}
       await wait(500)
+    })
+    add('Tutto On · 130 BPM',async()=>{
+      for(let i=0;i<8;i++){
+        check()
+        const node=document.querySelector('[data-act=hold][data-value=flash]')
+        if(!(node instanceof HTMLButtonElement)||node.disabled)throw new Error('Tutto On non disponibile')
+        const start=performance.now()
+        run.expectedFlashes++
+        d.beginHold(node,'flash')
+        try{await wait(80)}finally{d.releaseHold()}
+        await wait(Math.max(100,60000/130-(performance.now()-start)))
+      }
     })
     add('Raffica di comandi',async()=>{
       // Tocchi rapidi come dal vivo: i comandi partono senza aspettare la risposta del precedente.
@@ -234,7 +250,7 @@ export function createLiveTest(d){
     if(s.status?.liveTest&&s.status.liveTest.client!==s.client)throw new Error('Test live già in corso su un altro dispositivo')
     const live=s.status?.net?.mode==='live'
     const ok=await ask((live?'Art-Net è acceso: i fari reali ':'Art-Net è in simulazione: solo l’anteprima ')+
-      'si muoveranno, cambieranno colore ed effetti e i pad si accenderanno per uno-tre minuti, secondo i pad configurati. Il fumo non viene mai usato. '+
+      'si muoveranno, cambieranno colore ed effetti e i pad si accenderanno per uno-tre minuti, secondo i pad configurati. Tutto On include otto lampi bianchi a 130 BPM. Il fumo non viene mai usato. '+
       'Puoi fermare subito con FERMA o con Esc: alla fine, allo stop o se il dispositivo si scollega torna lo stato di prima.',
       {title:'Avviare il test live?',confirm:'Avvia test',danger:live})
     if(!ok)return
@@ -242,7 +258,7 @@ export function createLiveTest(d){
     const previousGroups=[...s.groups]
     const reply=await d.command({type:'liveTest',action:'start'})
     run={abort:new AbortController(),startedAt:performance.now(),at:new Date().toISOString(),index:0,label:'Avvio',steps:[],
-      commands:[],base:[],websocket:[],failures:[],reason:'completed',previousGroups,live:reply?.live===true,rate:reply?.rate,timers:[]}
+      expectedFlashes:0,commands:[],base:[],websocket:[],failures:[],reason:'completed',previousGroups,live:reply?.live===true,rate:reply?.rate,timers:[]}
     run.steps=plan()
     banner().hidden=false
     document.body.classList.add('live-test-running')
@@ -294,7 +310,7 @@ export function createLiveTest(d){
     const report={at:current.at,duration:Math.round(performance.now()-current.startedAt),reason:current.reason,
       steps:current.steps.length,completedSteps:current.reason==='completed'?current.steps.length:current.index,
       output:engine?.output??(current.live?'live':'simulation'),rate:current.rate,
-      commands:summarize(current.commands),baseline:summarize(current.base),websocket:summarize(current.websocket),
+      expectedFlashes:current.expectedFlashes,commands:summarize(current.commands),baseline:summarize(current.base),websocket:summarize(current.websocket),
       failures:current.failures.slice(0,40),engine,
       restored:engine?engine.restored===true:current.reason==='server',
       restoreError:engine?.restoreError??restoreError}
@@ -332,13 +348,15 @@ export function reportHtml(report){
     row('Uscita',report.output==='live'?'Art-Net acceso':'Simulazione')+
     row('Stato ripristinato',report.restored?(report.engine?'Sì':'Sì, dal controller (test chiuso dal server)'):'No'+(report.restoreError?' · '+report.restoreError:''))+
     row('Latenza comandi ('+report.commands.count+')',stats(report.commands))+
+    (report.expectedFlashes&&report.engine?.flashes!=null?
+      row('Tutto On · impulsi visti dal motore',report.engine.flashes+' / '+report.expectedFlashes):'')+
     row('Andata e ritorno di base',stats(report.baseline))+
     row('WebSocket ('+report.websocket.count+')',stats(report.websocket))+
     (f?row('Frame motore',f.frames+' a '+(f.rate??'—')+' Hz (atteso '+(report.rate??'—')+' Hz)')+
       row('Intervallo frame','medio '+ms(f.average)+' · atteso '+ms(f.target)+' · p99 '+ms(f.p99)+' · max '+ms(f.maxGap))+
       row('Jitter',ms(f.jitter))+
       row('Frame in ritardo / persi',f.late+' / '+f.missed):'')+
-    (net?row('Pacchetti Art-Net inviati',String(net.sent))+row('Errori Art-Net',String(net.errors)+(net.lastError?' · '+net.lastError:'')):'')+
+    (net?row('Pacchetti Art-Net inviati',String(net.sent))+row('Errori Art-Net',String(net.errors)+(net.errors>0&&net.lastError?' · '+net.lastError:'')):'')+
     (report.engine?row('Errori del motore',String(report.engine.faults)):'')+
     '</dl>'+
     (report.failures.length?'<h3>Comandi non riusciti</h3><ul class="live-test-failures">'+
