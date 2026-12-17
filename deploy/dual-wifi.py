@@ -34,6 +34,62 @@ ExecStart=/usr/local/sbin/smart-dmx-wifi --start
 Restart=on-failure
 RestartSec=5
 """
+RECOVERY = Path('/etc/systemd/system/smart-dmx-low.service')
+TIMER = RECOVERY.with_suffix('.timer')
+LOW_SERVICE = """[Unit]
+Description=Smart DMX internal hotspot startup check
+After=NetworkManager.service
+Wants=NetworkManager.service
+ConditionPathExists=/etc/smart-dmx/dual-wifi.json
+StartLimitIntervalSec=180
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/smart-dmx-wifi --recover-low
+Restart=on-failure
+RestartSec=10
+"""
+LOW_TIMER = """[Unit]
+Description=Check the internal Smart DMX hotspot once after boot
+
+[Timer]
+OnBootSec=45s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+"""
+
+def enable_low():
+    for path, text in ((RECOVERY,LOW_SERVICE),(TIMER,LOW_TIMER)):
+        require(not path.exists() or path.read_text()==text, 'Unità già presente: '+str(path))
+    save(RECOVERY,LOW_SERVICE,0o644)
+    save(TIMER,LOW_TIMER,0o644)
+    run('systemctl','daemon-reload')
+    # Senza --now: nessuna riconnessione durante lo show o l'installazione.
+    run('systemctl','enable',TIMER.name)
+
+def recover_low(cfg):
+    dev, uid = check_device(cfg['wifi']), cfg['low']
+    require(prop(uid,'802-11-wireless.mode')=='ap' and
+            prop(uid,'802-11-wireless.ssid')==LOW and
+            prop(uid,'connection.interface-name')==dev, 'Profilo interno cambiato.')
+    require(permanent(dev)!=cfg['mac'], 'La radio USB occupa il nome della radio interna.')
+    if any(d==dev and u!=uid for u,d,_ in active()):
+        print('Interfaccia occupata da un altro profilo, nessun intervento.')
+        return
+    # AP-ENABLED può precedere la reale visibilità della rete dopo il boot.
+    if run('iw','dev',dev,'station','dump').strip():
+        print('Client presente sulla rete interna, nessun intervento.')
+        return
+    nm('--wait','30','connection','up','uuid',uid,'ifname',dev)
+    info=run('iw','dev',dev,'info').splitlines()
+    require('type AP' in [line.strip() for line in info] and
+            nm('-g','GENERAL.CON-UUID','device','show',dev)==uid and
+            nm('-g','IP4.ADDRESS','device','show',dev), 'Hotspot interno non pronto.')
+    print('Hotspot interno riattivato con indirizzo IPv4.')
+
 def run(*args, data=None, check=True):
     return subprocess.run(args, input=data, text=True, stdout=subprocess.PIPE,
                           check=check).stdout.rstrip('\n')
@@ -169,6 +225,12 @@ def internal(cfg, restore=False):
     nm('--wait','30','connection','up','uuid',uid,'ifname',cfg['wifi'])
 
 def undo(cfg, restore=True):
+    if TIMER.exists():
+        run('systemctl','disable','--now',TIMER.name)
+    if RECOVERY.exists():
+        run('systemctl','stop',RECOVERY.name)
+    TIMER.unlink(missing_ok=True)
+    RECOVERY.unlink(missing_ok=True)
     if restore:
         internal(cfg, True)
     RULE.unlink(missing_ok=True)
@@ -187,7 +249,7 @@ def undo(cfg, restore=True):
 def setup(cfg):
     require('table inet smart_dmx_5g' not in run('nft','list','tables').splitlines(),
             'Tabella smart_dmx_5g già presente.')
-    require(not any(p.exists() for p in (RULE,UNIT,PROFILE)), 'File 5 GHz già presenti. Controlla la configurazione.')
+    require(not any(p.exists() for p in (RULE,UNIT,PROFILE,RECOVERY,TIMER)), 'File 5 GHz già presenti. Controlla la configurazione.')
     psk = nm('--show-secrets','-g','802-11-wireless-security.psk','connection','show','uuid',cfg['low'])
     content = profile(cfg,psk)
     changed=False
@@ -206,6 +268,7 @@ def setup(cfg):
         print('5 GHz attiva. Cambio ora il nome della rete interna.',flush=True)
         changed=True
         internal(cfg)
+        enable_low()
     except (Exception, KeyboardInterrupt):
         print('Errore di attivazione, ripristino in corso.',file=sys.stderr)
         undo(cfg,changed)
@@ -216,15 +279,21 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--check',action='store_true',help='Verifica senza cambiare la rete')
     group.add_argument('--undo',action='store_true',help='Ripristina il nome interno e rimuovi il secondo hotspot')
+    group.add_argument('--recover-low',action='store_true',help=argparse.SUPPRESS)
+    group.add_argument('--enable-low',action='store_true',help='Abilita il controllo interno dal prossimo avvio')
     group.add_argument('--start',action='store_true',help=argparse.SUPPRESS)
     parser.add_argument('--usb',help='Nome della scheda USB se ne hai più di una')
     args=parser.parse_args()
     require(os.geteuid()==0,'Usa sudo smart-dmx-wifi')
     for exe in ('nmcli','ip','iw','ethtool','nft','systemctl','udevadm'):
         require(shutil.which(exe), 'Comando mancante: '+exe)
-    if args.start or args.undo:
+    if args.start or args.undo or args.recover_low or args.enable_low:
         require(STATE.exists(),'Doppio hotspot non configurato.')
         cfg=json.loads(STATE.read_text())
+        if args.enable_low:
+            return enable_low()
+        if args.recover_low:
+            return recover_low(cfg)
         if args.undo:
             return undo(cfg)
         for iface in Path('/sys/class/net').iterdir():
@@ -241,6 +310,7 @@ def main():
         require(old['mac']==cfg['mac'] and old['low']==cfg['low'],'Esegui prima --undo per cambiare scheda o profilo.')
         if not any(u==old['high'] for u,d,n in active()):
             run('systemctl','restart','smart-dmx-5g.service')
+        enable_low()
         print('Doppio hotspot già configurato.')
         return
     require(Path('/usr/local/sbin/smart-dmx-wifi').exists(),'Installa prima smart-dmx-wifi in /usr/local/sbin.')

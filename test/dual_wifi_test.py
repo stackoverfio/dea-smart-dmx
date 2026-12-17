@@ -47,9 +47,41 @@ class DualWifi(unittest.TestCase):
             wifi.internal(cfg,True)
             self.assertIn('Prima',nm.call_args_list[2].args)
 
+    def test_low_boot(self):
+        def command(*args):
+            if args[-1]=='dump':
+                return ''
+            if args[-1]=='info':
+                return '    type AP'
+            if 'GENERAL.CON-UUID' in args:
+                return cfg['low']
+            if 'IP4.ADDRESS' in args:
+                return '192.168.50.1/24'
+            return ''
+        with patch.object(wifi,'prop',side_effect=lambda u,k: {
+                '802-11-wireless.mode':'ap','802-11-wireless.ssid':wifi.LOW,
+                'connection.interface-name':'wlan0'}[k]), \
+             patch.object(wifi,'permanent',return_value='00:11:22:33:44:66') as mac, \
+             patch.object(wifi,'active',return_value=[('456','wlan0','Smart DMX Hotspot')]) as active, \
+             patch.object(wifi,'run',return_value='Station client') as run:
+            wifi.recover_low(cfg)
+            run.assert_called_once_with('iw','dev','wlan0','station','dump')
+            run.reset_mock()
+            active.return_value=[('other','wlan0','Other')]
+            wifi.recover_low(cfg)
+            run.assert_not_called()
+            active.return_value=[]
+            run.side_effect=command
+            wifi.recover_low(cfg)
+            calls=[c.args for c in run.call_args_list if 'up' in c.args]
+            self.assertEqual(calls,[('nmcli','-e','no','--wait','30','connection','up','uuid','456','ifname','wlan0')])
+            mac.return_value=cfg['mac']
+            with self.assertRaises(ValueError):
+                wifi.recover_low(cfg)
+
     def test_rollback(self):
         with tempfile.TemporaryDirectory() as folder, \
-             patch.multiple(wifi,**{name:Path(folder)/name for name in ['STATE','PROFILE','RULE','UNIT']}), \
+             patch.multiple(wifi,**{name:Path(folder)/name for name in ['STATE','PROFILE','RULE','UNIT','TIMER','RECOVERY']}), \
              patch.object(wifi,'run',return_value=''), patch.object(wifi,'nm',return_value='test key!'), \
              patch.object(wifi,'prop',return_value=wifi.HIGH), \
              patch.object(wifi,'active',return_value=[]), patch.object(wifi,'internal') as change:

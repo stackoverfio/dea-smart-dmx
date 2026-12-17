@@ -93,7 +93,7 @@ Con una seconda scheda Wi-Fi puoi tenere l’iPad sulla rete a 5 GHz e usare la 
 
 Entrambe usano la password attuale dell’hotspot interno. I profili NetworkManager richiedono RSN e AES-CCMP per traffico individuale e di gruppo, escludono TKIP e impostano WPS su disabilitato. Se Windows propone un PIN, scegli di connetterti con la chiave di sicurezza e inserisci la password Wi-Fi. La chiave di accesso all’app resta separata. Il comando conserva l’indirizzo interno esistente. Se hai configurato IP, HTTPS o porta diversi, adegua i link. Il controller deve ascoltare anche sull’indirizzo della rete USB. Per la riserva salva entrambi gli indirizzi e seleziona la rete corrispondente sull’iPad.
 
-**Prima della prova** completa il wizard `--rete` con la scheda interna e verifica che il profilo `Smart DMX Hotspot` sia attivo in modalità AP condivisa WPA-PSK. Usa una seconda scheda USB libera con driver, firmware e supporto AP sul canale 36 nel paese impostato. La rete `192.168.51.0/24` deve essere libera. Sul banco di prova abbiamo usato Raspberry Pi 4 e TP-Link Archer T3U Plus V1 (USB `2357:0138`). Con questa combinazione abbiamo verificato anche la riattivazione automatica dopo lo spostamento tra due porte USB 3. Controlla la revisione e le capacità del driver anche se il nome commerciale coincide.
+**Prima della prova** completa il wizard `--rete` con la scheda interna e verifica che il profilo `Smart DMX Hotspot` sia attivo in modalità AP condivisa WPA-PSK. Usa una seconda scheda USB libera con driver, firmware e supporto AP sul canale 36 nel paese impostato. La rete `192.168.51.0/24` deve essere libera. Sul banco di prova abbiamo usato Raspberry Pi 4 e TP-Link Archer T3U Plus V1 (USB `2357:0138`). Con questa combinazione abbiamo verificato anche la riattivazione automatica dopo lo spostamento tra due porte USB 3. Dopo un riavvio del Pi abbiamo verificato la visibilità di entrambe le reti, l’accesso da iPhone sulla rete interna e la risposta del controller da PC sulla rete USB. Controlla la revisione e le capacità del driver anche se il nome commerciale coincide.
 
 **A banco fermo**, collega la chiavetta ed esegui dalla console locale del controller. Il cambio di SSID interrompe Wi-Fi e SSH.
 
@@ -112,6 +112,10 @@ iw dev
 sudo journalctl -b -u smart-dmx-5g.service --no-pager
 sudo nft list table inet smart_dmx_5g
 ```
+
+**Controllo della rete interna all’avvio.** NetworkManager avvia la radio interna anche senza la chiavetta. A 45 secondi dall’accensione, `smart-dmx-low.timer` avvia un controllo una tantum. Se la radio è libera o usa il profilo previsto senza client associati, il servizio riattiva solo quel profilo e verifica la modalità AP e l’indirizzo IPv4. Se c’è un client collegato o la radio è occupata da un altro profilo, lascia la connessione invariata. Il controllo locale non misura la visibilità radio. Verifica entrambi i nomi dall’iPad dopo circa un minuto.
+
+Il comando di configurazione abilita il timer dal prossimo avvio. Per aggiungerlo a un doppio hotspot preesistente, aggiorna il comando e usa `sudo smart-dmx-wifi --enable-low`. Per leggere l’esito usa `sudo journalctl -b -u smart-dmx-low.service`.
 
 **Ripristino.** Esegui `sudo smart-dmx-wifi --undo` dalla console locale per rimuovere l’hotspot USB e ripristinare nome, banda e avvio automatico precedenti della radio interna. La chiavetta può essere scollegata. La rete interna conserva le impostazioni AES-CCMP e WPS disabilitato.
 
