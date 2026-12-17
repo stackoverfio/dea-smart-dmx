@@ -78,7 +78,7 @@ test('Wizard Crea show: patch guidato e calibrazione per gruppo',async({app})=>{
   await app.locator('[data-act=wizard-cal-head]').nth(1).click()
   await expect(app.locator('.cal-targets h2')).toContainText('2 / 3')
   await app.locator('[data-act=wizard-next]').click()
-  await expect(app.locator('[aria-current=step]')).toHaveText('Stage')
+  await expect(app.locator('[aria-current=step] span')).toHaveText('Stage')
 })
 
 test('Calibrazione: scelta di tutti i fari, strumenti e salvataggio della zona',async({app})=>{

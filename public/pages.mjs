@@ -26,13 +26,15 @@ export function patchView(s) {
       const m=getMode(s,r)
       const profile=s.config.fixtures.find(pr=>pr.id===r.profile)
       return '<tr class="'+(f?.id===r.id?'selected-row':'')+'"><td>'+e(r.name)+'</td><td><span class="patch-profile">'+
-        fixtureThumb(profile,'mini')+'<span>'+e(profile?.model)+'<small>'+e(m?.name)+'</small></span></span></td><td>'+r.universe+
-        '</td><td>'+r.address+'–'+(r.address+(m?.footprint??1)-1)+'</td><td><div class="row patch-quick-actions">'+
-        action('patch-edit','Modifica',r.id)+button('patch-remove',icon('trash',14)+' Rimuovi',{value:r.id,className:'patch-row-remove',
-          disabled:locked,title:'Rimuovi '+r.name})+
-        button('patch-sort','↑',{value:r.id+'/up',disabled:i===0,title:'Sposta sopra'})+
-        button('patch-sort','↓',{value:r.id+'/down',disabled:i===p.patch.length-1,title:'Sposta sotto'})+
-        '</div></td></tr>'
+        fixtureThumb(profile,'mini')+'<span>'+e(profile?.model)+'<small>'+e(m?.name)+'</small></span></span></td><td class="num">'+r.universe+
+        '</td><td class="num">'+r.address+'–'+(r.address+(m?.footprint??1)-1)+'</td><td><div class="row patch-quick-actions">'+
+        action('patch-edit','Modifica',r.id)+
+        // Azioni meno frequenti e distruttive in un menu di riga: niente muro di pulsanti rossi.
+        '<details class="row-menu"><summary aria-label="Altre azioni per '+e(r.name)+'">'+icon('menu',16)+'</summary><div>'+
+        button('patch-sort',icon('left',14)+' Sposta sopra',{value:r.id+'/up',disabled:i===0,className:'ghost row-menu-up'})+
+        button('patch-sort',icon('right',14)+' Sposta sotto',{value:r.id+'/down',disabled:i===p.patch.length-1,className:'ghost row-menu-down'})+
+        button('patch-remove',icon('trash',14)+' Rimuovi',{value:r.id,className:'ghost patch-row-remove',disabled:locked,title:'Rimuovi '+r.name})+
+        '</div></details></div></td></tr>'
     }).join('')+'</tbody></table></div>'
   const occupancy=sortedUnique(p.patch.map(f=>f.universe)).map(u=>{
     const fxs=p.patch.filter(f=>f.universe===u)

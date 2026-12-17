@@ -73,7 +73,8 @@ export function showWizardView(s) {
   const settings=getProject(s).settings
   return '<section class="panel show-wizard" aria-labelledby="wizard-title"><div class="panel-head">'+
     '<h2 id="wizard-title">'+icon('shows')+' Nuovo show guidato</h2>'+button('wizard-cancel','Annulla',{disabled:pending,className:'ghost'})+'</div>'+
-    '<ol class="wizard-steps">'+steps.map((label,i)=>'<li'+(i===step?' aria-current="step"':'')+'>'+label+'</li>').join('')+'</ol>'+
+    '<ol class="wizard-steps">'+steps.map((label,i)=>'<li'+(i===step?' aria-current="step"':i<step?' class="done"':'')+'><b>'+
+      (i<step?icon('check',14):i+1)+'</b><span>'+label+'</span></li>').join('')+'</ol>'+
     '<div class="wizard-test row wrap">'+button('wizard-test',wizard.testing?'Ferma prova Art-Net':'Attiva prova Art-Net',
       {disabled:pending||!s.online||transmitting,className:wizard.testing?'danger':'action'})+
     '<small id="wizard-test-status">'+(transmitting?'Spegni Art-Net dello show corrente prima della prova.':

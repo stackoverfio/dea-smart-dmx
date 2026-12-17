@@ -33,9 +33,18 @@
 .combo-heading span{display:flex;align-items:center;gap:8px;font-weight:700}
 .combo-heading strong{font-size:11px;color:var(--tx-2)}
 .combo-heading strong.enabled{color:var(--run)}
-.wizard-steps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0 0 16px}
-.wizard-steps li{padding:7px 12px;border:1px solid var(--line-2);border-radius:6px;color:var(--tx-2)}
-.wizard-steps [aria-current=step]{background:var(--sel-bg);border-color:var(--sel-line);color:var(--tx-1);font-weight:600}
+/* Stepper del wizard: numero cerchiato, stato e linea di collegamento */
+.wizard-steps{display:flex;gap:0;list-style:none;padding:0;margin:0 0 var(--sp-5);counter-reset:none}
+.wizard-steps li{flex:1;display:flex;align-items:center;gap:var(--sp-2);color:var(--tx-3);font-size:var(--fs-small);font-weight:600;min-width:0}
+.wizard-steps li:not(:last-child)::after{content:"";flex:1;height:2px;margin:0 var(--sp-2);background:var(--line-2);min-width:12px}
+.wizard-steps li.done::after{background:var(--edit-line)}
+.wizard-steps b{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:var(--r-pill);border:2px solid var(--line-2);
+  font:700 13px/1 var(--font-mono);color:var(--tx-2)}
+.wizard-steps li.done{color:var(--tx-2)}
+.wizard-steps li.done b{border-color:var(--edit-line);background:var(--edit-soft);color:var(--edit-text)}
+.wizard-steps [aria-current=step]{color:var(--tx-1)}
+.wizard-steps [aria-current=step] b{border-color:var(--edit);color:var(--tx-1)}
+@media(max-width:690px){.wizard-steps li span{display:none}.wizard-steps [aria-current=step] span{display:inline}}
 .wizard-content{border:0;min-width:0;padding:0;margin:0}
 .wizard-test{margin-bottom:12px}
 .wizard-calibration #xy{max-height:58vh}
@@ -241,3 +250,23 @@
 .live-lock-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:8px 0 12px;
   padding:9px 12px;border:1px solid var(--sel-line);border-radius:10px;background:var(--sel-bg);color:var(--tx-1);font-size:13px}
 .live-lock-note button{min-height:34px}
+
+/* Menu di riga (Patch): azioni rare e distruttive fuori dalla vista */
+td.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;text-align:right}
+.row-menu{position:relative}
+.row-menu summary{list-style:none;display:grid;place-items:center;width:var(--h-control);height:var(--h-control);border:1px solid var(--line-2);
+  border-radius:var(--r-control);background:var(--bg-3);color:var(--tx-2);cursor:pointer}
+.row-menu summary::-webkit-details-marker{display:none}
+.row-menu[open] summary{border-color:var(--sel-line);color:var(--tx-1)}
+.row-menu>div{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:grid;min-width:180px;padding:var(--sp-1);
+  background:var(--bg-2);border:1px solid var(--line-2);border-radius:var(--r-control);box-shadow:0 10px 24px #0008}
+.row-menu>div button{justify-content:flex-start;min-height:var(--h-control);border-color:transparent}
+.row-menu .row-menu-up svg{transform:rotate(90deg)}
+.row-menu .row-menu-down svg{transform:rotate(90deg)}
+.row-menu .patch-row-remove{background:transparent;border-color:transparent;border-top:1px solid var(--line-1);border-radius:0}
+/* Dentro una tabella con scorrimento il menu si apre in linea, così non viene tagliato */
+.table-wrap .row-menu>div{position:static;margin-top:var(--sp-1);box-shadow:none}
+.table-wrap .patch-quick-actions{align-items:flex-start}
+.row-menu:not([open])>div{display:none}
+.table-wrap .patch-quick-actions{align-items:center}
+.row-menu{border-top:0;margin-top:0;padding-top:0}

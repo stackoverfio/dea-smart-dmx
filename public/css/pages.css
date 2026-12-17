@@ -203,3 +203,5 @@ dd{margin:0;font-variant-numeric:tabular-nums}
 .live-fader-lane{grid-template-columns:minmax(0,1fr) 76px}
 .live-faders input[type=range]{width:56px}
 .live-faders .slider output{font-family:var(--font-mono)}
+.cal-subhead{margin:var(--sp-3) 0 var(--sp-2);font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2)}
+.cal-subhead small{margin-left:var(--sp-2);text-transform:none;letter-spacing:0;color:var(--tx-3);font-weight:400}
