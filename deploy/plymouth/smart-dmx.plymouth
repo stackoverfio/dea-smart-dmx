@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=DEA SMART DMX
+Description=Avvio silenzioso DEA SMART DMX
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/smart-dmx
+ScriptFile=/usr/share/plymouth/themes/smart-dmx/smart-dmx.script

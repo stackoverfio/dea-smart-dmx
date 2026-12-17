@@ -4,3 +4,7 @@
 *.path text eol=lf
 *.socket text eol=lf
 *.py text eol=lf
+*.rules text eol=lf
+*.pam text eol=lf
+*.plymouth text eol=lf
+*.script text eol=lf

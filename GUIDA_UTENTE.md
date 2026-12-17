@@ -18,6 +18,7 @@ Questa guida accompagna l’operatore dal primo avvio alla serata. Per l’insta
 12. [Passare dalla simulazione all’impianto reale](#12-passare-dalla-simulazione-allimpianto-reale)
 13. [Impostazioni](#13-impostazioni)
 14. [Backup e aggiornamenti](#14-backup-e-aggiornamenti)
+    - [Monitor collegato al Raspberry (kiosk)](#monitor-collegato-al-raspberry-kiosk)
 15. [Scorciatoie da tastiera](#15-scorciatoie-da-tastiera)
 16. [Checklist per la serata](#16-checklist-per-la-serata)
 17. [Risoluzione dei problemi](#17-risoluzione-dei-problemi)
@@ -191,6 +192,32 @@ Mentre trasmetti restano bloccati per sicurezza solo patch, profili usati dal pa
 **Aggiornare sul Raspberry.** A show fermo collega la porta Ethernet del Pi a un router con Internet. In **Impostazioni → Aggiornamenti** compare la nuova versione con il changelog. Spegni Art-Net e premi **Installa aggiornamento**: il controller verifica l’installer e riavvia l’app. **Senza Internet sul Pi** scarica dalla release `Installa-Smart-DMX-Raspberry.sh` e il suo `.sha256` sul PC o sull’iPad. In **Aggiorna da file** selezionali insieme: l’app carica il pacchetto, ne verifica impronta e contenuto, mostra la versione e chiede conferma prima di installarlo. Se l’installazione fallisce il Pi torna da solo alla versione precedente. **Canale Stabile o Beta.** Nella stessa pagina il canale **Stabile** (predefinito) propone solo versioni già collaudate dal vivo. **Beta** propone anche le versioni di prova, da usare per collaudare le novità e non prima di uno spettacolo importante. Tornando a Stabile il Pi resta sulla beta installata fino alla prossima versione stabile. Altre alternative da terminale sono in [RASPBERRY_INSTALL.md](RASPBERRY_INSTALL.md#6-prova-il-cambio-cavo-e-aggiorna).
 
 **Aggiornare sul PC.** Chiudi il server, estrai la nuova versione in una cartella nuova e copia la cartella `data` dalla vecchia installazione.
+
+### Monitor collegato al Raspberry (kiosk)
+
+Con un monitor HDMI (o un display touch) collegato al Pi puoi usare DEA SMART DMX senza iPad, senza PC e senza Wi-Fi: l’interfaccia si apre direttamente sul monitor. Al boot non compaiono scritte né terminale, solo il logo e una barra di caricamento finché il controller è pronto. Lo schermo locale accede da solo, senza password, e compare in **Impostazioni → Dispositivi** come **Schermo locale**.
+
+**Attivazione, una sola volta.** Con il Pi collegato a Internet, da SSH esegui `sudo smart-dmx-kiosk installa`, poi `sudo reboot`. Da quel momento il kiosk parte da solo al boot se trova un monitor; senza monitor il Pi si comporta come prima.
+
+**Sicurezza dello show.** Il browser è un servizio separato dal controller luci, con priorità più bassa per processore e memoria: se il browser si blocca, si chiude o viene fermato, le luci continuano senza interruzioni e il kiosk si riapre da solo dopo qualche secondo.
+
+| Comando | Cosa fa |
+| --- | --- |
+| `smart-dmx-kiosk avvia` | Apre l’interfaccia sul monitor, anche se lo hai collegato a Pi già acceso. Con `--forza` parte anche se il monitor non viene rilevato |
+| `smart-dmx-kiosk ferma` | Chiude l’interfaccia e mostra il login del terminale. Resta chiusa finché non la riavvii o riaccendi il Pi |
+| `smart-dmx-kiosk riavvia` | Riapre il browser |
+| `smart-dmx-kiosk terminale` | Passa al terminale lasciando l’interfaccia aperta in secondo piano |
+| `smart-dmx-kiosk schermo` | Torna all’interfaccia (la avvia se serve) |
+| `smart-dmx-kiosk stato` | Mostra kiosk, monitor rilevati, memoria del browser e boot silenzioso |
+| `smart-dmx-kiosk auto on` / `off` | Avvio automatico al boot e quando colleghi un monitor a Pi acceso (attivo dopo l’installazione) |
+| `smart-dmx-kiosk boot-silenzioso on` / `off` | Logo al boot oppure le normali scritte di avvio |
+| `smart-dmx-kiosk rimuovi` | Disattiva il kiosk e ripristina il boot normale. Il controller non viene toccato |
+
+I comandi chiedono la password di `sudo` quando serve. **Monitor collegato a Pi acceso:** con l’avvio automatico attivo l’interfaccia si apre da sola dopo un paio di secondi; altrimenti usa `smart-dmx-kiosk avvia` da SSH o da terminale.
+
+**Raggiungere il terminale senza rete.** Collega una tastiera USB al Pi e premi **Ctrl+Alt+F2**: compare il login del terminale (utente e password del Pi). Da lì puoi usare tutti i comandi qui sopra. Per tornare all’interfaccia premi **Ctrl+Alt+F7** oppure esegui `smart-dmx-kiosk schermo`. Le eventuali scritte di errore del boot sono su **Ctrl+Alt+F3**.
+
+**Personalizzare lo schermo.** Nel file facoltativo `/etc/smart-dmx/kiosk.env` puoi indicare `KIOSK_SCALA=1.25` per ingrandire l’interfaccia su schermi piccoli e `KIOSK_OPZIONI="--disable-gpu"` se il monitor resta nero; poi esegui `smart-dmx-kiosk riavvia`. Per la diagnosi: `journalctl -u smart-dmx-kiosk -n 50`.
 
 ## 15. Scorciatoie da tastiera
 
