@@ -24,7 +24,7 @@ export function report(kind,detail){
   }catch{}
 }
 
-export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onExpired}){
+export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onExpired,onLatency}){
   const overlay=$('#connection-overlay')
   const title=$('#connection-title')
   let socket, retryTimer
@@ -42,15 +42,15 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
     if(text)text.textContent=ms===null?'--':String(Math.round(ms))
     node.title=ms===null?'Latenza non disponibile':'Latenza con il controller: '+Math.round(ms)+' ms'
   }
-  setInterval(()=>{
-    if(socket?.readyState===WebSocket.OPEN&&pingSupported&&!document.hidden){
-      const id=String(++pingSeq%100000)
-      pingSent.set(id,performance.now())
-      if(pingSent.size>10)pingSent.delete(pingSent.keys().next().value)
-      socket.send('ping:'+id)
-    }
-    showLatency()
-  },2000)
+  function ping(){
+    if(socket?.readyState!==WebSocket.OPEN||!pingSupported||document.hidden)return false
+    const id=String(++pingSeq%100000)
+    pingSent.set(id,performance.now())
+    if(pingSent.size>10)pingSent.delete(pingSent.keys().next().value)
+    socket.send('ping:'+id)
+    return true
+  }
+  setInterval(()=>{ping();showLatency()},2000)
 
   function hideOverlay(){
     if(!(overlay instanceof HTMLDialogElement)||!overlay.open)return
@@ -143,6 +143,7 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
           latency=latency===null?rtt:latency*.7+rtt*.3
           lastPong=Date.now()
           showLatency()
+          onLatency?.(rtt)
         }
         return
       }
@@ -218,5 +219,5 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   window.addEventListener('pagehide',pause)
   window.addEventListener('pageshow',event=>{if(event.persisted)resume()})
   setInterval(checkSocket,1000)
-  return {start,pause,visible,retry,send,updateOverlay,hideOverlay,showLatency}
+  return {start,pause,visible,retry,send,ping,updateOverlay,hideOverlay,showLatency}
 }

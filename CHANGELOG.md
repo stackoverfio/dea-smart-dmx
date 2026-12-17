@@ -1,5 +1,10 @@
 # Changelog
 
+## Non rilasciato
+
+- Impostazioni → Sviluppatore: modalità sviluppatore per dispositivo e diagnostica (versione, uptime, RAM ed event loop del controller, Art-Net e nodi, refresh misurato, latenza WebSocket, CPU, temperatura, interfacce di rete con IP, log recenti).
+- Test live nella barra in alto (con la modalità sviluppatore): usa la Live con gli stessi comandi dell’interfaccia (pad, effetti, colori, gruppi, master, BPM, Tutto On, blackout; mai il fumo) e misura latenza, jitter e frame persi. Stop immediato con FERMA o Esc; lo stato di prima torna alla fine, allo stop, alla disconnessione o se il lease scade.
+
 ## 0.5.0-beta.3
 
 Beta: versione di collaudo, pubblicata come pre-release.

@@ -20,6 +20,7 @@ import { settingsActions } from './settings-actions.mjs'
 import { calibrationActions } from './calibration-actions.mjs'
 import { wizardActions } from './wizard-actions.mjs'
 import { api, controllerConnection, report } from './controller-connection.mjs'
+import { createLiveTest, devModeEnabled, setDevMode } from './live-test.mjs'
 
 addEventListener('error',event=>report('error',(event.error?.stack??event.message)+' @ '+event.filename+':'+event.lineno))
 addEventListener('unhandledrejection',event=>report('rejection',event.reason?.stack??event.reason))
@@ -54,6 +55,8 @@ try {
 }catch{}
 // Nuova Live: pad e controlli affiancati, scelta per dispositivo.
 try {s.liveSplit=localStorage.getItem('smart-dmx-live-split')==='on'}catch{s.liveSplit=false}
+// Modalità sviluppatore: per dispositivo, mostra il tasto Test live nella barra in alto.
+s.devMode=devModeEnabled()
 let toastTimer,hold,drag,renderTimer,lastFingerprint='', draftRevision, rangePointer, lastMaster=0
 let holdRequest=Promise.resolve()
 let lastOutputWarning=''
@@ -98,7 +101,15 @@ const deskLocked=()=>isLiveView()&&s.page!==s.desk.view
 const monitorOnly=()=>deskLocked()||s.page==='livesim'
 const deskName=view=>view==='live2'?'Live':'Manuale'
 const commandContext=()=>({client:s.client,view:isLiveView()?s.page:s.desk.view,deskRevision:s.desk.revision})
-const command=(c,context=commandContext())=>api('/api/command','POST',{command:c,...context},3000)
+/** @type {ReturnType<typeof createLiveTest>|null} */
+let liveTest=null
+const command=(c,context=commandContext())=>{
+  const started=performance.now()
+  const request=api('/api/command','POST',{command:c,...context},3000)
+  if(liveTest?.running())request.then(()=>liveTest?.observeCommand(c,performance.now()-started,null),
+    error=>liveTest?.observeCommand(c,performance.now()-started,error))
+  return request
+}
 function applyDesk(value,authoritative=false){
   if(!value||!authoritative&&value.revision<=s.desk.revision)return
   if(s.desk.revision!==value.revision||s.desk.view!==value.view){
@@ -153,7 +164,8 @@ const connection=controllerConnection(s,{
   onConfig:applyConfig,
   onMessage:handleControllerMessage,
   onDisconnect:releaseDisconnectedControls,
-  onExpired:()=>{s.config=null;renderLogin('Sessione terminata.')}
+  onExpired:()=>{s.config=null;renderLogin('Sessione terminata.')},
+  onLatency:ms=>liveTest?.observeLatency(ms)
 })
 // Versione del server vista al primo collegamento: se dopo un aggiornamento cambia, la pagina aperta è vecchia e va ricaricata.
 let serverVersion=null
@@ -296,6 +308,8 @@ function header() {
     '<input id="master" data-field="master" type="range" min="0" max="1" step=".01" aria-label="Dimmer master" value="'+(t?.master??1)+'"></div>'+
     // Barra identica in tutte le view: fuori dalla Live Fumo e Tutto On restano visibili ma bloccati, con il motivo.
     '<div class="top-end"'+inert+'>'+
+      (s.devMode?button('live-test',icon('activity',16)+' <span>'+(liveTest?.running()?'Ferma test':'Test live')+'</span>',
+        {className:'ghost live-test-toggle'+(liveTest?.running()?' running':''),title:'Test automatico della Live con report di latenza e frame'}):'')+
       // Smart Show nascosto: il pulsante compare solo se è rimasto acceso, per poterlo spegnere.
       button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'}).replace('<button ','<button '+(t?.smart.enabled?'':'hidden '))+
       button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold'+(live?'':' locked'),disabled:true,
@@ -600,6 +614,13 @@ const actions={
     if(!deskLocked())return
     const desk=await api('/api/live-desk','PUT',{view:s.page,revision:s.desk.revision,client:s.client})
     applyDesk(desk)
+    render()
+  },
+  'live-test':()=>liveTest?.running()?liveTest.stop():liveTest?.start(),
+  'dev-mode':()=>{
+    if(liveTest?.running())return
+    s.devMode=!s.devMode
+    setDevMode(s.devMode)
     render()
   },
   'v2-bank':value=>{s.padBank=Number(value);closePadEditor();render()},
@@ -1062,6 +1083,26 @@ function updateAuth(auth) {
   const label=$('#password-state')
   if(label)label.textContent=s.passwordConfigured?'Password attiva · chiave di recupero disponibile':'Accesso con chiave del server'
 }
+liveTest=createLiveTest({s,p,actions,command,render,show,beginHold,releaseHold,beginPadPress,finishPadPress,liveLayer,scopedLayer,padReady,
+  ping:()=>connection.ping(),deskLocked})
+// Durante il test un tocco o un tasto dell'operatore ferma il test: Esc ferma soltanto, Blackout ferma e oscura, Reset ferma e azzera.
+function interruptLiveTest(ev){
+  if(!liveTest?.running()||!ev.isTrusted)return
+  const target=ev.target instanceof Element?ev.target:null
+  if(target?.closest('#live-test-banner,#live-test-report,#app-confirm,[data-act=live-test]'))return
+  if(ev.type==='keydown'&&['Shift','Control','Alt','Meta','Tab'].includes(ev.key))return
+  ev.preventDefault()
+  ev.stopImmediatePropagation()
+  if(ev.type==='pointerdown')return
+  const act=ev.type==='click'?target?.closest('[data-act]')?.getAttribute('data-act'):null
+  const after=act==='blackout'?()=>command({type:'blackout',value:true}):act==='live-reset'?()=>actions['live-reset']():null
+  safe(async()=>{
+    await liveTest?.stop()
+    if(after)await after()
+    show('Test live fermato: stato precedente ripristinato')
+  })
+}
+for(const type of ['pointerdown','click','keydown','input'])window.addEventListener(type,interruptLiveTest,{capture:true})
 bindPatchDrag(app,(id,index)=>{if(actions['patch-move'])safe(()=>actions['patch-move'](id+'/'+index))})
 app.addEventListener('submit',ev=>{
   const form=ev.target

@@ -184,6 +184,9 @@ Mentre trasmetti restano bloccati per sicurezza solo patch, profili usati dal pa
 | Sicurezza | Limiti del fumo (durata e pausa), strobo manuale e relativo limite, password di accesso |
 | Dispositivi | Chi è collegato (tipo di dispositivo, IP, ultimo uso), nome di ogni dispositivo, pulsanti **Disconnetti** e **Disconnetti tutti gli altri**, durata delle sessioni senza uso (1, 3, 7, 14 o 30 giorni, predefinito 7). Un dispositivo collegato non viene mai disconnesso per inattività. |
 | Aggiornamenti | Solo sul Raspberry: nuove versioni da GitHub con changelog |
+| Sviluppatore | Interruttore della **modalità sviluppatore** (vale solo per il dispositivo in uso), ultimo report del Test live e diagnostica: versione, uptime, RAM e event loop del controller, stato di Art-Net e nodi, refresh misurato, latenza WebSocket, CPU, temperatura, interfacce di rete con IP e log recenti |
+
+**Test live.** Con la modalità sviluppatore attiva compare **Test live** nella barra in alto. Dopo una conferma apre la Live e la usa come faresti tu: master, BPM e TAP, effetti dimmer, colore e movimento, velocità, colori rapidi, gruppi, pad (Flash compresi), Tutto On, una raffica di tocchi veloci, Ripristina dimmer / colore / movimento e blackout. Il fumo non viene mai usato. Con Art-Net acceso i fari reali si muovono. **FERMA**, Esc o un tocco su qualsiasi comando fermano subito il test (Blackout ferma e oscura). Alla fine, allo stop, se il dispositivo si scollega o se un altro dispositivo prende il controllo, il controller ripristina lo stato di prima. Il report mostra latenza dei comandi e del WebSocket, frame del motore, jitter, frame persi ed errori Art-Net; **Copia report** lo copia in JSON.
 
 ## 14. Backup e aggiornamenti
 

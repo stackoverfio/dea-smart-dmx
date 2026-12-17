@@ -2,6 +2,7 @@ import { liveChangeError, liveShows } from './live-lock.mjs'
 import http from 'node:http'
 import https from 'node:https'
 import { Worker } from 'node:worker_threads'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { execFile } from 'node:child_process'
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { resolve, dirname, extname, sep } from 'node:path'
@@ -35,7 +36,24 @@ if(Boolean(process.env.DMX_TLS_CERT)!==Boolean(process.env.DMX_TLS_KEY)) throw n
 const storage=openStorage(resolve(data,'controller.sqlite'))
 let {config,revision}=storage.load()
 updatePatchDefaults(config)
-const log=(event,extras={})=>console.log(JSON.stringify({time:new Date().toISOString(),event,...extras}))
+// Ultimi eventi del journal, per la sezione Sviluppatore delle impostazioni.
+const recentLogs=[]
+const remember=entry=>{recentLogs.push(entry);if(recentLogs.length>150)recentLogs.shift()}
+const log=(event,extras={})=>{
+  const entry={time:new Date().toISOString(),event,...extras}
+  console.log(JSON.stringify(entry))
+  remember(entry)
+}
+// Il campionamento ogni 20 ms entra nella misura: si sottrae per avere il solo ritardo.
+const LOOP_RESOLUTION_MS=20
+const loopDelay=monitorEventLoopDelay({resolution:LOOP_RESOLUTION_MS})
+loopDelay.enable()
+function eventLoopStats(){
+  const ms=value=>Number.isFinite(value)?Math.max(0,Math.round((value/1e6-LOOP_RESOLUTION_MS)*100)/100):null
+  const stats={mean:ms(loopDelay.mean),p99:ms(loopDelay.percentile(99)),max:ms(loopDelay.max)}
+  loopDelay.reset()
+  return stats
+}
 const sessions=new SessionStore(storage), clients=new Map(), pending=new Map(), limits=new Map(), clientLogs=new Map()
 const currentPasswordHash=()=>storage.password()?.hash??null
 let knownPasswordHash=currentPasswordHash()
@@ -228,6 +246,8 @@ worker.on('message',m=>{
       const wire=JSON.stringify({type:'dmxFrames',value:dmxFrames()})
       for(const client of monitors)client.socket.send(wire,true)
     }
+  } else if(m.type==='log'){
+    if(m.entry&&typeof m.entry==='object')remember(m.entry)
   } else if(m.type==='recoveryState'){
     try{saveRecovery(m.state,m.revision)}catch(error){log('recovery_write_error',{message:error.message})}
   } else if(m.type==='fault'){
@@ -476,6 +496,13 @@ async function handle(req,res) {
       const project=guidedPatch(config,input.items,input.calibrations,true)
       const profiles=config.fixtures.filter(p=>project.patch.some(f=>f.profile===p.id)).map(({id,demo,modes})=>({id,demo,modes}))
       json(res,200,await dispatch({type:'wizardTest',action:input.action,project,profiles,point:input.point},input.client));return
+    }
+    if(path==='/api/dev/diagnostics' && method==='GET'){
+      const memory=process.memoryUsage()
+      json(res,200,{version:installedVersion,node:process.version,pid:process.pid,uptime:Math.round(process.uptime()),
+        memory:{rss:memory.rss,heapUsed:memory.heapUsed,heapTotal:memory.heapTotal},eventLoop:eventLoopStats(),
+        clients:clients.size,sessions:sessions.size,desk,logs:recentLogs.slice(-100)})
+      return
     }
     if(path==='/api/status' && method==='GET'){
       json(res,200,latest&&new URL(req.url,'http://local').searchParams.get('frames')!=='0'?
