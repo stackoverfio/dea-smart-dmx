@@ -104,6 +104,7 @@ if [[ "$network" == yes ]]; then
   data=/var/lib/smart-dmx
   if [[ "$service_env" =~ (^|[[:space:]])DMX_DATA=([^[:space:]]+)($|[[:space:]]) ]]; then data="${BASH_REMATCH[2]}"; fi
   bash "$project/deploy/network-wizard.sh" "$node_bin" "$scheme" "$bind_address" "$port" "$data" "$listen_address"
+  echo 'Secondo hotspot USB a 5 GHz opzionale. Dalla console locale esegui sudo smart-dmx-wifi --check e poi sudo smart-dmx-wifi.'
 elif [[ "$network" == updates ]]; then
   bash "$project/deploy/update-network.sh"
 fi

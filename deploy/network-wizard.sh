@@ -107,7 +107,7 @@ fi
 escape_pass="${pass//\\/\\\\}"
 {
   printf '[connection]\nid=Smart DMX Hotspot\nuuid=%s\ntype=wifi\ninterface-name=%s\nautoconnect=false\nautoconnect-priority=999\n' "$wifi_id" "$wifi"
-  printf '[wifi]\nmode=ap\npowersave=2\nssid=%s\n[wifi-security]\nkey-mgmt=wpa-psk\nproto=rsn;\npsk=%s\n' "$ssid" "$escape_pass"
+  printf '[wifi]\nmode=ap\npowersave=2\nssid=%s\n[wifi-security]\nkey-mgmt=wpa-psk\nproto=rsn;\npairwise=ccmp;\ngroup=ccmp;\nwps-method=1\npsk=%s\n' "$ssid" "$escape_pass"
   printf '[ipv4]\nmethod=shared\naddress1=%s\nnever-default=true\n[ipv6]\nmethod=disabled\n' "$hotspot"
 } > "$wifi_file"
 unset pass escape_pass

@@ -35,7 +35,7 @@ data=/var/lib/smart-dmx
 old_env="$(systemctl show --property=Environment --value smart-dmx.service 2>/dev/null || true)"
 if [[ "$old_env" =~ (^|[[:space:]])DMX_DATA=(/[^[:space:]]+) ]]; then data="${BASH_REMATCH[2]}"; fi
 transaction="$(mktemp -d)"
-files=(/usr/local/sbin/smart-dmx-aggiorna /usr/local/sbin/smart-dmx-annuncia-djlink
+files=(/usr/local/sbin/smart-dmx-wifi /usr/local/sbin/smart-dmx-aggiorna /usr/local/sbin/smart-dmx-annuncia-djlink
   /usr/local/bin/smart-dmx-midi-xz /usr/local/sbin/smart-dmx-prepara-djlink
   /etc/systemd/system/smart-dmx.service /etc/systemd/system/smart-dmx-ota.service
   /etc/systemd/system/smart-dmx-ota.path /etc/systemd/system/smart-dmx-djlink.socket
@@ -115,6 +115,7 @@ rm -rf -- "$previous"
 swapped=yes
 if [[ -d "$app" ]]; then mv -- "$app" "$previous"; fi
 mv -- "$stage" "$app"
+install -m 755 "$src/deploy/dual-wifi.py" /usr/local/sbin/smart-dmx-wifi
 install -m 755 "$src/deploy/maintenance-update.sh" /usr/local/sbin/smart-dmx-aggiorna
 # La prova attiva Pro DJ Link è sospesa: rimuove il comando installato dalle versioni precedenti.
 rm -f -- /usr/local/sbin/smart-dmx-annuncia-djlink
