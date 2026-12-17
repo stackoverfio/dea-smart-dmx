@@ -188,3 +188,7 @@ button.brand:focus-visible,button.top-brand:focus-visible{outline:2px solid var(
 .sidebar-artnet-label{grid-area:label;line-height:1.1}
 .sidebar-artnet strong{grid-area:state;line-height:1.2}
 .sidebar-collapsed .sidebar-artnet{grid-template-areas:'icon' 'state';grid-template-columns:1fr}
+/* Più aria tra i gruppi della navigazione (Live, Prepara, Preferenze). */
+.sidebar .nav-group:not(:first-child){margin-top:26px}
+.sidebar-collapsed .sidebar .nav-group:not(:first-child){margin-top:12px;margin-bottom:12px}
+.sidebar-divider{display:none}

@@ -25,15 +25,15 @@ import { createLiveTest, devModeEnabled, setDevMode } from './live-test.mjs'
 addEventListener('error',event=>report('error',(event.error?.stack??event.message)+' @ '+event.filename+':'+event.lineno))
 addEventListener('unhandledrejection',event=>report('rejection',event.reason?.stack??event.reason))
 
-// Navigazione in due modalità: Suona (si usa dal vivo) e Prepara (si costruisce lo show), più Sistema.
+// Navigazione in due modalità: Live (si usa dal vivo) e Prepara (si costruisce lo show), più Preferenze.
 // Il titolo del gruppo compare prima della sua prima voce.
 const navigation=[
-  ['live2','Live','grid','Suona'],['livesim','LiveSim','beam','Suona'],
+  ['live2','Live','grid','Live'],['livesim','LiveSim','beam','Live'],
   ['shows','Show','shows','Prepara'],['patch','Patch','patch','Prepara'],['calibration','Calibrazione','target','Prepara'],
   ['stage','Stage','stage','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
-  ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
+  ['settings','Impostazioni','settings','Preferenze'],['simulator','Monitor DMX','sim','Preferenze'],['pi','Raspberry Pi','activity','Preferenze']
 ]
-const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Suona'?'play':'prepare'
+const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Live'?'play':'prepare'
 // Smart Show nascosto per ora (decisione del 17/12): la vista resta nel codice ma non ha più una rotta.
 const views={live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,
   presets:presetView,settings:settingsView,simulator:simulatorView,pi:hostView}
@@ -342,7 +342,7 @@ function render() {
       const newTab=route==='livesim'&&!current
       const attrs=current?' class="current" aria-current="page"':newTab?' target="_blank" rel="noopener" title="Apri LiveSim in una nuova scheda"':''
       const heading=group&&group!==navigation[index-1]?.[3]?'<p class="nav-group">'+group+'</p>':''
-      const kind=group==='Suona'?'':' class="nav-prep"'
+      const kind=group==='Live'?'':' class="nav-prep"'
       return heading+'<a href="#'+route+'" aria-label="'+e(label)+'"'+(current?attrs.replace('class="current"','class="current'+(kind?' nav-prep':'')+'"'):attrs+kind)+'>'+icon(ico)+'<span>'+label+'</span>'+
         (newTab?'<i class="nav-new-tab">'+icon('external',12)+'</i>':'')+'</a>'
     }).join('')+'<button type="button" class="nav-more" data-act="nav-more" aria-expanded="'+Boolean(s.navMore)+'">'+icon('menu',18)+'<span>'+(s.navMore?'Chiudi':'Prepara')+'</span></button>'+

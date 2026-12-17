@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Sidebar: i gruppi si chiamano Live, Prepara e Preferenze (prima Suona e Sistema), con più spazio tra un gruppo e l’altro; tolta la doppia linea sotto il tasto DMX.
+
 ## 0.5.0-beta.4
 
 Beta: versione di collaudo, pubblicata come pre-release.
