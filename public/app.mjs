@@ -1,7 +1,7 @@
 import { bindPatchDrag } from './patch-drag.mjs'
 import { ask } from './dialog.mjs'
 import { $, $$, icon, escape as e, button, field, getProject, getMode, readField, sortedUnique } from './ui.mjs'
-import { liveView, scopedLayer, updateLive, getGroupColorDraft } from './live.mjs'
+import { scopedLayer, updateLive, getGroupColorDraft } from './live.mjs'
 import { effectColorSlots, paletteEffects, replacePalette } from './color-palette.mjs'
 import { liveV2View, updateLiveV2, padEntryKeys, padReady, padShortcutLabel } from './live-v2.mjs'
 import { beamPreviewView, updateBeamPreview } from './beam-preview.mjs'
@@ -28,20 +28,20 @@ addEventListener('unhandledrejection',event=>report('rejection',event.reason?.st
 // Navigazione in due modalità: Suona (si usa dal vivo) e Prepara (si costruisce lo show), più Sistema.
 // Il titolo del gruppo compare prima della sua prima voce.
 const navigation=[
-  ['live2','Live','grid','Suona'],['live','Manuale','live','Suona'],['livesim','LiveSim','beam','Suona'],
+  ['live2','Live','grid','Suona'],['livesim','LiveSim','beam','Suona'],
   ['shows','Show','shows','Prepara'],['patch','Patch','patch','Prepara'],['calibration','Calibrazione','target','Prepara'],
   ['stage','Stage','stage','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
   ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
 ]
 const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Suona'?'play':'prepare'
 // Smart Show nascosto per ora (decisione del 17/12): la vista resta nel codice ma non ha più una rotta.
-const views={live:liveView,live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,
+const views={live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,
   presets:presetView,settings:settingsView,simulator:simulatorView,pi:hostView}
 const brandName='DEA SMART DMX'
 const brandMark='<img class="brand-mark" src="/icon.svg" width="40" height="40" alt="">'
 const brandContent=brandMark+'<div class="brand-name"><strong>DEA</strong><span>SMART DMX</span></div>'
 const app=$('#app')
-const s={page:'live',groups:['all'],online:false,connected:false,config:null,revision:0,client:null,desk:{view:'live',revision:-1},liveShows:/** @type {string[]} */([])}
+const s={page:'live2',groups:['all'],online:false,connected:false,config:null,revision:0,client:null,desk:{view:'live2',revision:-1},liveShows:/** @type {string[]} */([])}
 s.sidebarCollapsed=matchMedia('(max-width:690px)').matches
 try {
   const saved=localStorage.getItem('smart-dmx-sidebar')
@@ -96,10 +96,11 @@ async function removeWithUndo(message,key,id) {
     render();show('Ripristinato')
   })
 }
-const isLiveView=()=>s.page==='live'||s.page==='live2'
+// La vista Manuale non c'è più: la Live è l'unica vista di controllo.
+const isLiveView=()=>s.page==='live2'
 const deskLocked=()=>isLiveView()&&s.page!==s.desk.view
 const monitorOnly=()=>deskLocked()||s.page==='livesim'
-const deskName=view=>view==='live2'?'Live':'Manuale'
+const deskName=(/** @type {string} */ _view)=>'Live'
 const commandContext=()=>({client:s.client,view:isLiveView()?s.page:s.desk.view,deskRevision:s.desk.revision})
 /** @type {ReturnType<typeof createLiveTest>|null} */
 let liveTest=null
@@ -189,6 +190,7 @@ function controllerMessage(type,value){
       }
       serverVersion=value.version
     }
+    s.localScreen=value.local===true
     s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
     s.pioneerMidi=value.pioneerMidi
     connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
@@ -250,7 +252,7 @@ function controllerMessage(type,value){
     if(lastFingerprint && fingerprint!==lastFingerprint){
       clearTimeout(renderTimer)
       renderTimer=setTimeout(()=>{
-        if(!drag&&!hold&&!padPresses.size&&!swatchPress&&!colorEditor&&!s.padEdit&&rangePointer==null&&!$(':focus-visible:is(input,select,textarea)')&&!$('details[open]:not(#show-menu)')&&['live','live2','smart','shows'].includes(s.page))render()
+        if(!drag&&!hold&&!padPresses.size&&!swatchPress&&!colorEditor&&!s.padEdit&&rangePointer==null&&!$(':focus-visible:is(input,select,textarea)')&&!$('details[open]:not(#show-menu)')&&['live2','shows'].includes(s.page))render()
       },160)
     }
     lastFingerprint=fingerprint
@@ -273,6 +275,7 @@ function route() {
   colorEditor?.close()
   $('#show-menu')?.removeAttribute('open')
   const hash=location.hash.slice(1)
+  // #live (la vecchia Manuale) e qualunque indirizzo sconosciuto aprono la Live.
   s.page=hash==='preview'?'livesim':Object.hasOwn(views,hash)?hash:'live2'
   s.navMore=false
   if(s.page!=='simulator')s.dmxFrames=null
@@ -293,9 +296,9 @@ function header() {
   const inert=monitorOnly()?' inert':''
   const menuLabel=s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione'
   return '<header class="topbar'+(live?' live-topbar':'')+'"><div class="top-start">'+
-    '<button type="button" class="sidebar-toggle" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
-    '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+icon('sidebar',20)+'</button>'+
-    '<a class="top-brand" href="#live2" aria-label="'+brandName+'">'+brandMark+'</a>'+
+    // Il logo apre e chiude la navigazione (sul telefono il logo sta nella barra in alto).
+    '<button type="button" class="top-brand" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
+    '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+brandMark+'</button>'+
     '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div>'+
       '</div>'+
     hostWidget()+'</div>'+
@@ -332,7 +335,8 @@ function render() {
   const current=$('.workspace')?.scrollTop??0
   const menuOpen=$('#show-menu')?.hasAttribute('open')??false
   app.innerHTML='<div class="shell'+(s.sidebarCollapsed?' sidebar-collapsed':'')+(s.navMore?' nav-more-open':'')+'" data-mode="'+navMode(s.page)+'"><aside id="app-navigation" class="sidebar">'+
-    '<a class="brand" href="#live2" aria-label="'+brandName+'">'+brandContent+'</a><nav aria-label="Navigazione">'+
+    '<button type="button" class="brand" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
+    '" aria-label="'+(s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione')+'" title="Apri o chiudi la navigazione">'+brandContent+'</button><nav aria-label="Navigazione">'+
     navigation.map(([route,label,ico,group],index)=>{
       const current=s.page===route
       const newTab=route==='livesim'&&!current
@@ -342,15 +346,17 @@ function render() {
       return heading+'<a href="#'+route+'" aria-label="'+e(label)+'"'+(current?attrs.replace('class="current"','class="current'+(kind?' nav-prep':'')+'"'):attrs+kind)+'>'+icon(ico)+'<span>'+label+'</span>'+
         (newTab?'<i class="nav-new-tab">'+icon('external',12)+'</i>':'')+'</a>'
     }).join('')+'<button type="button" class="nav-more" data-act="nav-more" aria-expanded="'+Boolean(s.navMore)+'">'+icon('menu',18)+'<span>'+(s.navMore?'Chiudi':'Prepara')+'</span></button>'+
-    '</nav><div class="sidebar-footer">'+showMenu(s,menuOpen)+
-    // DMX: stesso interruttore Art-Net di prima. Sotto, riavvio e spegnimento del Pi con conferma.
+    '</nav><div class="sidebar-footer">'+
+    // DMX in alto e separato: verde acceso, rosso spento. Sotto, show e comandi del Pi.
     '<button type="button" class="sidebar-artnet" data-act="artnet-toggle" role="switch"'+
-    ' aria-label="Uscita DMX (Art-Net)" aria-checked="false" disabled>'+icon('network',19)+
+    ' aria-label="Uscita DMX (Art-Net)" aria-checked="false" disabled>'+icon('network',24)+
     '<span class="sidebar-artnet-label">DMX</span><strong id="artnet-switch-state">Spento</strong></button>'+
+    '<div class="sidebar-divider" role="presentation"></div>'+showMenu(s,menuOpen)+
     '<div class="sidebar-power" role="group" aria-label="Raspberry Pi">'+
     '<button type="button" class="ghost" data-act="pi-power" data-value="reboot" disabled title="Riavvia il Raspberry Pi" aria-label="Riavvia il Raspberry Pi">'+icon('reboot',17)+'<span>Riavvia</span></button>'+
     '<button type="button" class="ghost sidebar-poweroff" data-act="pi-power" data-value="poweroff" disabled title="Spegni il Raspberry Pi" aria-label="Spegni il Raspberry Pi">'+icon('power',17)+'<span>Spegni</span></button>'+
-    '</div></div></aside>'+
+    '</div>'+(s.localScreen?'<button type="button" class="ghost sidebar-terminal" data-act="pi-terminal" title="Passa al terminale del Raspberry Pi" aria-label="Vai al terminale">'+
+      icon('terminal',17)+'<span>Terminale</span></button>':'')+'</div></aside>'+
     '<div class="main">'+header()+'<div class="workspace">'+(deskLocked()?deskGate():views[s.page](s))+'</div></div></div>'
   $('.workspace').scrollTop=current
   updateHostView(s)
@@ -692,10 +698,12 @@ const actions={
     try {localStorage.setItem('smart-dmx-sidebar',s.sidebarCollapsed?'closed':'open')}catch{}
     $('.shell').classList.toggle('sidebar-collapsed',s.sidebarCollapsed)
     if(s.sidebarCollapsed)$('#show-menu')?.removeAttribute('open')
-    const toggle=$('[data-act=sidebar-toggle]'), label=s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione'
-    toggle.setAttribute('aria-expanded',String(!s.sidebarCollapsed))
-    toggle.setAttribute('aria-label',label)
-    toggle.setAttribute('title',label)
+    const label=s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione'
+    for(const toggle of document.querySelectorAll('[data-act=sidebar-toggle]')){
+      toggle.setAttribute('aria-expanded',String(!s.sidebarCollapsed))
+      toggle.setAttribute('aria-label',label)
+      toggle.setAttribute('title',label)
+    }
   },
   tap:()=>command({type:'tap'}),
   beat:()=>command({type:'beat',value:s.page==='settings'?s.phase??0:0}),

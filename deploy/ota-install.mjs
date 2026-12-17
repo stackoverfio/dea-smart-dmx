@@ -2,7 +2,7 @@ import { mkdtemp, open, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
-import { installedVersion, latestRelease, requestName, resultPath, updateNetworkReady, uploadName } from '../server/ota.mjs'
+import { installedVersion, latestRelease, releaseByTag, requestName, resultPath, updateNetworkReady, uploadName } from '../server/ota.mjs'
 import { inspectInstaller, INSTALLER_MAX_BYTES, sha256 } from '../server/installer-package.mjs'
 import { compareVersions, validVersion } from '../server/version.mjs'
 
@@ -72,7 +72,9 @@ try{
     if(input.source!==undefined||![undefined,'stable','beta'].includes(input.channel))throw new Error('Richiesta OTA non valida')
     await report('installing')
     if(!await updateNetworkReady())throw new Error('La connessione Internet su sdmx-update non è più disponibile')
-    const release=await latestRelease(input.channel??'stable')
+    // pick: versione scelta dall'elenco (anche precedente), riletta da GitHub con il suo SHA-256.
+    if(input.pick!==undefined&&input.pick!==true)throw new Error('Richiesta OTA non valida')
+    const release=input.pick?await releaseByTag(input.channel??'stable',tag):await latestRelease(input.channel??'stable')
     if(release?.tag!==tag)throw new Error('La release è cambiata. Verifica gli aggiornamenti dall’app.')
     await install([release.url,release.sha256])
   }

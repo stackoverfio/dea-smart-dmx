@@ -83,6 +83,14 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
       if(detail)detail.textContent='Attendi una decina di secondi che il LED verde del Pi smetta di lampeggiare, poi puoi togliere l’alimentazione. '+
         'Quando lo riaccendi l’app si ricollega da sola.'
       if(meta)meta.textContent='Spento da '+since
+    }else if(state.localScreen){
+      // Sullo schermo del Pi non c'è rete da controllare: se manca il collegamento è il controller che si sta riavviando.
+      const updating=state.updates?.job?.state==='pending'
+      if(title)title.textContent=updating?'Aggiornamento in corso':'Controller in avvio'
+      if(detail)detail.textContent=updating?'Il Raspberry Pi installa la nuova versione: l’interfaccia si riapre da sola quando è pronta.':
+        'Il programma Smart DMX su questo Raspberry Pi si sta riavviando. L’interfaccia si ricollega da sola appena il motore è pronto. '+
+        'Se resta qui per più di un paio di minuti, riavvia il Pi.'
+      if(meta)meta.textContent='In attesa del motore da '+since+(reconnects?' · tentativo '+reconnects:'')
     }else{
       if(title)title.textContent=state.connected?'Connessione persa':'Connessione al controller'
       if(state.connected)connectionLost=true

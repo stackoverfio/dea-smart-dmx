@@ -399,4 +399,6 @@ if(workerData.recovered){
     reportFault(error,next)
   }
 }
+// La vista Manuale non c'è più: il controllo è sempre sulla Live, anche ripartendo da uno stato salvato con la vecchia vista.
+engine.liveV2=true
 tick()

@@ -117,7 +117,8 @@ async function body(req,maxBytes=4*1024*1024) {
 let lastStatus=performance.now(), latest=null, live=false, shutting=false, serial=0, modeChange=false
 let latestFrames=new Map()
 const dmxFrames=()=>Object.fromEntries([...latestFrames].map(([universe,slots])=>[universe,Array.from(slots)]))
-let desk={view:'live',revision:0}
+// Una sola vista di controllo: la Live. Il desk resta per compatibilità con i client già aperti.
+let desk={view:'live2',revision:0}
 const installedPi=process.platform==='linux'&&data==='/var/lib/smart-dmx'
 const powerDirectory='/run/smart-dmx-power'
 const bootId=installedPi?await readFile('/proc/sys/kernel/random/boot_id','utf8').then(value=>value.trim()).catch(()=>null):null
@@ -126,7 +127,6 @@ let recovered=null, powerPending=false
 if(recoveryEnabled){
   try{
     recovered=recoveryForBoot(JSON.parse(String(storage.setting('recoveryState')??'null')),bootId,revision,config.active)
-    if(recovered?.view==='live2')desk.view='live2'
   }catch(error){log('recovery_read_error',{message:error.message})}
 }
 const hostControls=()=>({power:installedPi&&process.env.RUNTIME_DIRECTORY===powerDirectory,
@@ -148,6 +148,8 @@ const push=(type,value)=>{
 // Schermo locale (kiosk): accesso senza password solo da 127.0.0.1 e con il token che legge l'utente del kiosk.
 // Il file del token esiste solo se il kiosk è attivato; senza file la pagina rimanda al login normale.
 const KIOSK_NAME='Schermo locale'
+// Vero solo per la sessione dello schermo collegato al Pi: decide overlay e comandi che hanno senso lì.
+const localScreen=(id,req)=>{const s=sessions.items.get(id);return Boolean(s&&s.name===KIOSK_NAME&&s.passwordHash===null&&loopback(req.socket.remoteAddress))}
 const loopback=ip=>/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(String(ip??''))
 async function kioskToken(){
   const file=process.env.DMX_KIOSK_TOKEN
@@ -390,6 +392,16 @@ async function handle(req,res) {
       await dispatch({type:'cancelRecovery'})
       json(res,200,{ok:true});return
     }
+    if(path==='/api/host/terminal' && method==='POST'){
+      // Solo dallo schermo del Pi: porta il monitor sul terminale (tty2), l'interfaccia resta aperta su tty7.
+      requireThat(localScreen(session,req),'Il terminale si apre solo dallo schermo collegato al Raspberry Pi')
+      requireThat(hostControls().power,'Disponibile dall’installazione Raspberry Pi')
+      await new Promise((resolve,reject)=>execFile('/usr/bin/systemctl',['is-active','--quiet','smart-dmx-terminal.path'],{timeout:1500},
+        error=>error?reject(new Error('Servizio del terminale non attivo: reinstalla la versione sul Pi')):resolve(undefined)))
+      await writeFile(resolve(powerDirectory,'terminal'),'',{mode:0o600}).catch(error=>{if(error.code!=='EEXIST')throw error})
+      log('host_terminal')
+      json(res,202,{ok:true});return
+    }
     if(path==='/api/host/power' && method==='POST'){
       const {action,confirm}=await body(req,1024)
       requireThat(hostControls().power,'Comandi di alimentazione disponibili dall’installazione Raspberry Pi')
@@ -445,7 +457,7 @@ async function handle(req,res) {
       json(res,200,ota.status());return
     }
     if(path==='/api/updates' && method==='POST'){
-      const {tag,sha256}=await body(req,4096)
+      const {tag,sha256,older}=await body(req,4096)
       requireThat(!powerPending&&!otaStarting&&ota.job?.state!=='pending','Aggiornamento, spegnimento o riavvio già in corso')
       requireThat(!modeChange&&!live,'Spegni Art-Net prima di aggiornare')
       otaStarting=true
@@ -453,7 +465,7 @@ async function handle(req,res) {
         await dispatch({type:'prepareUpdate'})
         updateLockHeld=true
         if(typeof sha256==='string')await ota.scheduleUpload(sha256)
-        else await ota.schedule(tag)
+        else await ota.schedule(tag,{older:older===true})
         pushUpdates()
         json(res,202,ota.status())
       }catch(error){
@@ -513,7 +525,7 @@ async function handle(req,res) {
       const input=await body(req,4096)
       requireThat(!powerPending,'Spegnimento o riavvio in corso')
       requireThat(clients.get(input.client)?.session===session,'Connessione del client non valida')
-      requireThat(input.view==='live'||input.view==='live2','Vista Live non valida')
+      requireThat(input.view==='live2','La vista Manuale non c’è più: ricarica l’app')
       requireThat(!modeChange,'Attendere il cambio della modalità')
       if(input.view!==desk.view){
         if(input.revision!==desk.revision){json(res,409,{error:'La vista di controllo è già cambiata'});return}
@@ -583,9 +595,8 @@ async function handle(req,res) {
       requireThat(!['wizardTest','prepareUpdate','releaseUpdate','hostRecovery','cancelRecovery','preparePower','releasePower'].includes(input.command?.type),'Comando riservato')
       const client=clients.get(input.client)
       requireThat(!input.client || client?.session===session,'Connessione del client non valida')
-      const view=input.view??'live'
-      const deskMatches=view===desk.view && (input.deskRevision===desk.revision ||
-        input.deskRevision===undefined && view==='live')
+      const view=input.view??'live2'
+      const deskMatches=view===desk.view && (input.deskRevision===desk.revision || input.deskRevision===undefined)
       if(!deskMatches || (['livePad','cancelLivePad','releaseLayer','releaseManual'].includes(input.command?.type) && (view!=='live2'||!client))){
         json(res,409,{error:'Comando rifiutato. Il controllo è su '+(desk.view==='live2'?'Live':'Manuale')+'.'});return
       }
@@ -650,7 +661,7 @@ server.on('upgrade',(req,socket,head)=>{
   if(!ws){log('ws_refused',{reason:'handshake',ip:req.socket.remoteAddress});return}
   client.socket=ws
   clients.set(id,client)
-  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,...snapshot(),status:latest,host:hostMonitor.reading,
+  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,local:localScreen(session,req),...snapshot(),status:latest,host:hostMonitor.reading,
     pioneerMidi:midi.snapshot(),updates:ota.status()}})
   ws.send(hello)
   log('ws_open',{ip:req.socket.remoteAddress,session:session.slice(0,8),clients:clients.size,hello:Buffer.byteLength(hello),

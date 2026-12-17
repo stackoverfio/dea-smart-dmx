@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { newerVersion, OtaController, parseRelease, pickRelease, readChannel } from '../server/ota.mjs'
+import { listReleases, newerVersion, OtaController, parseRelease, pickRelease, readChannel } from '../server/ota.mjs'
 import { compareVersions, isPrerelease, validVersion } from '../server/version.mjs'
 
 test('OTA compares versions with semver precedence, betas included',()=>{
@@ -106,5 +106,27 @@ test('OTA keeps the result visible after the controller restarts, including rece
     const later=new OtaController(dir,true,file)
     await later.syncJob(Date.now()+3600001)
     assert.equal(later.job,null)
+  }finally{await rm(dir,{recursive:true,force:true})}
+})
+
+test('OTA: elenco delle versioni anche precedenti, con conferma per tornare indietro',async()=>{
+  const repo='owner/project', sha256='c'.repeat(64), name='Installa-Smart-DMX-Raspberry.sh'
+  const release=(tag,prerelease=false,ok=true)=>({tag_name:tag,prerelease,body:'',assets:[{name,state:'uploaded',
+    digest:ok?'sha256:'+sha256:'sha256:x',browser_download_url:'https://github.com/'+repo+'/releases/download/'+tag+'/'+name}]})
+  const list=[release('v0.4.0'),release('v0.5.0-beta.1',true),release('v0.3.0'),release('v0.4.1',false,false),release('v0.5.0')]
+  const stable=listReleases(list,'0.4.0',repo,'stable')
+  assert.deepEqual(stable.map(r=>[r.tag,r.older]),[['v0.5.0',false],['v0.3.0',true]],'installata e senza digest escluse, la più recente prima')
+  assert.deepEqual(listReleases(list,'0.4.0',repo,'beta').map(r=>r.tag),['v0.5.0','v0.5.0-beta.1','v0.3.0'])
+  const dir=await mkdtemp(join(tmpdir(),'sdmx-ota-pick-'))
+  try{
+    const ota=new OtaController(dir,true,join(dir,'result.json'))
+    ota.state='current'
+    ota.releases=stable
+    await assert.rejects(ota.schedule('v0.9.9'),/non è più disponibile/)
+    await assert.rejects(ota.schedule('v0.3.0'),/precedente/)
+    await ota.schedule('v0.3.0',{older:true})
+    const request=JSON.parse(await readFile(join(dir,'ota-request.json'),'utf8'))
+    assert.deepEqual([request.tag,request.pick,request.channel],['v0.3.0',true,'stable'])
+    assert.ok(JSON.stringify(request).length<=512,'la richiesta resta sotto il limite dell’installatore')
   }finally{await rm(dir,{recursive:true,force:true})}
 })

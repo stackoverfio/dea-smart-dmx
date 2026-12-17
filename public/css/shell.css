@@ -43,13 +43,16 @@
 .show-menu-active svg{flex:none}
 .show-menu-panel a{border-top:1px solid var(--line-2);font-weight:600}
 .show-menu-panel small{padding:3px 8px}
-.sidebar-artnet{min-height:44px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
-  justify-items:start;gap:6px;padding:6px 8px;color:var(--tx-2);background:var(--line-1);border-color:var(--line-2);text-align:left}
-.sidebar-artnet svg{color:var(--tx-2)}
-.sidebar-artnet-label{font-size:12px}
-.sidebar-artnet strong{font-size:11px}
-.sidebar-artnet.is-on{background:var(--bg-4);border-color:var(--run-line);color:var(--run-text)}
+.sidebar-artnet{min-height:56px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  justify-items:start;gap:8px;padding:8px 10px;text-align:left;font-weight:700;
+  color:var(--danger-text);background:var(--danger-soft);border:1px solid var(--danger-line)}
+.sidebar-artnet svg{color:var(--danger-text)}
+.sidebar-artnet-label{font-size:15px;letter-spacing:.04em}
+.sidebar-artnet strong{font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.sidebar-artnet.is-on{background:var(--run-soft);border-color:var(--run-line);color:var(--run-text)}
 .sidebar-artnet.is-on svg{color:var(--run)}
+.sidebar-artnet:disabled{opacity:.55}
+.sidebar-divider{grid-column:1/-1;height:1px;background:var(--line-2);margin:4px 0}
 .led{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--run);flex:none}
 .led.lost{background:var(--danger-text)}
 .main{min-height:0;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr)}
@@ -170,3 +173,18 @@
 .sidebar-collapsed .sidebar-power{grid-template-columns:1fr}
 .sidebar-collapsed .sidebar-power span{display:none}
 @media(max-width:1150px){.sidebar-power span{display:none}}
+/* Il logo è il tasto che apre e chiude la navigazione. */
+button.brand,button.top-brand{background:none;border:0;padding:4px;min-height:44px;color:inherit;cursor:pointer;border-radius:var(--r-control);text-align:left}
+button.brand:focus-visible,button.top-brand:focus-visible{outline:2px solid var(--sel-line);outline-offset:2px}
+@media(hover:hover){button.brand:hover,button.top-brand:hover{background:var(--bg-2)}}
+/* Solo sullo schermo del Pi: passa al terminale (tty2). */
+.sidebar-terminal{width:100%;min-height:40px;margin-top:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px}
+.sidebar-terminal svg{color:var(--tx-2)}
+.sidebar-collapsed .sidebar-terminal span{display:none}
+@media(max-width:1150px){.sidebar-terminal span{display:none}}
+/* DMX: icona a sinistra, nome e stato uno sopra l'altro, così non si sovrappongono nella sidebar stretta. */
+.sidebar-artnet{grid-template-columns:auto minmax(0,1fr);grid-template-areas:'icon label' 'icon state';row-gap:0}
+.sidebar-artnet svg{grid-area:icon}
+.sidebar-artnet-label{grid-area:label;line-height:1.1}
+.sidebar-artnet strong{grid-area:state;line-height:1.2}
+.sidebar-collapsed .sidebar-artnet{grid-template-areas:'icon' 'state';grid-template-columns:1fr}

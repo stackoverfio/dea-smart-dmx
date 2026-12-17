@@ -71,7 +71,7 @@ function padsView(s) {
     const included=padLayers.filter(([key])=>keys.has(key)).map(([,label])=>label).join(', ')
     const hint=pad?(ready?included:'Da configurare'):'Configura'
     const groupIds=[...new Set(pad?.entries.map(item=>item.group)??[])]
-    const groupMarks=ready?'<span class="v2-pad-groups" title="'+escape(groupNames.join(' · '))+'">'+groupIds.map(id=>icon(groupIcon(s,id),14)).join('')+'</span>':''
+    const groupMarks=ready?'<span class="v2-pad-groups" title="'+escape(groupNames.join(' · '))+'">'+groupIds.map(id=>icon(groupIcon(s,id),22)).join('')+'</span>':''
     const flash=pad?.mode==='flash'
     const timing=ready?(flash?'Flash':timingOptions.find(([value])=>value===pad.timing)?.[1]):''
     const fade=ready&&!flash?Math.max(0,...pad.entries.map(item=>project.presets.find(preset=>preset.id===item.preset)?.fade??0)):0
@@ -145,9 +145,6 @@ function padSettings(s) {
     '" aria-pressed="'+(i===index)+'">'+escape(groupName(item.group))+(edit.entries[1].preset?' · '+(i+1):'')+'</button>').join('')
   const controls=liveControls({...s,groups:[entry.group]},true)
   return '<section id="v2-controls" class="v2-pad-settings" aria-label="Controlli del pad">'+
-    '<div class="v2-pad-savebar">'+button('v2-pad-save',icon('check',18)+' Salva · <span id="v2-save-name">'+
-      escape(s.padEdit.name.trim()||'Pad '+(s.padEdit.slot+1))+'</span>',{className:'primary'})+
-      button('v2-pad-close','Chiudi',{className:'ghost'})+'</div>'+
     '<div class="panel v2-pad-targets"><div class="v2-section-head"><h2>Controlli del pad</h2></div>'+
     '<p class="empty">Evidenziati i parametri che il pad richiama. Le modifiche valgono dal prossimo richiamo.</p>'+
     '<div class="row wrap" role="group" aria-label="Gruppi del pad">'+assignments+'</div></div>'+
@@ -168,7 +165,11 @@ export function liveV2View(s) {
     '<nav class="v2-jump" aria-label="Sezioni Live">'+sections.map(([id,label])=>button('v2-jump',label,{value:id})).join('')+'</nav>'+
     onAirView(s)+padsView(s)+(s.padEdit?
     // Impostazioni generali sotto i pad, controlli e Salva nella colonna di destra.
-    '<div class="v2-pad-general">'+padEditor(s)+'</div><div class="v2-pad-workspace">'+padSettings(s)+'</div>':
+    '<div class="v2-pad-general">'+padEditor(s)+'</div><div class="v2-pad-workspace">'+padSettings(s)+'</div>'+
+    // Salva sempre visibile: barra fissa in fondo, a tutta larghezza, con il nome del pad.
+    '<div class="v2-pad-savebar">'+button('v2-pad-save',icon('check',18)+' Salva · <span id="v2-save-name">'+
+      escape(s.padEdit.name.trim()||'Pad '+(s.padEdit.slot+1))+'</span>',{className:'primary'})+
+      button('v2-pad-close','Chiudi',{className:'ghost'})+'</div>':
     '<div id="v2-controls"><div class="v2-tabs v2-workspace-tabs" role="group" aria-label="Viste dei controlli">'+
     [['controls','Controlli','settings'],['colors','Colori rapidi','palette'],['combos','Combo A/B','split']].map(([id,label,mark])=>
       '<button type="button" data-act="v2-tab" data-value="'+id+'" aria-pressed="'+(id===tab)+'">'+icon(mark,18)+' '+label+'</button>').join('')+
