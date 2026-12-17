@@ -54,6 +54,11 @@ jobs:
           curl -fLsS --retry 3 "https://nodejs.org/dist/v24.24.0/$archive" -o "dist/$archive"
           python desktop/prepare.py "${{ matrix.target }}"
           DESKTOP_RUNTIME=desktop/runtime node --test test/desktop.test.mjs
+      - name: Manager e tablet simulato su loopback
+        if: runner.os == 'Windows'
+        run: |
+          npx playwright install chromium
+          DESKTOP_RUNTIME=desktop/runtime npm run e2e -- desktop.spec.mjs --project=desktop
       - name: Installer di sviluppo
         run: |
           cd desktop

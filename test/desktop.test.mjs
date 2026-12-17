@@ -37,9 +37,20 @@ test('Desktop offline, accesso monouso, blocco seconda istanza, EOF e riavvio', 
       assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
       assert.equal((await fetch(origin+'/api/status')).status,401)
       const login=await fetch(desktop,{redirect:'manual'})
+      assert.equal(login.headers.get('location'),'/desktop/')
       const cookie=login.headers.get('set-cookie').split(';')[0]
       assert.equal((await fetch(desktop,{redirect:'manual'})).headers.get('set-cookie'),null)
       const headers={cookie,'Content-Type':'application/json'}
+      assert.equal((await fetch(origin+'/desktop/state')).status,403)
+      const request=body=>fetch(origin+'/desktop/state',{method:'POST',headers:{...headers,origin},body:JSON.stringify(body)})
+      const info=await (await fetch(origin+'/desktop/state',{headers})).json()
+      assert.equal(info.url,'')
+      assert.equal(info.profile.port,keySaved?9191:8080)
+      assert.equal((await request({...info.profile,action:'save',port:9191})).status,200)
+      assert.equal((await request({action:'enable'})).status,400)
+      assert.equal((await request({action:'allow'})).status,400)
+      assert.equal((await fetch(origin+'/api/command',{method:'POST',headers,
+        body:JSON.stringify({command:{type:'desktopRoute',action:'allow'}})})).status,400)
       const state=await (await fetch(origin+'/api/status',{headers})).json()
       assert.equal(state.net.mode,'simulation')
       assert.equal(state.blackout,true)
@@ -55,7 +66,9 @@ test('Desktop offline, accesso monouso, blocco seconda istanza, EOF e riavvio', 
     child.stdin.end()
     assert.equal((await ended)[0],0)
   }
+  let keySaved=false
   const first=await start()
+  keySaved=true
   const key=await readFile(join(data,'access-key'),'utf8')
   assert.notEqual((await once(launch(),'exit'))[0],0)
   await stop(first)
