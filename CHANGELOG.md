@@ -2,7 +2,9 @@
 
 ## 0.7.0-beta.1
 
-Prototipo Desktop Windows per simulazione, con WebView2, controller Node privato, SQLite per utente, istanza unica e gestione dall’area di notifica. Il desktop blocca Art-Net, discovery e prova del wizard. Conserva le correzioni 0.6.1-beta.1. Nessuna release pubblicata.
+Desktop Windows con WebView2, controller Node privato, SQLite per utente, istanza unica e gestione dall’area di notifica. Conserva le correzioni 0.6.1-beta.1. Nessuna release pubblicata.
+
+Il Manager separa le interfacce di controllo, uscita Art-Net e ricerca, genera QR e codici monouso offline, mostra latenza e sessioni e consente la disconnessione. Solo la console locale può autorizzare e armare l’uscita unicast. La prova fisica del wizard resta disabilitata. Da verificare con nodo e tablet reali.
 
 ## 0.6.1-beta.1
 

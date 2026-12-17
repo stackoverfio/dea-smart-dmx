@@ -1,6 +1,6 @@
 # DEA SMART DMX
 
-**Desktop Edition 0.7.0-beta.1** · [Installazione Windows, test e roadmap](DESKTOP_ROADMAP.md). Questa build desktop funziona in simulazione locale. Per chiudere il motore usa **Arresta e chiudi** dall’icona accanto all’orologio.
+**Desktop Edition 0.7.0-beta.1** · [Installazione Windows, rete e test](DESKTOP_ROADMAP.md). Il Manager parte in simulazione con accesso LAN spento. Art-Net unicast è sperimentale, da verificare a banco. Per fermare il motore usa **Arresta e chiudi** dall’icona accanto all’orologio.
 
 [![Controlli](https://github.com/stackoverfio/dea-smart-dmx/actions/workflows/ci.yml/badge.svg)](https://github.com/stackoverfio/dea-smart-dmx/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/stackoverfio/dea-smart-dmx)](https://github.com/stackoverfio/dea-smart-dmx/releases/latest)
