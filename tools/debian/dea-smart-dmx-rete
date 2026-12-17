@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+[[ $EUID = 0 ]] || { echo 'Usa sudo dea-smart-dmx-rete'; exit 1; }
+grep -qx 'DMX_HOST=0.0.0.0' /etc/default/dea-smart-dmx || {
+    echo 'Abilita prima la LAN come descritto in DEBIAN.md.'; exit 1;
+}
+app=/usr/lib/dea-smart-dmx
+for tool in nmcli nft dnsmasq; do
+    command -v "$tool" >/dev/null || { echo "Manca $tool. Consulta DEBIAN.md."; exit 1; }
+done
+exec bash "$app/network-wizard.sh" "$app/node" http 127.0.0.1 8080 /var/lib/dea-smart-dmx 0.0.0.0

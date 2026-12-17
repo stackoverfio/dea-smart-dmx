@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ "$1" = install ] && [ -e /etc/systemd/system/smart-dmx.service ]; then
+    echo 'Installazione Smart DMX da script già presente. Usa un sistema separato.' >&2
+    exit 1
+fi

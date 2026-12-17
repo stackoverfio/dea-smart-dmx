@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+[ "$1" = configure ] || exit 0
+if ! getent passwd dea-smart-dmx >/dev/null; then
+    adduser --system --group --home /var/lib/dea-smart-dmx --no-create-home dea-smart-dmx
+fi
+for unit in smart-dmx-djlink.socket dea-smart-dmx.service; do
+    if deb-systemd-helper debian-installed "$unit"; then
+        deb-systemd-helper unmask "$unit"
+    fi
+    if deb-systemd-helper --quiet was-enabled "$unit"; then
+        deb-systemd-helper enable "$unit"
+    else
+        deb-systemd-helper update-state "$unit"
+    fi
+done
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    deb-systemd-invoke start smart-dmx-djlink.socket dea-smart-dmx.service
+fi
+echo 'DEA SMART DMX • http://127.0.0.1:8080'
+echo 'Chiave locale • sudo cat /var/lib/dea-smart-dmx/access-key'

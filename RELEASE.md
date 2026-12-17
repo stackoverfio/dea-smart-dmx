@@ -81,3 +81,24 @@ Le pre-release restano su GitHub come storico: i Pi in Beta passano alla stabile
 - Sulla pagina della release controlla che l’allegato `Installa-Smart-DMX-Raspberry.sh` sia presente.
 - Su un Raspberry con la versione precedente, collegato a Internet, apri **Impostazioni → Aggiornamenti**: deve comparire la nuova versione con il changelog. Per una beta il canale del Pi deve essere **Beta**; su un Pi in **Stabile** non deve comparire.
 - Installa e verifica con `curl --fail http://127.0.0.1:8080/health`.
+
+## Pacchetto Debian amd64
+
+Per Intel e AMD x86-64 allega il file `_amd64.deb` e il suo `.sha256` alla release **dello stesso tag**. Il lettore OTA del Pi continua a cercare solo i due file con il nome dell’installer Raspberry. Non sostituire i file di una versione pubblicata. Per correggere solo il pacchetto Debian incrementa la revisione Debian e ricrea la coppia di file.
+
+Su Linux amd64 con Bash, git, curl, dpkg-deb, systemd-analyze, Python 3 e xz esegui dalla radice del repository. L’esempio usa il tag della beta. Lo script controlla l’hash di Node.js prima di estrarlo.
+
+```bash
+set -e
+tag=v0.6.1-beta.1
+mkdir -p dist/debian
+runtime=node-v24.24.0-linux-x64.tar.xz
+curl -fLSs "https://nodejs.org/dist/v24.24.0/$runtime" -o "dist/$runtime"
+git archive --format=tar -o dist/source.tar "$tag" package.json server public deploy LICENSE
+bash tools/debian/build.sh dist/source.tar "dist/$runtime" dist/debian
+file="dist/debian/dea-smart-dmx_${tag#v}_amd64.deb"
+bash tools/debian/test.sh "$file"
+dpkg-deb -I "$file"
+```
+
+Per la prima revisione il nome dell’allegato contiene la versione dell’app. All’interno del pacchetto la versione APT usa la forma `0.6.1~beta.1-1`. Lo script di collaudo estrae il pacchetto senza installarlo, controlla le unità e avvia due volte il server in simulazione. Prima della promozione verifica anche l’installazione con APT, il riavvio e l’aggiornamento su Debian. Per aggiungere gli allegati verificati a una release già pubblicata usa `gh release upload "$tag" "$file" "$file.sha256"`. Vedi [Guida Debian](DEBIAN.md).

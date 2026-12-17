@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DEA SMART DMX
+Comment=Controllo luci Art-Net
+Exec=dea-smart-dmx
+Icon=dea-smart-dmx
+Terminal=false
+Categories=AudioVideo;Lighting;

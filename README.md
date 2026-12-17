@@ -20,6 +20,8 @@ Schermate della [beta 0.6.1-beta.1](https://github.com/stackoverfio/dea-smart-dm
 
 **Nuovo utente?** Parti dalla [Guida all’uso](GUIDA_UTENTE.md): primo avvio, creazione dello show, patch, Live, checklist per la serata e risoluzione dei problemi.
 
+Per un **mini PC Intel o AMD a 64 bit** consulta la [guida a Debian amd64](DEBIAN.md) per installazione, schermo intero e hotspot.
+
 Per un **Raspberry Pi 4 o 5**, installa **Raspberry Pi OS Lite (64-bit)** e segui la [guida dalla microSD al primo show](RASPBERRY_INSTALL.md).
 
 Scarica l’installatore dalle [release GitHub](https://github.com/stackoverfio/dea-smart-dmx/releases). Sul Raspberry, **Impostazioni → Aggiornamenti** mostra le versioni disponibili e il changelog quando la LAN dedicata ottiene Internet via DHCP.

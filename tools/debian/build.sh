@@ -1,0 +1,83 @@
+#!/bin/bash
+# Build from a trusted git archive of the release, never from a running installation.
+set -euo pipefail
+umask 022
+here=$(cd "$(dirname "$0")" && pwd)
+source_tar=$(realpath "${1:?git archive .tar}")
+runtime=$(realpath "${2:?node-v24.24.0-linux-x64.tar.xz}")
+out=$(realpath -m "${3:-dist}")
+mkdir -p "$out"
+[[ $(dpkg --print-architecture) = amd64 ]]
+echo "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17  $runtime" | sha256sum -c -
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+cd "$tmp"
+tar xf "$source_tar" package.json server public deploy LICENSE
+tar xJf "$runtime" node-v24.24.0-linux-x64/{bin/node,LICENSE}
+app=root/usr/lib/dea-smart-dmx
+units=root/usr/lib/systemd/system
+docs=root/usr/share/doc/dea-smart-dmx
+mkdir -p "$app" "$units" "$docs" root/DEBIAN root/usr/{bin,sbin}
+install -m755 node-v24.24.0-linux-x64/bin/node "$app/node"
+"$app/node" -e 'require("node:sqlite");if(process.arch!=="x64")process.exit(1)'
+version=$("$app/node" -p 'require("./package.json").version')
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+debversion="${version/-beta./~beta.}-1"
+cp -R server public package.json "$app/"
+find "$app/server" "$app/public" -type f -exec chmod 644 {} +
+find "$app/server" "$app/public" -type d -exec chmod 755 {} +
+chmod 644 "$app/package.json"
+cat LICENSE node-v24.24.0-linux-x64/LICENSE > "$docs/copyright"
+install -m644 "$here/../../DEBIAN.md" "$docs/"
+install -Dm644 public/icon-512.png root/usr/share/icons/hicolor/512x512/apps/dea-smart-dmx.png
+install -Dm644 "$here/dea-smart-dmx.desktop" root/usr/share/applications/dea-smart-dmx.desktop
+install -m755 "$here/dea-smart-dmx" root/usr/bin/
+install -m755 "$here/dea-smart-dmx-rete" root/usr/sbin/
+install -m755 deploy/midi-xz.py "$app/"
+sed -i 's|/usr/local/bin/smart-dmx-midi-xz|/usr/lib/dea-smart-dmx/midi-xz.py|' "$app/server/pioneer-midi.mjs"
+install -m644 deploy/{network-plan.mjs,djlink-capture.py} "$app/"
+install -m755 deploy/djlink-prepare.sh root/usr/sbin/smart-dmx-prepara-djlink
+sed 's|/usr/local/sbin/|/usr/sbin/|g' deploy/dual-wifi.py > root/usr/sbin/smart-dmx-wifi
+chmod 755 root/usr/sbin/smart-dmx-wifi
+# The separate Pi update network is not used by apt on PC.
+sed -e '/^prompt .*client DHCP/,/^esac$/c update_dhcp=no' \
+    -e '/^update_network=/,$d' -e 's/Raspberry Pi OS/Debian/g;s/del Pi/del PC/g' \
+    deploy/network-wizard.sh > "$app/network-wizard.sh"
+for file in deploy/smart-dmx-djlink{.socket,@.service,-prepare@.service}; do
+    sed -E 's|/opt/smart-dmx/deploy/|/usr/lib/dea-smart-dmx/|g;s|/usr/local/sbin/|/usr/sbin/|g;s/^((Socket)?(User|Group))=smart-dmx$/\1=dea-smart-dmx/' "$file" > "$units/${file##*/}"
+done
+sed -e '/KIOSK_TOKEN/d;/Token dello schermo/d;/^RuntimeDirectory/d' \
+    -e 's|/opt/smart-dmx|/usr/lib/dea-smart-dmx|g;s|@NODE@|/usr/lib/dea-smart-dmx/node|g' \
+    -e 's|/var/lib/smart-dmx|/var/lib/dea-smart-dmx|;s/=smart-dmx$/=dea-smart-dmx/' \
+    -e 's/DMX_HOST=0.0.0.0/DMX_HOST=127.0.0.1/; /Environment=DMX_HOST/a EnvironmentFile=-/etc/default/dea-smart-dmx' \
+    deploy/smart-dmx.service > "$units/dea-smart-dmx.service"
+mkdir -p root/etc/default
+echo 'DMX_HOST=127.0.0.1' > root/etc/default/dea-smart-dmx
+echo /etc/default/dea-smart-dmx > root/DEBIAN/conffiles
+for script in postinst preinst prerm postrm; do
+    tr -d '\r' < "$here/$script" > "root/DEBIAN/$script"
+    chmod 755 "root/DEBIAN/$script"
+    sh -n "root/DEBIAN/$script"
+done
+bash -n "$app/network-wizard.sh"
+grep -q 'SocketUser=dea-smart-dmx' "$units/smart-dmx-djlink.socket"
+grep -q 'StateDirectory=dea-smart-dmx' "$units/dea-smart-dmx.service"
+grep -q 'usr/lib/dea-smart-dmx/midi-xz.py' "$app/server/pioneer-midi.mjs"
+cat > root/DEBIAN/control <<EOF
+Package: dea-smart-dmx
+Version: $debversion
+Architecture: amd64
+Maintainer: stackoverfio <stackoverfio@users.noreply.github.com>
+Section: sound
+Priority: optional
+Installed-Size: $(du -sk root/usr | cut -f1)
+Depends: libc6 (>= 2.36), libstdc++6, libgcc-s1, adduser, systemd-sysv, init-system-helpers, python3, iproute2
+Suggests: chromium, xdg-utils, alsa-utils, network-manager, dnsmasq-base, nftables, iw, ethtool
+Homepage: https://github.com/stackoverfio/dea-smart-dmx
+Description: DEA SMART DMX controller for Art-Net lighting
+ Local web interface, standalone lighting engine and bundled Node.js 24.
+EOF
+file="dea-smart-dmx_${version}_amd64.deb"
+dpkg-deb --root-owner-group -Zxz -z3 --build root "$out/$file"
+cd "$out"
+sha256sum "$file" > "$file.sha256"

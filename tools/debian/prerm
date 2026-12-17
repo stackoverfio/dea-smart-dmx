@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+if [ "$1" = remove ] && [ -f /etc/smart-dmx/dual-wifi.json ]; then
+    echo 'Prima di rimuovere il pacchetto disattiva il doppio hotspot dalla console con sudo smart-dmx-wifi --undo.' >&2
+    exit 1
+fi
+if [ -d /run/systemd/system ]; then
+    deb-systemd-invoke stop dea-smart-dmx.service smart-dmx-djlink.socket
+fi

@@ -8,3 +8,5 @@
 *.pam text eol=lf
 *.plymouth text eol=lf
 *.script text eol=lf
+
+tools/debian/* text eol=lf
