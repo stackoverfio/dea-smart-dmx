@@ -189,6 +189,7 @@ function controllerMessage(type,value){
       }
       serverVersion=value.version
     }
+    s.localScreen=value.local===true
     s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
     s.pioneerMidi=value.pioneerMidi
     connection.send(s.page==='simulator'?'dmx:1':'dmx:0')
@@ -351,7 +352,8 @@ function render() {
     '<div class="sidebar-power" role="group" aria-label="Raspberry Pi">'+
     '<button type="button" class="ghost" data-act="pi-power" data-value="reboot" disabled title="Riavvia il Raspberry Pi" aria-label="Riavvia il Raspberry Pi">'+icon('reboot',17)+'<span>Riavvia</span></button>'+
     '<button type="button" class="ghost sidebar-poweroff" data-act="pi-power" data-value="poweroff" disabled title="Spegni il Raspberry Pi" aria-label="Spegni il Raspberry Pi">'+icon('power',17)+'<span>Spegni</span></button>'+
-    '</div></div></aside>'+
+    '</div>'+(s.localScreen?'<button type="button" class="ghost sidebar-terminal" data-act="pi-terminal" title="Passa al terminale del Raspberry Pi" aria-label="Vai al terminale">'+
+      icon('terminal',17)+'<span>Terminale</span></button>':'')+'</div></aside>'+
     '<div class="main">'+header()+'<div class="workspace">'+(deskLocked()?deskGate():views[s.page](s))+'</div></div></div>'
   $('.workspace').scrollTop=current
   updateHostView(s)

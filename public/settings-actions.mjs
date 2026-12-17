@@ -66,6 +66,11 @@ export function settingsActions(ctx) {
       s.updates=await api('/api/updates/package','DELETE')
       renderUpdateStatus(s)
     },
+    'pi-terminal':async()=>{
+      if(!await ask('Lo schermo passa al terminale del Raspberry Pi; l’interfaccia resta aperta e le luci non cambiano. '+
+        'Per tornare qui premi Ctrl+Alt+F7 (oppure scrivi smart-dmx-kiosk schermo).',{title:'Andare al terminale?',confirm:'Vai al terminale'}))return
+      await api('/api/host/terminal','POST',{})
+    },
     'pi-power':async action=>{
       const reboot=action==='reboot'
       const recovery=s.hostControls?.recoveryEnabled?' Con il ripristino attivo le luci possono riaccendersi al prossimo avvio.':''

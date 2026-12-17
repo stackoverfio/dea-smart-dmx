@@ -1,0 +1,9 @@
+[Unit]
+Description=Richiesta DEA SMART DMX di passare al terminale sullo schermo del Pi
+
+[Path]
+PathExists=/run/smart-dmx-power/terminal
+Unit=smart-dmx-terminal.service
+
+[Install]
+WantedBy=multi-user.target

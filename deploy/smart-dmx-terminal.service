@@ -1,0 +1,8 @@
+[Unit]
+Description=Porta lo schermo del Raspberry Pi sul terminale (tty2)
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/rm -f -- /run/smart-dmx-power/terminal
+ExecCondition=/usr/bin/test -x /usr/bin/chvt
+ExecStart=/usr/bin/chvt 2

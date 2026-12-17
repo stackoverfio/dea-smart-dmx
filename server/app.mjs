@@ -148,6 +148,8 @@ const push=(type,value)=>{
 // Schermo locale (kiosk): accesso senza password solo da 127.0.0.1 e con il token che legge l'utente del kiosk.
 // Il file del token esiste solo se il kiosk è attivato; senza file la pagina rimanda al login normale.
 const KIOSK_NAME='Schermo locale'
+// Vero solo per la sessione dello schermo collegato al Pi: decide overlay e comandi che hanno senso lì.
+const localScreen=(id,req)=>{const s=sessions.items.get(id);return Boolean(s&&s.name===KIOSK_NAME&&s.passwordHash===null&&loopback(req.socket.remoteAddress))}
 const loopback=ip=>/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(String(ip??''))
 async function kioskToken(){
   const file=process.env.DMX_KIOSK_TOKEN
@@ -389,6 +391,16 @@ async function handle(req,res) {
       requireThat(!powerPending,'Spegnimento o riavvio in corso')
       await dispatch({type:'cancelRecovery'})
       json(res,200,{ok:true});return
+    }
+    if(path==='/api/host/terminal' && method==='POST'){
+      // Solo dallo schermo del Pi: porta il monitor sul terminale (tty2), l'interfaccia resta aperta su tty7.
+      requireThat(localScreen(session,req),'Il terminale si apre solo dallo schermo collegato al Raspberry Pi')
+      requireThat(hostControls().power,'Disponibile dall’installazione Raspberry Pi')
+      await new Promise((resolve,reject)=>execFile('/usr/bin/systemctl',['is-active','--quiet','smart-dmx-terminal.path'],{timeout:1500},
+        error=>error?reject(new Error('Servizio del terminale non attivo: reinstalla la versione sul Pi')):resolve(undefined)))
+      await writeFile(resolve(powerDirectory,'terminal'),'',{mode:0o600}).catch(error=>{if(error.code!=='EEXIST')throw error})
+      log('host_terminal')
+      json(res,202,{ok:true});return
     }
     if(path==='/api/host/power' && method==='POST'){
       const {action,confirm}=await body(req,1024)
@@ -650,7 +662,7 @@ server.on('upgrade',(req,socket,head)=>{
   if(!ws){log('ws_refused',{reason:'handshake',ip:req.socket.remoteAddress});return}
   client.socket=ws
   clients.set(id,client)
-  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,...snapshot(),status:latest,host:hostMonitor.reading,
+  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,local:localScreen(session,req),...snapshot(),status:latest,host:hostMonitor.reading,
     pioneerMidi:midi.snapshot(),updates:ota.status()}})
   ws.send(hello)
   log('ws_open',{ip:req.socket.remoteAddress,session:session.slice(0,8),clients:clients.size,hello:Buffer.byteLength(hello),
