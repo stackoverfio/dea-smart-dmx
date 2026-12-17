@@ -2,6 +2,12 @@
 
 ## Prestazioni 0.6
 
+- Correggere i tocchi brevi di Tutto On. Con due pressioni simulate da 80 ms a 130 BPM e la prima risposta OFF ritardata di 550 ms, la coda scarta il secondo ON. Aggiungere una prova di sequenza e verificare rilascio, disconnessione e assenza di flash tardivi.
+- Misurare il tempo di connessione su Safari e impedire che il ricaricamento chiuda un WebSocket appena aperto. Provare uscita e rientro nel raggio Wi-Fi.
+- Confrontare la Live completa sul monitor HDMI del Pi 4 con e senza iPad in una sessione prolungata. Valutare Qt Quick mantenendo disposizione e comandi della Live esistente.
+- Distinguere nel report gli errori Art-Net del test dall’ultimo errore storico.
+- Banco Pi 4, iPad e Archer T3U Plus, prova singola di 93 s sulla beta.2 con hotspot USB di prova. 196 comandi, media 17,7 ms, p95 31 ms, massimo 125 ms. WebSocket medio 5,7 ms. Nessun frame perso. Doppio hotspot permanente verificato separatamente dopo riavvio e cambio porta.
+
 Confrontare sulla stessa Live e sullo stesso iPad 30 secondi a riposo e 30 secondi con fader e pad, annotando ogni report prima di rientrare. Verificare anche la risposta dei fari separatamente. Usare le misure per decidere le priorità tra rendering, telemetria, comandi e carico del Pi. Ripetere infine sotto carico prolungato.
 
 ## Prossimo collaudo
