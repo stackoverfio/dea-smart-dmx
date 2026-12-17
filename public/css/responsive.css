@@ -6,7 +6,7 @@
   .topbar{gap:11px}
   .connection small:not(.warn){display:none}
   .topbar{padding-left:12px;padding-right:12px}
-  .shell:not(.sidebar-collapsed) .top-health{display:none}
+
   .top-master{min-width:90px}
   .top-end .top-reset span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .live-grid{gap:8px}

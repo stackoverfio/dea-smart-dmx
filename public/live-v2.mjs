@@ -1,7 +1,8 @@
 import { button, escape, field, getMode, getProject, icon, input, select, toggle } from './ui.mjs'
 import { groupColorView, liveControls, nativeColors, scopedLayer } from './live.mjs'
 
-const layers=[['color','Colore','palette','colorFx'],['dim','Dimmer','dim','dim'],['move','Movimento','move','move']]
+// Ordine voluto da Andrea: Dimmer, Colore, Movimento.
+const layers=[['dim','Dimmer','dim','dim'],['color','Colore','palette','colorFx'],['move','Movimento','move','move']]
 const padLayers=[...layers.map(([id,label])=>[id,label]),['optics','Ottiche']]
 const timingOptions=[[0,'Subito'],[1,'Prossimo beat'],[4,'Prossima misura (4 beat)']]
 export const padShortcutLabel=key=>key==='Space'?'Spazio':key
@@ -102,8 +103,8 @@ function quickColors(s,project) {
       '" data-act="v2-quick-color" data-value="'+escape(group.id)+'/'+i+'" aria-label="Colore '+escape(hex)+
       '" title="'+escape(hex)+'" aria-pressed="'+(color.fx==='Solid'&&!color.emitter&&(color.solidIndex??0)===i)+'"></button>').join('')
     const native=nativeColors.filter(([kind])=>fixtures.some(f=>getMode(s,f).channels.some(c=>c.kind===kind))).map(([kind,label,hex])=>
-      '<button type="button" data-act="v2-quick-color" data-value="'+escape(group.id)+'/'+kind+'" aria-pressed="'+(color.emitter===kind)+
-      '"><i style="--native-color:'+hex+'"></i>'+label+'</button>').join('')
+      '<button type="button" class="native-led" data-act="v2-quick-color" data-value="'+escape(group.id)+'/'+kind+'" aria-pressed="'+(color.emitter===kind)+
+      '" aria-label="'+label+'" title="'+label+'"><i style="--native-color:'+hex+'"></i></button>').join('')
     return '<section class="panel v2-quick-group" aria-labelledby="quick-'+escape(group.id)+'"><h3 id="quick-'+escape(group.id)+'">'+
       escape(group.name)+'</h3><div class="swatches">'+swatches+'</div>'+
       (native?'<div class="v2-native-colors">'+native+'</div>':'')+'</section>'
@@ -153,12 +154,8 @@ export function liveV2View(s) {
   const tab=s.liveTab??'controls'
   const controls=!s.padEdit&&tab==='controls'?liveControls(s,true):null
   const sections=[['v2-air','In onda'],['v2-pads','Look'],['v2-controls','Controlli']]
-  return '<div class="live-v2'+(s.liveSplit?' live-split':'')+'"><div class="page-title"><div><h1>Live</h1><p>'+escape(project.name)+'</p></div>'+
-    '<div class="title-actions">'+
-    '<button type="button" class="ghost live-split-toggle" data-act="live-split" aria-pressed="'+Boolean(s.liveSplit)+
-    '" title="Pad e controlli affiancati su questo dispositivo">'+icon('split',16)+' Affiancata</button>'+
-    '<a class="small-link" href="#live">Manuale</a>'+
-    '<a class="small-link" href="#livesim" target="_blank" rel="noopener">'+icon('beam',17)+' LiveSim '+icon('external',13)+'</a></div></div>'+
+  // Live sempre affiancata: pad a sinistra, controlli a destra. Titolo solo per i lettori di schermo.
+  return '<div class="live-v2 live-split"><h1 class="sr-only">Live · '+escape(project.name)+'</h1>'+
     '<nav class="v2-jump" aria-label="Sezioni Live">'+sections.map(([id,label])=>button('v2-jump',label,{value:id})).join('')+'</nav>'+
     onAirView(s)+padsView(s)+(s.padEdit?
     '<div class="v2-pad-workspace">'+padEditor(s)+padSettings(s)+'</div>':
@@ -169,9 +166,11 @@ export function liveV2View(s) {
     '<section class="v2-manual" aria-label="Controlli manuali"><div class="v2-section-head v2-manual-head"><div class="v2-tabs">'+
     layers.map(([id,label,mark])=>'<button type="button" data-act="v2-layer" data-value="'+id+'" aria-pressed="'+(key===id)+'">'+
       icon(mark,18)+' '+label+'</button>').join('')+'</div><strong id="v2-mixed" hidden>Misto</strong>'+
-    button('v2-release','Torna allo show',{value:key,className:'ghost',disabled:!s.client})+'</div>'+
+    '</div>'+
     '<p class="v2-layer-notice" id="v2-layer-notice" hidden></p>'+
-    controls.cards[key]+'</section>'+controls.extras)+'</div>')+'</div>'
+    controls.cards[key]+'<div class="v2-release-row">'+button('v2-release','Ripristina '+layers.find(([id])=>id===key)[1].toLowerCase(),{value:key,className:'ghost',disabled:!s.client,
+      title:'Annulla le modifiche manuali a '+layers.find(([id])=>id===key)[1].toLowerCase()+' sui gruppi selezionati: tornano lo show salvato e i pad'})+'</div>'+
+    '</section>'+controls.extras)+'</div>')+'</div>'
 }
 
 const labels={Solid:'Fisso',Off:'Off',Static:'Fermo',Circle:'Cerchio',Square:'Quadrato',

@@ -12,7 +12,7 @@ import { hostView, hostWidget, updateHostControls, updateHostView } from './host
 import { filterPatchCatalog } from './patch-batch.mjs'
 import { calibrationView, moving,
   remember, normalize, changeZone, drawCalibration, corners, setHandle, zoneCenter, moveCalibrationCenter } from './calibration.mjs'
-import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
+import { patchView, fixtureView, stageView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
 import { pickInstaller, renderUpdateStatus, uploadInstaller } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
 import { patchActions } from './patch-actions.mjs'
@@ -29,11 +29,12 @@ addEventListener('unhandledrejection',event=>report('rejection',event.reason?.st
 const navigation=[
   ['live2','Live','grid','Suona'],['live','Manuale','live','Suona'],['livesim','LiveSim','beam','Suona'],
   ['shows','Show','shows','Prepara'],['patch','Patch','patch','Prepara'],['calibration','Calibrazione','target','Prepara'],
-  ['stage','Stage','stage','Prepara'],['smart','Smart Show','smart','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
+  ['stage','Stage','stage','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
   ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
 ]
 const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Suona'?'play':'prepare'
-const views={live:liveView,live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,smart:smartView,
+// Smart Show nascosto per ora (decisione del 17/12): la vista resta nel codice ma non ha più una rotta.
+const views={live:liveView,live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,
   presets:presetView,settings:settingsView,simulator:simulatorView,pi:hostView}
 const brandName='DEA SMART DMX'
 const brandMark='<img class="brand-mark" src="/icon.svg" width="40" height="40" alt="">'
@@ -278,7 +279,7 @@ function header() {
     '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+icon('sidebar',20)+'</button>'+
     '<a class="top-brand" href="#live2" aria-label="'+brandName+'">'+brandMark+'</a>'+
     '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div>'+
-      '<span class="latency" id="latency" data-level="none" title="Latenza con il controller"><i></i><b>--</b><small>ms</small></span></div>'+
+      '</div>'+
     hostWidget()+'</div>'+
     '<div class="top-controls"'+inert+'><div class="bpm"><label for="bpm">BPM</label><input id="bpm" data-field="bpm" aria-label="BPM manuale" type="number" min="30" max="300" step=".1" value="'+
     (t?.clock.bpm.toFixed(1)??'124.0')+'"><small id="bpm-source">MANUALE</small>'+
@@ -289,7 +290,8 @@ function header() {
     '<input id="master" data-field="master" type="range" min="0" max="1" step=".01" aria-label="Dimmer master" value="'+(t?.master??1)+'"></div>'+
     // Barra identica in tutte le view: fuori dalla Live Fumo e Tutto On restano visibili ma bloccati, con il motivo.
     '<div class="top-end"'+inert+'>'+
-      button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'})+
+      // Smart Show nascosto: il pulsante compare solo se è rimasto acceso, per poterlo spegnere.
+      button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'}).replace('<button ','<button '+(t?.smart.enabled?'':'hidden '))+
       button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold'+(live?'':' locked'),disabled:true,
         title:live?'Tenere premuto per il fumo':'Disponibile nelle viste Live'})+
       button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash'+(live?'':' locked'),disabled:true,
@@ -409,7 +411,7 @@ function updateTelemetry() {
     const blackout=t.blackout&&!t.wizardTest
     black.classList.toggle('on',blackout);black.setAttribute('aria-pressed',String(blackout))
     const smart=$('#smart-label')
-    if(smart){smart.textContent=t.smart.enabled?'SMART ON':'SMART OFF';smart.parentElement.classList.toggle('on',t.smart.enabled)}
+    if(smart){smart.textContent=t.smart.enabled?'SMART ON':'SMART OFF';smart.parentElement.classList.toggle('on',t.smart.enabled);smart.parentElement.hidden=!t.smart.enabled}
   }
   updateBeamPreview(s)
   if(isLiveView())updateLive(s)

@@ -116,16 +116,14 @@ export function liveControls(s,v2=false) {
   const moveField=musicSync('move',movement,v2)+withSettings('move','Impostazioni movimento',moveEffects,moveSettings,
     button('live-default-range','X e Y al 100%',{value:'move',className:'ghost'}))
   const native=nativeColors.filter(([kind])=>has(kind)).map(([kind,label,swatch])=>
-    '<button type="button" data-act="native-color" data-value="'+kind+'" aria-pressed="'+(color.emitter===kind)+
-    '"><i style="--native-color:'+swatch+'"></i>'+label+'</button>').join('')
+    '<button type="button" class="native-led" data-act="native-color" data-value="'+kind+'" aria-pressed="'+(color.emitter===kind)+
+    '" aria-label="'+label+'" title="'+label+'"><i style="--native-color:'+swatch+'"></i></button>').join('')
   const dedicated=v2&&native?'<div class="v2-native-colors" role="group" aria-label="Colori LED dedicati">'+native+'</div>':''
   const colorsInEffect=paletteEffects.includes(color.fx)
   const palettePanel='<h4>Palette</h4>'+palette(color,s)+dedicated+
     (colorsInEffect?'<h4>Colori dell’effetto</h4><small class="color-palette-hint">Tocca la palette per scegliere i colori.</small>'+effectColors(color):'')
   const colorSettings=
-    (spatialColorEffects.includes(color.fx)?field('Ordine dei fari',select('color.distribution',color.distribution??'Progressive',colorOrders)):'')+
-    (native?liveDetails(s,'color-mix','Mix LED',
-      ['white','amber','uv'].filter(k=>has(k)).map(k=>slider('color.'+k,color[k],{white:'Bianco',amber:'Ambra',uv:'UV'}[k])).join('')):'')
+    (spatialColorEffects.includes(color.fx)?field('Ordine dei fari',select('color.distribution',color.distribution??'Progressive',colorOrders)):'')
   const colorEffects=faderLane('color',color)
   const colorField=musicSync('color',color,v2)+(v2?
     withSettings('color','Impostazioni colore',colorEffects,palettePanel+colorSettings):
@@ -139,20 +137,16 @@ export function liveControls(s,v2=false) {
   const dimField=musicSync('dim',dim,v2)+withSettings('dim','Distribuzione e forma',dimEffects,dimSettings)
   const optical=['gobo','goboRotation','prism','prismRotation','zoom','focus','frost'].filter(k=>has(k))
   const opticalControls='<div class="two">'+(optical.length?optical:Object.keys(optics)).map(k=>slider('optics.'+k,optics[k]??0,k)).join('')+'</div>'
-  const tools='<div class="momentaries">'+button('hold',icon('bolt',16)+' Flash gruppo',{value:'flash',className:'action',disabled:t?.blackout})+
-    button('hold',icon('sparkle',16)+' Strobe',{value:'strobe',className:'action',disabled:!has('strobe','shutter')||t?.blackout,title:'Tenere premuto'})+'</div>'+
-    (smoke.length>1?field('Macchina del fumo',select('smoke-fixture',s.smokeFixture||smoke[0].id,smoke.map(f=>[f.id,f.name]))):'')+
-    '<small id="momentary-info">Tieni premuto per l’attivazione.</small>'+
-    (optical.length?opticalControls:'')+
-    '<div class="row wrap">'+toggle('smart.enabled',t?.smart.enabled??p.smart.enabled,'Smart Show')+
-    slider('smart.energy',t?.smart.energy??p.smart.energy,'Energia')+'</div>'
+  // Flash e strobo restano nei pad e in Tutto On; Smart Show è nascosto per ora.
+  const tools=(smoke.length>1?field('Macchina del fumo',select('smoke-fixture',s.smokeFixture||smoke[0].id,smoke.map(f=>[f.id,f.name]))):'')+
+    (optical.length?opticalControls:'')
   return {groups, cards:{
-    color:panel('Colore','palette',colorField,'','color-panel'),
     dim:panel('Dimmer','dim',s.padEdit||has('dimmer','red','green','blue','white','amber','uv','shutter','colorWheel')?dimField:'<p class="empty">Nessun dimmer nei gruppi selezionati.</p>','','dim-panel'),
+    color:panel('Colore','palette',colorField,'','color-panel'),
     move:panel('Movimento','move',s.padEdit||has('pan','tilt')?moveField:'<p class="empty">Nessun movimento nei gruppi selezionati.</p>','','move-panel'),
     ...(s.padEdit?{optics:panel('Ottiche','fixture',opticalControls,'','optics-panel')}:{})
   },extras:'<div class="live-extras">'+(!v2&&s.groups.includes('all')?groupColorView(s):'')+
-    '<section class="panel">'+liveDetails(s,'tools','Altri comandi live',tools)+'</section></div>'}
+    (tools?'<section class="panel">'+liveDetails(s,'tools','Altri comandi live',tools)+'</section>':'')+'</div>'}
 }
 export function liveView(s) {
   const p=getProject(s)
@@ -173,9 +167,7 @@ export function updateLive(s) {
   if(state){state.textContent=groupOn?'ATTIVO':'SPENTO';state.classList.toggle('enabled',groupOn)}
   const stop=document.querySelector('[data-act=group-color-stop]')
   if(stop instanceof HTMLButtonElement)stop.disabled=!groupOn
-  const momentary=document.querySelector('#momentary-info')
   const cooldown=Math.ceil(t.cooldown/1000)
-  if(momentary)momentary.textContent=t.smoke?'Fumo attivo':cooldown>0?'Fumo in raffreddamento · '+cooldown+' s':'Tieni premuto per l’attivazione.'
   const smokeLabel=document.querySelector('#top-smoke-label')
   // Il testo resta sempre "Fumo": attivo = verde, raffreddamento = attenuato con i secondi nel suggerimento.
   const smokeTop=smokeLabel?.closest('button')
@@ -183,10 +175,6 @@ export function updateLive(s) {
     smokeTop.classList.toggle('cooling',!t.smoke&&cooldown>0)
     smokeTop.title=t.smoke?'Fumo attivo':cooldown>0?'Fumo in raffreddamento · '+cooldown+' s':'Tenere premuto per il fumo'
   }
-  const stro=document.querySelector('[data-act=hold][data-value=strobe]')
-  if(stro instanceof HTMLButtonElement)stro.disabled=t.blackout||!s.client||
-    !getProject(s).patch.filter(f=>s.groups.includes('all')||getProject(s).groups.some(g=>s.groups.includes(g.id)&&g.members.includes(f.id)))
-      .some(f=>getMode(s,f)?.channels.some(c=>c.kind==='strobe'||c.kind==='shutter'&&c.ranges.some(r=>r.role==='strobe')))
   for(const el of document.querySelectorAll('[data-act=hold][data-value=flash]')){
     if(el instanceof HTMLButtonElement)el.disabled=t.blackout||!s.client
   }

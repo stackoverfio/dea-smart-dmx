@@ -35,15 +35,15 @@ test('Nella Live un colore toccato a mano si rilascia con Rilascia manuale',asyn
   await expect(release).toBeHidden()
 })
 
-test('La Live affiancata resta scelta dopo il ricaricamento',async({app})=>{
+test('La Live è sempre affiancata con pad quadrati e senza Smart Show',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#live2')
-  const toggle=app.locator('[data-act=live-split]')
-  await toggle.click()
   await expect(app.locator('.live-v2.live-split')).toBeVisible()
-  await app.reload()
-  await expect(app.locator('.live-v2.live-split')).toBeVisible()
-  await app.locator('[data-act=live-split]').click()
-  await expect(app.locator('.live-v2.live-split')).toHaveCount(0)
+  await expect(app.locator('[data-act=live-split]')).toHaveCount(0)
+  const box=await app.locator('.v2-pad').first().boundingBox()
+  if(!box)throw new Error('pad non visibile')
+  expect(Math.abs(box.width-box.height)).toBeLessThan(2)
+  await expect(app.locator('nav a[href="#smart"]')).toHaveCount(0)
+  await expect(app.locator('[data-act=smart-toggle]')).toBeHidden()
 })
 
 test('Il patch mostra i fari del rig',async({app})=>{

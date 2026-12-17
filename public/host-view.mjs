@@ -25,9 +25,11 @@ const usage=(used,total)=>{
 }
 
 export function hostWidget(){
-  return '<a class="top-health" href="#pi" aria-label="Stato Raspberry Pi" title="Stato Raspberry Pi">'+
-    '<span class="top-health-cpu"><small>CPU</small><strong id="top-cpu">—</strong></span>'+
-    '<span class="top-health-temp">'+icon('temperature',12)+'<strong id="top-temperature">—</strong></span></a>'
+  // Una sola bubble: latenza con LED, poi CPU e temperatura una sotto l'altra.
+  return '<a class="top-health" href="#pi" aria-label="Latenza e stato Raspberry Pi" title="Stato Raspberry Pi">'+
+    '<span class="latency" id="latency" data-level="none" title="Latenza con il controller"><i></i><b>--</b><small>ms</small></span>'+
+    '<span class="top-health-stack"><span class="top-health-cpu"><small>CPU</small><strong id="top-cpu">—</strong></span>'+
+    '<span class="top-health-temp">'+icon('temperature',12)+'<strong id="top-temperature">—</strong></span></span></a>'
 }
 
 export function hostView(){
