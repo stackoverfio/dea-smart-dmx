@@ -1,5 +1,17 @@
 # Sviluppo e API
 
+## Comandi Live 0.6.1-beta.1
+
+POST /api/command accetta command.flashSeq facoltativo, intero positivo crescente per client WebSocket. Ogni pressione e rilascio flash avanza la sequenza. renew ripete il numero della pressione. Anche blackout, resetLive e liveTest con action stop avanzano il limite. Un flash duplicato o superato o un rinnovo con numero diverso riceve HTTP 200 con `{"ok":true,"ignored":true}`. I client precedenti possono omettere il campo.
+
+Reset override usa releaseManual nella vista live2. I pad attivi e in coda, il master e i livelli di gruppo restano invariati.
+
+Il report del motore espone flashes, il numero di impulsi del client osservati durante i frame del test. Il browser lo confronta con expectedFlashes. Il conteggio non conferma la ricezione ai fari. artnet.lastError è nullo se non ci sono stati errori durante il test.
+
+- `node tools/soak-live.mjs` simula un’ora di motore senza attese reali.
+- Per una prova in tempo reale impostare DMX_SOAK_SECONDS=300 ed eseguire `npm run e2e -- e2e/rapid.spec.mjs --project=desktop`. DMX_FULL_TEST=1 abilita anche il Test Live completo in simulazione.
+- Il Test Live con uscita reale include otto lampi bianchi aggiuntivi a 130 BPM. Usare la simulazione per le prove automatiche.
+
 ## Telemetria incrementale 0.6.0-beta.2
 
 GET /api/config annuncia stream=1. Il client apre /ws?live=REVISIONE con la revisione appena ricevuta. Il server include la configurazione in hello solo se nel frattempo è cambiata. Lo stato operativo è sempre incluso e la sequenza riparte da zero. /ws resta compatibile con le app precedenti.

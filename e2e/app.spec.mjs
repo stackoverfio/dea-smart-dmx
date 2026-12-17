@@ -21,19 +21,24 @@ test('Il BPM impostato arriva al controller e resta dopo il ricaricamento',async
   await expect(app.locator('#bpm')).toHaveValue('131.0')
 })
 
-test('Nella Live un colore toccato a mano si rilascia con Rilascia manuale',async({app})=>{
+test('Nella Live un colore toccato a mano si rilascia con Reset override',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#live2')
   // Senza la vecchia vista Manuale la Live ha subito il controllo: nessun banner da sbloccare.
   await expect(app.locator('.v2-pad').first()).toBeVisible()
   await expect(app.locator('.desk-banner')).toHaveCount(0)
   await expect(app.locator('nav a[href="#live"]')).toHaveCount(0)
   const release=app.locator('#v2-release-manual')
-  await expect(release).toBeHidden()
+  await expect(release).toBeDisabled()
   await app.locator('[data-act=v2-tab][data-value=colors]').click()
   await app.locator('[data-act=v2-quick-color]').first().click()
-  await expect(release).toBeVisible()
+  await expect(release).toBeEnabled()
+  await expect(release).toHaveAccessibleName('Reset override')
+  expect(await release.evaluate(node=>{
+    const tabs=node.nextElementSibling.getBoundingClientRect(), box=node.getBoundingClientRect()
+    return box.bottom<=tabs.top&&Math.abs(box.width-tabs.width)<2
+  })).toBe(true)
   await release.click()
-  await expect(release).toBeHidden()
+  await expect(release).toBeDisabled()
 })
 
 test('La Live è sempre affiancata con pad quadrati e senza Smart Show',async({app})=>{
@@ -155,6 +160,8 @@ test('Prestazioni Live conserva il campione quando si torna in Impostazioni',asy
   await app.locator('[data-act=dev-mode]').click()
   await go('live2')
   await expect(app.locator('.v2-pad').first()).toBeVisible()
+  const blackout=app.locator('[data-act=blackout]')
+  await expect(blackout).toBeInViewport({ratio:1})
   await app.waitForTimeout(2500)
   await go('settings')
   await developer.click()

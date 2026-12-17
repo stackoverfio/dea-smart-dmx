@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1-beta.1
+
+- In Live trovi **Reset override** a tutta larghezza sopra i controlli di destra. Rimuove i parametri manuali e lascia invariati i pad attivi e in coda, il master e i livelli di gruppo.
+- Tutto On invia subito pressione e rilascio. Il controller ignora i comandi superati della stessa connessione.
+- Riconnessione WebSocket più prudente, meno aggiornamenti grafici in Live e barra compatta su tablet. Menu laterale organizzato in Live, Prepara e Preferenze.
+- Il report conta gli impulsi osservati dal motore e mostra gli errori Art-Net del solo test.
+
+**Attenzione** — il Test Live aggiunge otto lampi bianchi a 130 BPM. Con Art-Net attivo coinvolge i fari reali. Eseguire la prova in simulazione a banco fermo.
+
+In simulazione con due Live aperte, il motore ha registrato 650 impulsi su 650 in cinque minuti. Resta da verificare la risposta dei fari con Pi e iPad.
+
 ## 0.6.0
 
 Versione stabile con lo stesso codice applicativo della 0.6.0-beta.3.
