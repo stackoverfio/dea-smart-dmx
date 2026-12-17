@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0-beta.7
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Kiosk: dopo il logo di avvio lo schermo restava sul login perché l'interfaccia partiva su un terminale non in primo piano. Ora il kiosk porta in primo piano il proprio terminale prima di aprirsi.
+
 ## 0.4.0-beta.6
 
 Beta: versione di collaudo, pubblicata come pre-release.
