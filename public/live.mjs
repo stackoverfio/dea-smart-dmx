@@ -19,7 +19,7 @@ function musicSync(key,value,v2) {
     [[value.division,(1/value.division).toLocaleString('it-IT',{maximumFractionDigits:2})+' beat'],...beatIntervals]
   const sync='<button type="button" class="live-sync-toggle" data-act="music-sync" data-value="'+key+
     '" aria-pressed="'+value.sync+'">'+icon('clock',18)+'<span>Music Sync</span><strong>'+(value.sync?'ON':'OFF')+'</strong></button>'
-  if(v2)return '<section class="v2-sync"><div class="v2-sync-head"><h3>Battuta</h3>'+sync+'</div>'+
+  if(v2)return '<section class="v2-sync" aria-label="Battuta"><div class="v2-sync-head">'+sync+'</div>'+
     '<div class="v2-beats" role="group" aria-label="Intervallo in battute a velocità 1×">'+intervals.map(([rate,label])=>
     '<button type="button" data-act="beat-division" data-value="'+key+'/'+rate+'" aria-label="'+escape(label)+
     '" aria-pressed="'+(value.division===rate)+'">'+escape(String(label).replace(/ beat$/,''))+'</button>').join('')+'</div></section>'
