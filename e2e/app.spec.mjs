@@ -23,9 +23,10 @@ test('Il BPM impostato arriva al controller e resta dopo il ricaricamento',async
 
 test('Nella Live un colore toccato a mano si rilascia con Rilascia manuale',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#live2')
-  await expect(app.locator('.desk-readonly .v2-pad').first()).toBeVisible()
-  await app.locator('.desk-banner [data-act=take-live-desk]').click()
-  await app.locator('#app-confirm [data-confirm=yes]').click()
+  // Senza la vecchia vista Manuale la Live ha subito il controllo: nessun banner da sbloccare.
+  await expect(app.locator('.v2-pad').first()).toBeVisible()
+  await expect(app.locator('.desk-banner')).toHaveCount(0)
+  await expect(app.locator('nav a[href="#live"]')).toHaveCount(0)
   const release=app.locator('#v2-release-manual')
   await expect(release).toBeHidden()
   await app.locator('[data-act=v2-tab][data-value=colors]').click()
@@ -135,11 +136,6 @@ test('La latenza con il controller compare con il LED di stato',async({app})=>{
 test('Modifica pad: un solo Salva con il nome del pad crea il pad',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#live2')
   await expect(app.locator('.v2-pad').first()).toBeVisible()
-  // Il controllo può essere già sulla Live per un test precedente: si prende solo se serve.
-  if(await app.locator('.desk-banner [data-act=take-live-desk]').count()){
-    await app.locator('.desk-banner [data-act=take-live-desk]').click()
-    await app.locator('#app-confirm [data-confirm=yes]').click()
-  }
   await app.locator('.v2-section-head button:has-text("Modifica pad")').first().click()
   await app.locator('.v2-pad').first().click()
   await expect(app.locator('[data-act=v2-pad-save]')).toHaveCount(1)

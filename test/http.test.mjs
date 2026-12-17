@@ -91,20 +91,16 @@ test('HTTP e WS: accesso, due client, riconnessione, fumo interrotto e persisten
     })
     await waitFor(async()=>!(await (await call('/api/status','GET')).json()).cooldown)
     assert.equal((await cmd('smoke',{value:true,fixture:'smoke-1'},reopened.id)).status,200)
-    assert.deepEqual(await (await desk('live2',0)).json(),{view:'live2',revision:1})
-    await waitFor(()=>reopened.events.some(m=>m.type==='desk'&&m.value.view==='live2'))
-    assert.equal((await desk('live',0,reopened.id)).status,409)
-    assert.equal((await cmd('master',{value:1},reopened.id)).status,409)
+    // Una sola vista di controllo: la Live. La vecchia vista Manuale viene rifiutata.
+    assert.deepEqual(await (await desk('live2',0)).json(),{view:'live2',revision:0})
+    assert.equal((await desk('live',0,reopened.id)).status,400)
     assert.equal((await fromDesk('live',0,'master',1,reopened.id)).status,409)
-    assert.equal((await fromDesk('live2',1,'master',.64)).status,200)
+    assert.equal((await fromDesk('live2',5,'master',1)).status,409)
+    assert.equal((await fromDesk('live2',0,'master',.64)).status,200)
     await waitFor(async()=>{
       const current=await (await call('/api/status','GET')).json()
-      return !current.smoke && current.master===.64 && !current.blackout
+      return current.master===.64 && !current.blackout
     })
-    assert.deepEqual(await (await desk('live',1,reopened.id)).json(),{view:'live',revision:2})
-    assert.equal((await fromDesk('live2',1,'master',1)).status,409)
-    assert.equal((await fromDesk('live',0,'master',1,reopened.id)).status,409)
-    assert.equal((await fromDesk('live',2,'master',.42,reopened.id)).status,200)
     const snapshot=await (await call('/api/config','GET')).json()
     const projectId=snapshot.config.active
     snapshot.config.projects[projectId].name='E2E'
@@ -118,7 +114,7 @@ test('HTTP e WS: accesso, due client, riconnessione, fumo interrotto e persisten
     const nextCookie=next.headers.get('set-cookie').split(';')[0]
     const saved=await (await serve(restart,'/api/config',{headers:{Cookie:nextCookie}})).json()
     assert.equal(saved.config.projects[projectId].name,'E2E')
-    assert.deepEqual(saved.desk,{view:'live',revision:0})
+    assert.deepEqual(saved.desk,{view:'live2',revision:0})
     await waitFor(async()=>{
       const t=await (await serve(restart,'/api/status',{headers:{Cookie:nextCookie}})).json()
       return t?.blackout&&t.net.mode==='simulation'&&!t.smoke

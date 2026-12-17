@@ -117,7 +117,8 @@ async function body(req,maxBytes=4*1024*1024) {
 let lastStatus=performance.now(), latest=null, live=false, shutting=false, serial=0, modeChange=false
 let latestFrames=new Map()
 const dmxFrames=()=>Object.fromEntries([...latestFrames].map(([universe,slots])=>[universe,Array.from(slots)]))
-let desk={view:'live',revision:0}
+// Una sola vista di controllo: la Live. Il desk resta per compatibilità con i client già aperti.
+let desk={view:'live2',revision:0}
 const installedPi=process.platform==='linux'&&data==='/var/lib/smart-dmx'
 const powerDirectory='/run/smart-dmx-power'
 const bootId=installedPi?await readFile('/proc/sys/kernel/random/boot_id','utf8').then(value=>value.trim()).catch(()=>null):null
@@ -126,7 +127,6 @@ let recovered=null, powerPending=false
 if(recoveryEnabled){
   try{
     recovered=recoveryForBoot(JSON.parse(String(storage.setting('recoveryState')??'null')),bootId,revision,config.active)
-    if(recovered?.view==='live2')desk.view='live2'
   }catch(error){log('recovery_read_error',{message:error.message})}
 }
 const hostControls=()=>({power:installedPi&&process.env.RUNTIME_DIRECTORY===powerDirectory,
@@ -525,7 +525,7 @@ async function handle(req,res) {
       const input=await body(req,4096)
       requireThat(!powerPending,'Spegnimento o riavvio in corso')
       requireThat(clients.get(input.client)?.session===session,'Connessione del client non valida')
-      requireThat(input.view==='live'||input.view==='live2','Vista Live non valida')
+      requireThat(input.view==='live2','La vista Manuale non c’è più: ricarica l’app')
       requireThat(!modeChange,'Attendere il cambio della modalità')
       if(input.view!==desk.view){
         if(input.revision!==desk.revision){json(res,409,{error:'La vista di controllo è già cambiata'});return}
@@ -595,9 +595,8 @@ async function handle(req,res) {
       requireThat(!['wizardTest','prepareUpdate','releaseUpdate','hostRecovery','cancelRecovery','preparePower','releasePower'].includes(input.command?.type),'Comando riservato')
       const client=clients.get(input.client)
       requireThat(!input.client || client?.session===session,'Connessione del client non valida')
-      const view=input.view??'live'
-      const deskMatches=view===desk.view && (input.deskRevision===desk.revision ||
-        input.deskRevision===undefined && view==='live')
+      const view=input.view??'live2'
+      const deskMatches=view===desk.view && (input.deskRevision===desk.revision || input.deskRevision===undefined)
       if(!deskMatches || (['livePad','cancelLivePad','releaseLayer','releaseManual'].includes(input.command?.type) && (view!=='live2'||!client))){
         json(res,409,{error:'Comando rifiutato. Il controllo è su '+(desk.view==='live2'?'Live':'Manuale')+'.'});return
       }

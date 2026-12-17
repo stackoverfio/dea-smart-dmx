@@ -185,8 +185,8 @@ body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--bg-3)}
 .v2-pad{justify-items:center;text-align:center}
 .v2-pad strong{align-self:center;justify-self:center;text-align:center}
 .v2-pad-foot{display:grid;justify-items:center;gap:3px;width:100%}
-.v2-pad-groups{display:flex;justify-content:center;gap:4px;color:var(--tx-2)}
-.v2-pad-groups svg{flex:none}
+.v2-pad-groups{display:flex;justify-content:center;gap:6px;color:var(--tx-1)}
+.v2-pad-groups svg{flex:none;width:clamp(16px,calc(var(--pad-size)*.2),26px);height:auto;stroke-width:2.2}
 .v2-air-rows h3{display:flex;align-items:center;gap:5px}
 .v2-air-rows h3 svg{flex:none;color:var(--tx-2)}
 .group-icons{display:flex;flex-wrap:wrap;gap:6px}
@@ -194,7 +194,7 @@ body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--bg-3)}
 .group-icons button[aria-pressed=true]{background:var(--sel-bg);border-color:var(--sel-line);color:var(--tx-1)}
 /* Pad attivo: cambia colore di sfondo invece della cornice. Verde pieno solo con uscita Art-Net reale, chiaro neutro in simulazione. */
 .v2-pad[data-state=active]{box-shadow:none;background:var(--run);border-color:var(--run);border-style:solid;color:#0B1A10}
-body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--tx-2);border-color:var(--tx-2);color:var(--bg-0)}
+body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--tx-1);border-color:var(--tx-1);color:var(--bg-0)}
 .v2-pad[data-state=active] :is(strong,small,.v2-pad-state,.v2-pad-fade,.v2-pad-groups){color:inherit}
 .v2-pad[data-state=active] .v2-pad-key{background:transparent;color:inherit;border-color:currentColor}
 @media(hover:hover){.v2-pad[data-state=active]:hover{filter:brightness(1.06)}}
@@ -224,3 +224,23 @@ body:not([data-output=live]) .v2-pad[data-state=active]{background:var(--tx-2);b
 .v2-pad-settings>.panel:not(.v2-pad-targets)>.panel-head:not(:has(button)){display:none}
 .v2-pad-settings .v2-sync{background:none;border:0;border-bottom:1px solid var(--line-1);border-radius:0;padding:0 0 var(--sp-3)}
 .v2-air-rows h3{justify-content:flex-start}
+/* Live senza card attorno a In onda, pad e Gruppi: le sezioni sono separate da una linea. */
+.live-v2 :is(.v2-on-air,.v2-pad-board){background:none;border:0;border-radius:0;box-shadow:none;padding:0 0 var(--sp-3)}
+.live-v2 .v2-on-air{border-bottom:1px solid var(--line-2)}
+.live-v2 .v2-pad-board{padding-top:var(--sp-2)}
+.live-v2 .live-targets{position:static;background:none;border:0;border-bottom:1px solid var(--line-2);border-radius:0;padding:0 0 var(--sp-3);margin:0 0 var(--sp-3)}
+/* In onda resta su una riga per lasciare spazio ai pad: con molti gruppi scorre di lato, a scatti. I gruppi vanno a capo. */
+.live-v2 .v2-air-rows{grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
+.live-v2 .v2-air-rows article{scroll-snap-align:start}
+.live-v2 .group-buttons{flex-wrap:wrap;overflow:visible}
+.live-v2 .live-group{flex:0 1 auto;min-width:0}
+.live-v2 .swatches{max-width:100%}
+/* In onda più basso: nome e livello sopra, effetti e numero di fari sotto. */
+.live-v2 .v2-air-rows article{grid-template-areas:'name level' 'fx count';row-gap:4px;padding:6px 8px}
+.live-v2 .air-count{align-self:center;justify-self:end}
+.live-v2 .air-icon{min-width:20px;height:20px}
+/* Salva del pad: footer fisso in fondo alla pagina, sopra il contenuto che scorre. */
+/* bottom negativo: copre anche il margine inferiore della pagina, così sotto il tasto non spunta il contenuto. */
+.live-split>.v2-pad-savebar{grid-column:1/-1;position:sticky;bottom:-40px;z-index:5;margin:0;padding:var(--sp-2) 0 calc(var(--sp-3) + 40px);
+  background:var(--bg-0);border-top:1px solid var(--line-2);box-shadow:0 -10px 18px -10px #000}
+.live-split>.v2-pad-workspace{padding-bottom:110px}

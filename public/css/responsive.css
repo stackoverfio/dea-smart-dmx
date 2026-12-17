@@ -20,7 +20,7 @@
   .sidebar .brand{margin:6px auto 20px}
   .sidebar .brand>div,.sidebar nav span,.nav-new-tab{display:none}
   .nav-group{margin:6px 8px;height:1px;overflow:hidden;color:transparent;background:var(--line-2)}
-  .sidebar-artnet{grid-template-columns:1fr;justify-items:center;gap:2px;padding:3px 1px}
+  .sidebar-artnet{grid-template-columns:1fr;grid-template-areas:'icon' 'state';justify-items:center;gap:2px;padding:3px 1px}
   .sidebar-artnet-label{display:none}
   .sidebar nav a{justify-content:center;padding:0}
   .show-menu summary{grid-template-columns:1fr;justify-items:center;gap:3px;padding:4px 1px;font-size:11px}
@@ -50,7 +50,7 @@
   .sidebar-footer{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-top:2px}
   .show-menu summary{grid-template-columns:auto minmax(0,1fr) auto;justify-items:start;gap:6px;padding:5px 10px;font-size:12px}
   .show-chevron{display:flex}
-  .sidebar-artnet{grid-template-columns:auto 1fr auto;justify-items:start;padding:5px 10px}
+  .sidebar-artnet{grid-template-columns:auto 1fr auto;grid-template-areas:'icon label state';min-height:44px;justify-items:start;padding:5px 10px}
   .sidebar-artnet-label{display:block}
   .stage-tools{grid-template-columns:minmax(0,1fr)}
   #stage-board{--marker-size:28px;height:clamp(330px,58vh,540px)}
