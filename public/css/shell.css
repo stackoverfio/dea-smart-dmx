@@ -170,3 +170,7 @@
 .sidebar-collapsed .sidebar-power{grid-template-columns:1fr}
 .sidebar-collapsed .sidebar-power span{display:none}
 @media(max-width:1150px){.sidebar-power span{display:none}}
+/* Il logo è il tasto che apre e chiude la navigazione. */
+button.brand,button.top-brand{background:none;border:0;padding:4px;min-height:44px;color:inherit;cursor:pointer;border-radius:var(--r-control);text-align:left}
+button.brand:focus-visible,button.top-brand:focus-visible{outline:2px solid var(--sel-line);outline-offset:2px}
+@media(hover:hover){button.brand:hover,button.top-brand:hover{background:var(--bg-2)}}

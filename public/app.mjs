@@ -293,9 +293,9 @@ function header() {
   const inert=monitorOnly()?' inert':''
   const menuLabel=s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione'
   return '<header class="topbar'+(live?' live-topbar':'')+'"><div class="top-start">'+
-    '<button type="button" class="sidebar-toggle" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
-    '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+icon('sidebar',20)+'</button>'+
-    '<a class="top-brand" href="#live2" aria-label="'+brandName+'">'+brandMark+'</a>'+
+    // Il logo apre e chiude la navigazione (sul telefono il logo sta nella barra in alto).
+    '<button type="button" class="top-brand" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
+    '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+brandMark+'</button>'+
     '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div>'+
       '</div>'+
     hostWidget()+'</div>'+
@@ -332,7 +332,8 @@ function render() {
   const current=$('.workspace')?.scrollTop??0
   const menuOpen=$('#show-menu')?.hasAttribute('open')??false
   app.innerHTML='<div class="shell'+(s.sidebarCollapsed?' sidebar-collapsed':'')+(s.navMore?' nav-more-open':'')+'" data-mode="'+navMode(s.page)+'"><aside id="app-navigation" class="sidebar">'+
-    '<a class="brand" href="#live2" aria-label="'+brandName+'">'+brandContent+'</a><nav aria-label="Navigazione">'+
+    '<button type="button" class="brand" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
+    '" aria-label="'+(s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione')+'" title="Apri o chiudi la navigazione">'+brandContent+'</button><nav aria-label="Navigazione">'+
     navigation.map(([route,label,ico,group],index)=>{
       const current=s.page===route
       const newTab=route==='livesim'&&!current
@@ -692,10 +693,12 @@ const actions={
     try {localStorage.setItem('smart-dmx-sidebar',s.sidebarCollapsed?'closed':'open')}catch{}
     $('.shell').classList.toggle('sidebar-collapsed',s.sidebarCollapsed)
     if(s.sidebarCollapsed)$('#show-menu')?.removeAttribute('open')
-    const toggle=$('[data-act=sidebar-toggle]'), label=s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione'
-    toggle.setAttribute('aria-expanded',String(!s.sidebarCollapsed))
-    toggle.setAttribute('aria-label',label)
-    toggle.setAttribute('title',label)
+    const label=s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione'
+    for(const toggle of document.querySelectorAll('[data-act=sidebar-toggle]')){
+      toggle.setAttribute('aria-expanded',String(!s.sidebarCollapsed))
+      toggle.setAttribute('aria-label',label)
+      toggle.setAttribute('title',label)
+    }
   },
   tap:()=>command({type:'tap'}),
   beat:()=>command({type:'beat',value:s.page==='settings'?s.phase??0:0}),
