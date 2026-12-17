@@ -8,6 +8,7 @@ Beta: versione di collaudo, pubblicata come pre-release.
 - In onda a icone: per ogni gruppo nome, numero di fari, livello, un pallino con il colore reale e le icone dell'effetto dimmer e movimento (il movimento solo per i gruppi che si muovono).
 - Smart Show nascosto per ora; il pulsante nella barra compare solo se è rimasto acceso, per poterlo spegnere.
 - Tolti Flash gruppo, Strobe e Mix LED dagli altri comandi live. Torna allo show diventa Ripristina colore / dimmer / movimento. Bianco LED, Ambra LED e UV sono tasti tondi senza scritte, separati dalla palette.
+- Pad con il nome al centro e, in basso, le icone dei gruppi a cui si applicano. Teste mobili, fari fissi e fumo hanno un'icona dedicata; per i gruppi personalizzati l'icona si sceglie nel Patch e compare anche nei pulsanti dei gruppi e in In onda.
 - Latenza, CPU e temperatura in un'unica bubble nella barra, visibile anche su iPad.
 - Sidebar: il tasto DMX accende e spegne Art-Net come prima; sotto ci sono Riavvia e Spegni del Raspberry Pi, con conferma.
 - Raspberry Pi: Alimentazione e ripristino divisi in due blocchi, con lo stato del ripristino dopo un riavvio e il motivo quando i comandi non sono disponibili.

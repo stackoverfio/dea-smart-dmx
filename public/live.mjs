@@ -1,4 +1,4 @@
-import { effectWords,zoneLabel,icon,escape,slider,select,field,button,panel,chip,toggle,effects,distributions,beatIntervals,getProject,getMode,input } from './ui.mjs'
+import { effectWords,groupIcon,zoneLabel,icon,escape,slider,select,field,button,panel,chip,toggle,effects,distributions,beatIntervals,getProject,getMode,input } from './ui.mjs'
 import { paletteEffects, effectColorSlots, spatialColorEffects } from './color-palette.mjs'
 const words=effectWords
 export const effectIcons={Static:'target',Circle:'circle','Figure Eight':'eight','Horizontal Sweep':'horizontal','Vertical Sweep':'vertical',
@@ -99,7 +99,7 @@ export function liveControls(s,v2=false) {
     (s.groups.length>1&&!s.groups.includes('all')?' · effetti distribuiti insieme, riga per riga':'')+'</span></div>'+
     '<div class="group-bar"><div class="group-buttons">'+[['all','Tutte le luci'],...p.groups.map(g=>[g.id,g.name])].map(([id,n])=>
       '<button class="live-group" type="button" data-act="group" data-value="'+escape(id)+'" aria-pressed="'+s.groups.includes(id)+'">'+
-      icon(id==='all'?'grid':'live',17)+'<span>'+escape(n)+'</span></button>').join('')+'</div>'+
+      icon(groupIcon(s,id),17)+'<span>'+escape(n)+'</span></button>').join('')+'</div>'+
     '<div class="group-dimmer">'+slider('groupLevel',t?.levels[s.groups[0]]??1,'Dimmer gruppo',0,1,.01)+
     slider('liveTransition',(s.transition??350)/1000,'Transizione effetti',0,3,.1,v=>Number(v).toFixed(1)+' s')+'</div></div></section>'
   const faderLane=(key,value)=>'<div class="live-fader-lane">'+fx(key,value)+'<div class="live-faders">'+speed(key,value)+'</div></div>'

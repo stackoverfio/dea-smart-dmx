@@ -1,4 +1,4 @@
-import { effectLabel, zoneLabel, escape as e, icon, slider, select, field, button, panel, chip, toggle, input, getProject, getMode, multi, capNames, sortedUnique, pct, fixtureThumb, liveLock } from './ui.mjs'
+import { groupIcon, groupIcons, effectLabel, zoneLabel, escape as e, icon, slider, select, field, button, panel, toggle, input, getProject, getMode, multi, capNames, sortedUnique, pct, fixtureThumb, liveLock } from './ui.mjs'
 import { batchPatchView } from './patch-batch.mjs'
 import { addressCheck, addressCheckView, dmxPatchView } from './patch-dmx.mjs'
 import { stageBoard } from './stage-board.mjs'
@@ -53,11 +53,13 @@ export function patchView(s) {
     (locked?'':'<div class="row">'+field('Copie',num('patch-copies',s.copies??1,1,32))+action('patch-copy','Duplica')+'</div>'):'')+
     ''):''
   const g=s.groupDraft
-  const groups=panel('Gruppi','live','<div class="effects">'+p.groups.map(v=>chip('group-edit',v.name,v.id,g?.id===v.id)).join('')+
+  const groups=panel('Gruppi','live','<div class="effects">'+p.groups.map(v=>button('group-edit',icon(groupIcon(s,v.id),15)+' '+e(v.name),{value:v.id,className:'chip'+(g?.id===v.id?' active':'')})).join('')+
     '</div>'+row(action('group-new','Nuovo gruppo'))+(g?.automatic?
     '<p class="empty">Gruppo automatico · '+g.members.length+(g.members.length===1?' faro':' fari')+'</p><ul class="automatic-members">'+
     fnames(s).filter(([id])=>g.members.includes(id)).map(([,name])=>'<li>'+e(name)+'</li>').join('')+'</ul>':
     g?field('Nome',input('group.name',g.name))+
+    '<div class="field"><span>Icona</span><div class="group-icons" role="group" aria-label="Icona del gruppo">'+
+    groupIcons.map(([key,label])=>'<button type="button" class="icon-btn" data-act="group-icon" data-value="'+key+'" aria-pressed="'+((g.icon||groupIcon(s,g.id))===key)+'" title="'+label+'" aria-label="'+label+'">'+icon(key,18)+'</button>').join('')+'</div></div>'+
     '<fieldset class="group-fixtures"><legend>Fari <span id="group-member-count">'+g.members.length+' selezionati</span></legend>'+
     '<div>'+fnames(s).map(([id,name])=>toggle('group-member.'+id,g.members.includes(id),e(name))).join('')+'</div></fieldset>'+
     row(primary('group-save','Salva gruppo')+

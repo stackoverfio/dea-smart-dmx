@@ -12,7 +12,8 @@ const path = {
   smart:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z',
   presets:'M6 3h9l3 3v15H6zm2 10h8m-8 4h8', settings:'M5 3v18m7-18v18m7-18v18M2 8h6m1 8h6m1-8h6',
   sim:'M3 5h18v13H3zm5 16h8m-4-3v3', clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4v6l4 2',
-  bolt:'M13 2 4 14h7l-1 8 10-12h-8z', reboot:'M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4', power:'M12 2v10m-5-7a9 9 0 1 0 10 0',
+  bolt:'M13 2 4 14h7l-1 8 10-12h-8z', head:'M8 21h8M12 18v3M6 5v8a6 6 0 0 0 12 0V5M9 8h6v5a3 3 0 0 1-6 0z', par:'M4 8h9l5-3v14l-5-3H4zM8 16v5M5 21h6',
+  ledbar:'M3 9h18v6H3zM7 9v6M11 9v6M15 9v6', laser:'M3 12h6M9 9h4v6H9zM13 12l8-7M13 12h8M13 12l8 7', reboot:'M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4', power:'M12 2v10m-5-7a9 9 0 1 0 10 0',
   move:'M2 12h20m-10-10v20M8 6l4-4 4 4m-8 12 4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4',
   palette:'M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-4c-1-1 0-2 2-2h1c5 0 5-12-5-12zM7 11h.1m3-4h.1m5 1h.1m2 3h.1',
   dim:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2m10-7a3 3 0 1 0-6 0 3 3 0 0 0 6 0z',
@@ -93,3 +94,21 @@ export const getProject=s=>s.config.projects[s.config.active]
 export const sortedUnique=items=>[...new Set(items)].sort((a,b)=>a-b)
 export const blankCalibration=(zones)=>({limits:{xmin:0,xmax:1,ymin:0,ymax:1},invertX:false,invertY:false,rotation:0,maxSpeed:.55,smoothing:.08,
   zones:Object.fromEntries(zones.map(z=>[z,{x:.5,y:.5,xmin:.35,xmax:.65,ymin:.35,ymax:.65}]))})
+
+/** Icone dei gruppi: si scelgono nel Patch; senza scelta si deducono da tipo, contenuto e nome. */
+export const groupIcons=[['head','Teste mobili'],['par','Fari fissi'],['ledbar','Barre LED'],['beam','Beam'],['strobe','Strobo'],
+  ['laser','Laser'],['smoke','Fumo'],['sparkle','Effetti'],['stage','Palco'],['live','Gruppo']]
+/** @param {any} s @param {string} id */
+export function groupIcon(s,id){
+  if(id==='all')return 'grid'
+  const project=getProject(s), group=project.groups.find(g=>g.id===id)
+  if(!group)return 'live'
+  if(group.icon&&groupIcons.some(([key])=>key===group.icon))return group.icon
+  if(group.automatic==='moving')return 'head'
+  if(group.automatic==='fixed')return 'par'
+  const members=project.patch.filter(f=>group.members.includes(f.id))
+  if(members.length&&members.every(f=>getMode(s,f)?.channels.some(c=>c.kind==='smoke')))return 'smoke'
+  const name=String(group.name).toLowerCase()
+  return /fum|smoke|haze/.test(name)?'smoke':/test|mobil|moving|head/.test(name)?'head':/fiss|par\b|fixed/.test(name)?'par':
+    /barr|bar\b/.test(name)?'ledbar':/strob/.test(name)?'strobe':/beam/.test(name)?'beam':/laser/.test(name)?'laser':'live'
+}

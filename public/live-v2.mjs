@@ -1,4 +1,4 @@
-import { button, effectLabel, escape, field, getMode, getProject, icon, input, select, toggle } from './ui.mjs'
+import { button, effectLabel, escape, groupIcon, field, getMode, getProject, icon, input, select, toggle } from './ui.mjs'
 import { effectIcons, groupColorView, liveControls, nativeColors, scopedLayer } from './live.mjs'
 
 // Ordine voluto da Andrea: Dimmer, Colore, Movimento.
@@ -71,7 +71,9 @@ function padsView(s) {
     const ready=pad&&padReady(project,pad)
     const keys=new Set(pad?.entries.flatMap(item=>padEntryKeys(project,item)))
     const included=padLayers.filter(([key])=>keys.has(key)).map(([,label])=>label).join(', ')
-    const hint=pad?(ready?groupNames.join(' · ')+' · '+included:'Da configurare'):'Configura'
+    const hint=pad?(ready?included:'Da configurare'):'Configura'
+    const groupIds=[...new Set(pad?.entries.map(item=>item.group)??[])]
+    const groupMarks=ready?'<span class="v2-pad-groups" title="'+escape(groupNames.join(' · '))+'">'+groupIds.map(id=>icon(groupIcon(s,id),14)).join('')+'</span>':''
     const flash=pad?.mode==='flash'
     const timing=ready?(flash?'Flash':timingOptions.find(([value])=>value===pad.timing)?.[1]):''
     const fade=ready&&!flash?Math.max(0,...pad.entries.map(item=>project.presets.find(preset=>preset.id===item.preset)?.fade??0)):0
@@ -79,7 +81,7 @@ function padsView(s) {
       (pad?.shortcut?'<kbd class="v2-pad-key">'+escape(padShortcutLabel(pad.shortcut))+'</kbd>':'')+
       (ready&&!flash?'<span class="v2-pad-fade" title="Dissolvenza">'+icon('clock',11)+' '+fadeLabel(fade)+'</span>':'')+
       '<span class="v2-pad-state">'+escape(timing)+'</span></span>'+
-      '<strong>'+escape(pad?.name??'Pad libero')+'</strong><small>'+escape(hint)+'</small>'
+      '<strong>'+escape(pad?.name??'Pad libero')+'</strong><span class="v2-pad-foot">'+groupMarks+'<small>'+escape(hint)+'</small></span>'
     return button(!editing&&ready?(flash?'v2-pad-flash':'v2-pad-fire'):'v2-pad-edit',content,{
       value:String(slot),className:'v2-pad'+(pad?' has-look':'')+(s.padEdit?.slot===slot?' is-editing':''),disabled:!editing&&ready&&!s.client,
       title:!editing&&ready?(flash?'Tieni premuto per attivare':'Tocca per attivare o disattivare'):''
@@ -129,7 +131,7 @@ function onAirView(s) {
       const moves=fixtures.some(f=>getMode(s,f)?.channels.some(c=>capabilities.move.includes(c.kind)))
       return '<article data-air-group="'+escape(group.id)+'"'+
       (editing.some(entry=>entry.keys.length&&(entry.group==='all'||entry.group===group.id))?' class="pad-involved"':'')+
-      '><h3>'+escape(group.name)+'</h3><small class="air-count">'+fixtures.length+(fixtures.length===1?' faro':' fari')+'</small>'+
+      '><h3>'+icon(groupIcon(s,group.id),14)+escape(group.name)+'</h3><small class="air-count">'+fixtures.length+(fixtures.length===1?' faro':' fari')+'</small>'+
       '<span class="air-level" data-air-level></span>'+
       '<span class="air-fx"><i class="air-dot" data-air-swatch title="Colore"></i>'+
       '<span class="air-icon" data-air-layer="dim" title="Dimmer"></span>'+
