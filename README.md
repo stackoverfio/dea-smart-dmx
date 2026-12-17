@@ -8,7 +8,9 @@ Controller locale Art-Net per DJ set, con dashboard live, simulatore DMX e calib
 
 Per usare il Wi-Fi USB a 5 GHz e mantenere la rete interna di riserva, segui la [guida al doppio hotspot](RASPBERRY_INSTALL.md#doppio-hotspot-usb). Dopo la configurazione di rete basta `sudo smart-dmx-wifi` dalla console locale.
 
-![Controllo live](docs/img/live.png)
+Schermate della [beta 0.6.1-beta.1](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.1-beta.1) con lo show dimostrativo Neon Club in simulazione.
+
+![Live con pad, Reset override e controlli colore](docs/img/live.png)
 
 | LiveSim | Patch DMX |
 | --- | --- |
