@@ -74,6 +74,8 @@ boot_dir() {
   done
   return 1
 }
+# cmdline.txt spesso non ha l'a capo finale: read restituirebbe errore e set -e fermerebbe tutto.
+read_args() { local -n into="$1"; into=(); read -r -a into < "$2" || [[ ${#into[@]} -gt 0 ]]; }
 in_list() { local item="$1"; shift; local other; for other in "$@"; do [[ "$other" == "$item" ]] && return 0; done; return 1; }
 # Parametri che il boot silenzioso sostituisce (vengono rimessi da "off" se c'erano in origine).
 replaced_arg() {
@@ -99,7 +101,7 @@ silent_on() {
   local original="$dir/cmdline.txt.smart-dmx-originale"
   if [[ ! -f "$original" ]]; then cp -p -- "$dir/cmdline.txt" "$original"; fi
   local -a current result=()
-  read -r -a current < "$dir/cmdline.txt"
+  read_args current "$dir/cmdline.txt" || fail 'cmdline.txt vuoto o illeggibile: nessuna modifica fatta.'
   local arg
   for arg in "${current[@]}"; do replaced_arg "$arg" || result+=("$arg"); done
   result+=("${silent_args[@]}")
@@ -114,8 +116,8 @@ silent_off() {
   local dir; dir="$(boot_dir)" || fail 'cmdline.txt non trovato.'
   local original="$dir/cmdline.txt.smart-dmx-originale"
   local -a current before=() result=()
-  read -r -a current < "$dir/cmdline.txt"
-  if [[ -f "$original" ]]; then read -r -a before < "$original"; fi
+  read_args current "$dir/cmdline.txt" || fail 'cmdline.txt vuoto o illeggibile: nessuna modifica fatta.'
+  if [[ -f "$original" ]]; then read_args before "$original" || before=(); fi
   local arg kept=() base=()
   # Se nel frattempo nessun altro parametro è cambiato, si rimette l'originale tale e quale.
   for arg in "${current[@]}"; do replaced_arg "$arg" || kept+=("$arg"); done
@@ -191,10 +193,11 @@ install_all() {
     say 'Plymouth non installato: niente logo durante il boot.'
   setup_user
   setup_token
-  setup_plymouth
-  silent_on
   systemctl daemon-reload
   systemctl enable "$unit"
+  # Logo e boot silenzioso sono estetica: un loro errore non deve lasciare il kiosk spento.
+  setup_plymouth || say 'Logo di avvio non configurato.'
+  ( silent_on ) || say 'Boot silenzioso non attivato: il kiosk parte lo stesso. Riprova con "smart-dmx-kiosk boot-silenzioso on".'
   rm -f -- "$run_dir/fermato"
   say 'Kiosk installato e attivo.'
   if monitor_connected; then
