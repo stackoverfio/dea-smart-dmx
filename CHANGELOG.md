@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0-beta.6
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Kiosk: `smart-dmx-kiosk installa` si fermava a metà sui Pi preparati con Raspberry Pi Imager (cmdline.txt senza a capo finale), lasciando arcobaleno, scritte e login. Se l'hai già eseguito, rilancialo dopo l'aggiornamento.
+- Il kiosk viene attivato anche se logo o boot silenzioso non si possono configurare.
+
 ## 0.4.0-beta.5
 
 Beta: versione di collaudo, pubblicata come pre-release.
