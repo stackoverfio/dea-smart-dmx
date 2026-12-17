@@ -7,11 +7,15 @@
 <style>
   html,body{margin:0;height:100%;background:#120b0e;color:#e0ccd1;cursor:none;overflow:hidden;
     font-family:system-ui,"DejaVu Sans",sans-serif;user-select:none}
-  main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+  main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
   img{width:min(26vh,200px);height:auto;animation:pulse 2.2s ease-in-out infinite}
   .bar{width:min(46vw,320px);height:4px;border-radius:2px;background:#2c1d22;overflow:hidden}
   .bar i{display:block;width:35%;height:100%;border-radius:2px;background:#ff5366;animation:run 1.4s ease-in-out infinite}
-  p{margin:0;font-size:clamp(14px,2.2vh,20px);letter-spacing:.04em;opacity:.85;text-align:center;padding:0 24px}
+  p{margin:0;text-align:center;padding:0 24px}
+  #state{font-size:clamp(14px,2.2vh,20px);letter-spacing:.04em;opacity:.85}
+  ul{list-style:none;margin:0;padding:0;min-height:6.5em;font-size:clamp(13px,1.9vh,17px);color:#5bdb78;text-align:left}
+  li::before{content:"✓ "}
+  #fun{font-size:clamp(12px,1.8vh,16px);opacity:.6;font-style:italic;min-height:1.4em;transition:opacity .4s}
   @keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
   @keyframes run{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
 </style>
@@ -20,23 +24,64 @@
 <main>
   <img src="file:///opt/smart-dmx/public/icon.svg" alt="">
   <div class="bar"><i></i></div>
-  <p id="state">Avvio del controller…</p>
+  <p id="state">Avvio in corso…</p>
+  <ul id="steps"></ul>
+  <p id="fun"></p>
 </main>
 <script>
-  // Aspetta che il controller risponda (immagine statica, nessun dato), poi apre l'interfaccia.
-  const target='@TARGET@', probe='@PROBE@', started=Date.now()
-  const state=document.getElementById('state')
-  function attempt(){
+  // Stato reale in verde (immagini statiche dal controller, nessun dato) e messaggi per l'attesa.
+  const target='@TARGET@', base='@BASE@', started=Date.now()
+  const state=document.getElementById('state'), steps=document.getElementById('steps'), fun=document.getElementById('fun')
+  const done=new Set()
+  function step(id,text){
+    if(done.has(id))return
+    done.add(id)
+    const li=document.createElement('li')
+    li.textContent=text
+    steps.append(li)
+  }
+  const jokes=['Aspetto che arrivi Cecchi','Corrado Ditto sta per arrivare in console','Dave ha messo la trap','Fio torna dal bar']
+  let joke=Math.floor(Math.random()*jokes.length)
+  function rotate(){
+    fun.style.opacity=0
+    setTimeout(()=>{fun.textContent=jokes[joke++%jokes.length];fun.style.opacity=.6},400)
+  }
+  rotate()
+  setInterval(rotate,3500)
+  step('screen','Schermo pronto')
+  function load(path,ok,ko){
     const img=new Image()
-    const retry=()=>{
-      const waited=(Date.now()-started)/1000
+    img.onload=ok
+    img.onerror=ko
+    img.src=base+path+'?t='+Date.now()
+  }
+  let appSince=0
+  function attempt(){
+    const waited=(Date.now()-started)/1000
+    load('/icon-192.png',()=>{
+      step('app','App DEA SMART DMX avviata')
+      if(!appSince)appSince=Date.now()
+      load('/health.svg',()=>{
+        step('engine','Motore DMX attivo')
+        open()
+      },()=>{
+        // Se il motore tarda, l'interfaccia mostra comunque il suo stato: non resta bloccati qui.
+        if(Date.now()-appSince>20000)open()
+        else setTimeout(attempt,600)
+      })
+    },()=>{
       if(waited>120)state.textContent='Il controller non risponde ancora. Riprovo…'
       else if(waited>30)state.textContent='Il controller si sta ancora avviando…'
       setTimeout(attempt,700)
-    }
-    img.onload=()=>{state.textContent='Apertura interfaccia…';location.replace(target)}
-    img.onerror=retry
-    img.src=probe+'?t='+Date.now()
+    })
+  }
+  let opening=false
+  function open(){
+    if(opening)return
+    opening=true
+    step('ui','Apertura interfaccia')
+    state.textContent='Pronto'
+    setTimeout(()=>location.replace(target),700)
   }
   attempt()
 </script>

@@ -8,6 +8,8 @@ KIOSK_OPZIONI=''
 # Personalizzazioni facoltative (porta, scala dello schermo, opzioni extra di Chromium).
 if [[ -r /etc/smart-dmx/kiosk.env ]]; then source /etc/smart-dmx/kiosk.env; fi
 [[ "$KIOSK_PORTA" =~ ^[0-9]{2,5}$ ]] || KIOSK_PORTA=8080
+# Interfaccia di Chromium in italiano come la pagina: altrimenti propone di tradurla.
+export LANGUAGE=it
 browser=''
 for candidate in /usr/bin/chromium /usr/bin/chromium-browser; do
   if [[ -x "$candidate" ]]; then browser="$candidate"; break; fi
@@ -26,7 +28,7 @@ runtime="${XDG_RUNTIME_DIR:-}"
 if [[ -z "$runtime" || ! -d "$runtime" ]]; then runtime="$(mktemp -d)"; fi
 splash="$runtime/smart-dmx-avvio.html"
 umask 077
-sed -e "s|@TARGET@|$target|g" -e "s|@PROBE@|$base/icon-192.png|g" \
+sed -e "s|@TARGET@|$target|g" -e "s|@BASE@|$base|g" \
   /usr/local/lib/smart-dmx-kiosk/splash.html > "$splash"
 profile="$HOME/chromium"
 mkdir -p "$profile/Default"
@@ -37,7 +39,7 @@ if [[ -f "$prefs" ]]; then
 fi
 flags=(--kiosk --ozone-platform=wayland --user-data-dir="$profile" --lang=it --no-first-run
   --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-translate
-  --disable-features=Translate,TranslateUI,MediaRouter,DialMediaRouteProvider
+  --disable-features=Translate,TranslateUI,MediaRouter,DialMediaRouteProvider,HardwareMediaKeyHandling,GlobalMediaControls
   --overscroll-history-navigation=0 --disable-pinch --password-store=basic
   --check-for-update-interval=31536000 --disable-component-update --renderer-process-limit=2
   --disk-cache-size=33554432)

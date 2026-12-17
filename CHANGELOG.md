@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0-beta.2
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Avvio con monitor: sotto il logo compaiono in verde i passi reali (rete, app, motore DMX, apertura interfaccia) e, per ingannare l'attesa, qualche messaggio dalla console.
+- Logo di sistema: allo spegnimento e al riavvio la scritta dice “Spegnimento in corso” o “Riavvio in corso” invece di “Avvio in corso”.
+- Kiosk: niente più popup di traduzione di Chromium sul monitor. Disattivati anche salvataggio password, notifiche, accesso a Google e altri avvisi del browser. Dopo l'aggiornamento esegui `sudo smart-dmx-kiosk riavvia` oppure riavvia il Pi.
+
 ## 0.5.0-beta.1
 
 Beta: versione di collaudo, pubblicata come pre-release. Nuova veste grafica secondo LINEE-GUIDA-UI-UX.md; Blackout e Reset restano come prima.

@@ -31,6 +31,9 @@ test('Kiosk: accesso automatico solo con il token dello schermo locale', {timeou
     const started=await startServer({DMX_DATA:data,DMX_KIOSK_TOKEN:tokenFile})
     child=started.child
     const go=(path,headers={})=>fetch(started.root+path,{redirect:'manual',headers})
+    const probe=await fetch(started.root+'/health.svg')
+    assert.equal(probe.headers.get('content-type'),'image/svg+xml')
+    assert.ok([200,503].includes(probe.status))
     // Senza file del token il kiosk non è attivo: rimanda al login normale, nessun cookie.
     let res=await go('/kiosk?t='+token)
     assert.equal(res.status,303)

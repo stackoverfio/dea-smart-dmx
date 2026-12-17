@@ -43,7 +43,8 @@ files=(/usr/local/sbin/smart-dmx-aggiorna /usr/local/sbin/smart-dmx-annuncia-djl
   /etc/systemd/system/smart-dmx-power@.path /etc/systemd/system/smart-dmx-power@.service
   /usr/local/bin/smart-dmx-kiosk /usr/local/lib/smart-dmx-kiosk/avvia /usr/local/lib/smart-dmx-kiosk/splash.html
   /etc/systemd/system/smart-dmx-kiosk.service /etc/systemd/system/smart-dmx-kiosk-hotplug.service
-  /etc/udev/rules.d/99-smart-dmx-kiosk.rules /etc/pam.d/smart-dmx-kiosk)
+  /etc/udev/rules.d/99-smart-dmx-kiosk.rules /etc/pam.d/smart-dmx-kiosk
+  /etc/chromium/policies/managed/smart-dmx-kiosk.json)
 power_paths=(smart-dmx-power@poweroff.path smart-dmx-power@reboot.path)
 db_files=(controller.sqlite controller.sqlite-wal controller.sqlite-shm)
 rollback() {
@@ -132,6 +133,9 @@ install -m 644 "$src/deploy/smart-dmx-kiosk.service" "$src/deploy/smart-dmx-kios
 install -d -m 755 /etc/udev/rules.d /etc/pam.d
 install -m 644 "$src/deploy/smart-dmx-kiosk.rules" /etc/udev/rules.d/99-smart-dmx-kiosk.rules
 install -m 644 "$src/deploy/smart-dmx-kiosk.pam" /etc/pam.d/smart-dmx-kiosk
+# Criteri di Chromium: niente popup di traduzione, password, notifiche o accesso a Google sullo schermo locale.
+install -d -m 755 /etc/chromium/policies/managed
+install -m 644 "$src/deploy/kiosk-chromium-policy.json" /etc/chromium/policies/managed/smart-dmx-kiosk.json
 install -d -m 755 /usr/share/plymouth/themes/smart-dmx
 install -m 644 "$src/deploy/plymouth/smart-dmx.plymouth" "$src/deploy/plymouth/smart-dmx.script" /usr/share/plymouth/themes/smart-dmx/
 install -m 644 "$src/public/icon-512.png" /usr/share/plymouth/themes/smart-dmx/logo.png
