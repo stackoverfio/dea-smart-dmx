@@ -51,6 +51,29 @@ test('Il patch mostra i fari del rig',async({app})=>{
   await expect(app.getByText('Spot 1').first()).toBeVisible()
 })
 
+test('Patch: una riga si riordina trascinando la maniglia',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#patch')
+  const rows=app.locator('tr[data-patch-row]')
+  const first=(await rows.nth(0).locator('td').nth(1).textContent())?.trim()
+  // Si legge l'ordine inviato al controller senza salvarlo, così il rig resta uguale per i test successivi.
+  /** @type {Promise<string[]>} */
+  const sent=new Promise(resolve=>{app.route('**/api/config',route=>{
+    const body=route.request().postDataJSON()
+    resolve(body.config.projects[body.config.active].patch.map(f=>f.name))
+    route.abort()
+  })})
+  const handle=rows.nth(0).locator('[data-patch-drag]')
+  const target=await rows.nth(2).boundingBox()
+  const box=await handle.boundingBox()
+  if(!box||!target)throw new Error('righe non visibili')
+  await app.mouse.move(box.x+box.width/2,box.y+box.height/2)
+  await app.mouse.down()
+  await app.mouse.move(box.x+box.width/2,target.y+target.height*.75,{steps:8})
+  await app.mouse.up()
+  expect((await sent)[2]).toBe(first)
+  await app.unroute('**/api/config')
+})
+
 test('Patch: modifica, verifica indirizzo, griglia DMX e aggiunta fari',async({app})=>{
   await app.goto(app.url().split('#')[0]+'#patch')
   await app.locator('[data-act=patch-edit]').first().click()

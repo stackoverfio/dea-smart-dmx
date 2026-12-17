@@ -91,7 +91,7 @@ export function patchActions(ctx) {
   }
   const actions={
     'batch-open':()=>{
-      s.patchBatch??={items:[],universe:s.patchDraft?.universe??0,query:'',preview:null,error:'',pending:false,generation:0}
+      s.patchBatch??={items:[],universe:s.patchDraft?.universe??1,query:'',preview:null,error:'',pending:false,generation:0}
       render()
       $('#batch-patch')?.scrollIntoView({block:'start'})
     },
@@ -119,6 +119,12 @@ export function patchActions(ctx) {
     'patch-sort':key=>cfgUpdate('Ordine aggiornato',(_,p)=>{
       const [id,dir]=key.split('/'),i=p.patch.findIndex(f=>f.id===id),j=i+(dir==='up'?-1:1)
       ;[p.patch[i],p.patch[j]]=[p.patch[j],p.patch[i]]
+    }),
+    'patch-move':key=>cfgUpdate('Ordine aggiornato',(_,p)=>{
+      const [id,to]=key.split('/'),i=p.patch.findIndex(f=>f.id===id),index=Number(to)
+      if(i<0||!Number.isInteger(index))return
+      const [item]=p.patch.splice(i,1)
+      p.patch.splice(Math.max(0,Math.min(index,p.patch.length)),0,item)
     }),
     'patch-auto':async()=>{s.patchDraft.address=(await assignment(s.patchDraft)).address;render()},
     'patch-save':()=>cfgUpdate('Faro salvato',(_,p)=>replaceItem(p.patch,s.patchDraft)),

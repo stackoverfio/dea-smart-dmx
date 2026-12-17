@@ -21,11 +21,11 @@ export function patchView(s) {
   const mode=f?getMode(s,f):null
   const dmx=s.patchDisplay==='dmx'
   const locked=s.status?.net.mode==='live'
-  const table='<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Profilo</th><th>Universo</th><th>Canali</th><th>Azioni</th></tr></thead><tbody>'+
+  const table='<div class="table-wrap"><table><thead><tr><th><span class="sr-only">Ordine</span></th><th>Nome</th><th>Profilo</th><th>Universo</th><th>Canali</th><th>Azioni</th></tr></thead><tbody>'+
     p.patch.map((r,i)=>{
       const m=getMode(s,r)
       const profile=s.config.fixtures.find(pr=>pr.id===r.profile)
-      return '<tr class="'+(f?.id===r.id?'selected-row':'')+'"><td>'+e(r.name)+'</td><td><span class="patch-profile">'+
+      return '<tr data-patch-row class="'+(f?.id===r.id?'selected-row':'')+'"><td class="drag-cell"><button type="button" class="ghost drag-handle" data-patch-drag="'+e(r.id)+'" aria-label="Trascina '+e(r.name)+' per riordinare">'+icon('grip',18)+'</button></td><td>'+e(r.name)+'</td><td><span class="patch-profile">'+
         fixtureThumb(profile,'mini')+'<span>'+e(profile?.model)+'<small>'+e(m?.name)+'</small></span></span></td><td class="num">'+r.universe+
         '</td><td class="num">'+r.address+'–'+(r.address+(m?.footprint??1)-1)+'</td><td><div class="row patch-quick-actions">'+
         action('patch-edit','Modifica',r.id)+

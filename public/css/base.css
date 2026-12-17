@@ -1,3 +1,7 @@
+/* Font installati nel progetto (licenza SIL OFL, file in /fonts): funzionano anche offline. */
+@font-face{font-family:Inter;src:url(/fonts/inter-var.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Barlow Semi Condensed";src:url(/fonts/barlow-semi-condensed-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Barlow Semi Condensed";src:url(/fonts/barlow-semi-condensed-600.woff2) format("woff2");font-weight:600 700;font-display:swap}
 :root{color-scheme:dark;
   /* Superfici: un'unica scala grafite neutra */
   --bg-0:#0A0A0C;--bg-1:#111114;--bg-2:#17171B;--bg-3:#1F1F24;--bg-4:#29292F;
@@ -15,6 +19,7 @@
   --danger:#E5233A;--danger-soft:#3C1921;--danger-line:#881E2C;--danger-text:#FF6B6B;
   /* Tipografia */
   --font-ui:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-condensed:"Barlow Semi Condensed",Inter,ui-sans-serif,sans-serif;
   --font-mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
   --fs-label:11px;--fs-small:12px;--fs-body:14px;--fs-panel:16px;--fs-view:20px;--fs-display:28px;
   /* Spaziature, raggi, altezze */
@@ -55,3 +60,7 @@ small{color:var(--tx-2)}
 [aria-pressed=true]:not(.primary){border-color:var(--sel-line)}
 .mono,output,kbd,code{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 input[type=number]{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+/* Il condensato risparmia spazio dove serve (barra, etichette, intestazioni di tabella, chip) senza scendere sotto 11 px. */
+.topbar,.nav-group,th,.cal-subhead,.chip,.live-effect,.v2-pad small,.v2-pad-top,.wizard-steps,.settings-tabs button{font-family:var(--font-condensed)}
+.topbar .top-end button,.topbar .tap{font-size:13px;font-weight:600}
+.topbar input,.topbar output,.topbar strong{font-family:var(--font-mono)}

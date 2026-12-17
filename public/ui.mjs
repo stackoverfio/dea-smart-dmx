@@ -19,7 +19,7 @@ const path = {
   plus:'M12 4v16M4 12h16', left:'m15 5-7 7 7 7', right:'m9 5 7 7-7 7', circle:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   check:'m4 12 5 5L20 6', link:'M8 16l8-8m-5-1 2-2a4 4 0 0 1 6 6l-2 2m-4 4-2 2a4 4 0 0 1-6-6l2-2',
   menu:'M3 6h18M3 12h18M3 18h18',
-  lock:'M6 11h12v10H6zm2 0V7a4 4 0 0 1 8 0v4', network:'M4 4h16v6H4zm0 10h16v6H4zM8 7h.01M8 17h.01', deck:'M3 5h18v14H3zm9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 3.5v1',
+  lock:'M6 11h12v10H6zm2 0V7a4 4 0 0 1 8 0v4', grip:'M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01', network:'M4 4h16v6H4zm0 10h16v6H4zM8 7h.01M8 17h.01', deck:'M3 5h18v14H3zm9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 3.5v1',
   shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', tablet:'M6 2h12v20H6zm5 17h2', download:'M12 3v12m-5-5 5 5 5-5M4 21h16', downbeat:'M19 4v16M15 12H4m4-4-4 4 4 4',
   sidebar:'M3 4h18v16H3zM9 4v16', reset:'M4 10a8 8 0 1 1 1 7M4 5v5h5',
   smoke:'M3 8c3-4 5 4 9 0s6-4 9 0M3 13c3-4 5 4 9 0s6-4 9 0M3 18c3-4 5 4 9 0s6-4 9 0',

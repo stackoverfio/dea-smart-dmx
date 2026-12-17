@@ -1,3 +1,4 @@
+import { bindPatchDrag } from './patch-drag.mjs'
 import { ask } from './dialog.mjs'
 import { $, $$, icon, escape as e, button, field, getProject, getMode, readField, sortedUnique } from './ui.mjs'
 import { liveView, scopedLayer, updateLive, getGroupColorDraft } from './live.mjs'
@@ -111,7 +112,7 @@ function applyConfig(data) {
   applyDesk(data.desk)
   if(s.config?.active!==data.config.active){
     calibrationPage.releaseCalibration()
-    Object.assign(s,{groups:['all'],cal:null,calIds:null,calLead:null,groupColorDraft:null,stage:null,patchDraft:null,patchBatch:null,patchUniverse:0,dmxSelected:null,dmxAddress:null,groupDraft:null,settingsDraft:null,musicDraft:null,presetDraft:null})
+    Object.assign(s,{groups:['all'],cal:null,calIds:null,calLead:null,groupColorDraft:null,stage:null,patchDraft:null,patchBatch:null,patchUniverse:1,dmxSelected:null,dmxAddress:null,groupDraft:null,settingsDraft:null,musicDraft:null,presetDraft:null})
     draftRevision=undefined
     s.padEdit=null;s.padEditMode=false;s.padBank=0
     s.stageSelected=s.stageLayout=s.stageLayoutName=s.djLinkDraft=null
@@ -1040,6 +1041,7 @@ function updateAuth(auth) {
   const label=$('#password-state')
   if(label)label.textContent=s.passwordConfigured?'Password attiva · chiave di recupero disponibile':'Accesso con chiave del server'
 }
+bindPatchDrag(app,(id,index)=>{if(actions['patch-move'])safe(()=>actions['patch-move'](id+'/'+index))})
 app.addEventListener('submit',ev=>{
   const form=ev.target
   if(form.id==='login-form'){
