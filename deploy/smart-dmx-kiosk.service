@@ -28,6 +28,9 @@ UtmpMode=user
 ExecCondition=/usr/local/bin/smart-dmx-kiosk monitor
 # Il logo di avvio resta a schermo finché il browser non disegna la pagina di caricamento.
 ExecStartPre=+/bin/sh -c 'command -v plymouth >/dev/null 2>&1 && plymouth quit --retain-splash || true'
+# logind attiva la sessione grafica solo se il suo terminale è quello in primo piano: senza questo cage
+# resta in attesa e dopo 10 s esce ("Timeout waiting session to become active").
+ExecStartPre=+/usr/bin/chvt 7
 ExecStart=/usr/local/lib/smart-dmx-kiosk/avvia
 Restart=always
 RestartSec=2
