@@ -1,0 +1,27 @@
+# Logo che pulsa e scritta di caricamento, con gli stessi colori della pagina del kiosk.
+Window.SetBackgroundTopColor(0.07, 0.043, 0.055);
+Window.SetBackgroundBottomColor(0.07, 0.043, 0.055);
+logo_raw = Image("logo.png");
+side = Math.Min(Window.GetHeight() * 0.26, 200);
+logo = logo_raw.Scale(side, side);
+logo_sprite = Sprite(logo);
+logo_sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - side / 2);
+logo_sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - side / 2 - 30);
+label_sprite = Sprite();
+tick = 0;
+dots = -1;
+fun refresh_callback() {
+  tick++;
+  logo_sprite.SetOpacity(0.6 + 0.4 * Math.Sin(tick / 14));
+  step = Math.Int(tick / 25) % 4;
+  if (step != dots) {
+    dots = step;
+    text = "Avvio in corso";
+    for (i = 0; i < step; i++) text = text + ".";
+    label = Image.Text(text, 0.86, 0.80, 0.82, 1, "Sans 14");
+    label_sprite.SetImage(label);
+    label_sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - label.GetWidth() / 2);
+    label_sprite.SetY(Window.GetY() + Window.GetHeight() / 2 + side / 2);
+  }
+}
+Plymouth.SetRefreshFunction(refresh_callback);

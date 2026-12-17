@@ -40,7 +40,10 @@ files=(/usr/local/sbin/smart-dmx-aggiorna /usr/local/sbin/smart-dmx-annuncia-djl
   /etc/systemd/system/smart-dmx.service /etc/systemd/system/smart-dmx-ota.service
   /etc/systemd/system/smart-dmx-ota.path /etc/systemd/system/smart-dmx-djlink.socket
   /etc/systemd/system/smart-dmx-djlink@.service /etc/systemd/system/smart-dmx-djlink-prepare@.service
-  /etc/systemd/system/smart-dmx-power@.path /etc/systemd/system/smart-dmx-power@.service)
+  /etc/systemd/system/smart-dmx-power@.path /etc/systemd/system/smart-dmx-power@.service
+  /usr/local/bin/smart-dmx-kiosk /usr/local/lib/smart-dmx-kiosk/avvia /usr/local/lib/smart-dmx-kiosk/splash.html
+  /etc/systemd/system/smart-dmx-kiosk.service /etc/systemd/system/smart-dmx-kiosk-hotplug.service
+  /etc/udev/rules.d/99-smart-dmx-kiosk.rules /etc/pam.d/smart-dmx-kiosk)
 power_paths=(smart-dmx-power@poweroff.path smart-dmx-power@reboot.path)
 db_files=(controller.sqlite controller.sqlite-wal controller.sqlite-shm)
 rollback() {
@@ -120,6 +123,19 @@ install -m 644 "$src/deploy/smart-dmx-djlink.socket" "$src/deploy/smart-dmx-djli
   "$src/deploy/smart-dmx-djlink-prepare@.service" /etc/systemd/system/
 install -m 755 "$src/deploy/djlink-prepare.sh" /usr/local/sbin/smart-dmx-prepara-djlink
 sed "s|@NODE@|$node_bin|g" "$src/deploy/smart-dmx.service" > /etc/systemd/system/smart-dmx.service
+# Schermo locale (kiosk): solo i file. Si attiva con "sudo smart-dmx-kiosk installa"; se era già attivo resta com'è.
+install -m 755 "$src/deploy/kiosk.sh" /usr/local/bin/smart-dmx-kiosk
+install -d -m 755 /usr/local/lib/smart-dmx-kiosk
+install -m 755 "$src/deploy/kiosk-avvia.sh" /usr/local/lib/smart-dmx-kiosk/avvia
+install -m 644 "$src/deploy/kiosk-splash.html" /usr/local/lib/smart-dmx-kiosk/splash.html
+install -m 644 "$src/deploy/smart-dmx-kiosk.service" "$src/deploy/smart-dmx-kiosk-hotplug.service" /etc/systemd/system/
+install -d -m 755 /etc/udev/rules.d /etc/pam.d
+install -m 644 "$src/deploy/smart-dmx-kiosk.rules" /etc/udev/rules.d/99-smart-dmx-kiosk.rules
+install -m 644 "$src/deploy/smart-dmx-kiosk.pam" /etc/pam.d/smart-dmx-kiosk
+install -d -m 755 /usr/share/plymouth/themes/smart-dmx
+install -m 644 "$src/deploy/plymouth/smart-dmx.plymouth" "$src/deploy/plymouth/smart-dmx.script" /usr/share/plymouth/themes/smart-dmx/
+install -m 644 "$src/public/icon-512.png" /usr/share/plymouth/themes/smart-dmx/logo.png
+udevadm control --reload-rules 2>/dev/null || true
 systemctl daemon-reload
 if [[ -x /usr/bin/python3 ]]; then
   systemctl enable --now smart-dmx-djlink.socket || echo 'Socket Pro DJ Link non disponibile. Vedi la guida XDJ-XZ.' >&2

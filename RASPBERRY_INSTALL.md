@@ -153,6 +153,8 @@ sudo bash Installa-Smart-DMX-Raspberry.sh --dhcp-update
 | `curl --fail http://127.0.0.1:8080/health` | Risposta del server con la configurazione HTTP predefinita |
 | `nmcli device status` | Stato di Wi-Fi, Ethernet e interfaccia DHCP |
 | `ip -4 addr show dev eth0` | Indirizzo Art-Net del Pi, usando il nome Ethernet scelto nel wizard |
+| `smart-dmx-kiosk stato` | Schermo locale (kiosk) e monitor collegati: vedi la [guida](GUIDA_UTENTE.md#monitor-collegato-al-raspberry-kiosk) |
+| `sudo journalctl -u smart-dmx-kiosk -n 40 --no-pager` | Log del browser sullo schermo locale |
 
 Per rifare il wizard usa `--rete` dalla console locale. Se parti dai sorgenti estratti, usa `sudo bash deploy/bootstrap.sh --rete`.
 

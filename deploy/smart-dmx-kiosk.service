@@ -1,0 +1,47 @@
+[Unit]
+Description=DEA SMART DMX - schermo locale (kiosk)
+# Parte solo se un monitor è collegato (ExecCondition). Il controller luci è un servizio separato:
+# un crash o un arresto del kiosk non tocca mai l'uscita DMX.
+After=systemd-user-sessions.service plymouth-start.service dbus.socket systemd-logind.service smart-dmx.service
+Wants=dbus.socket systemd-logind.service
+# Il kiosk prende il terminale 7 prima che il login di tty1 compaia sullo schermo.
+Before=getty@tty1.service
+Conflicts=getty@tty7.service
+After=getty@tty7.service
+ConditionPathExists=/dev/tty0
+StartLimitIntervalSec=120
+StartLimitBurst=8
+
+[Service]
+Type=simple
+User=smart-dmx-kiosk
+PAMName=smart-dmx-kiosk
+TTYPath=/dev/tty7
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty7
+UtmpMode=user
+ExecCondition=/usr/local/bin/smart-dmx-kiosk monitor
+# Il logo di avvio resta a schermo finché il browser non disegna la pagina di caricamento.
+ExecStartPre=+/bin/sh -c 'command -v plymouth >/dev/null 2>&1 && plymouth quit --retain-splash || true'
+# logind attiva la sessione grafica solo se il suo terminale è quello in primo piano: senza questo cage
+# resta in attesa e dopo 10 s esce ("Timeout waiting session to become active").
+ExecStartPre=+/usr/bin/chvt 7
+ExecStart=/usr/local/lib/smart-dmx-kiosk/avvia
+Restart=always
+RestartSec=2
+# Il browser ha sempre meno priorità del controller e viene sacrificato per primo se manca memoria.
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryHigh=60%
+MemoryMax=75%
+OOMScoreAdjust=900
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

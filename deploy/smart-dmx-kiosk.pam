@@ -1,0 +1,5 @@
+# Sessione grafica dello schermo locale DEA SMART DMX (nessuna password: l'utente non ha shell).
+auth     required pam_unix.so nullok
+account  required pam_unix.so
+session  required pam_unix.so
+session  required pam_systemd.so

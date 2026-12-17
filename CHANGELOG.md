@@ -15,6 +15,28 @@ Beta: versione di collaudo, pubblicata come pre-release. Nuova veste grafica sec
 - Patch: ogni riga si riordina trascinando la maniglia. L'universo proposto è sempre 1 (Aggiungi fari, vista DMX, wizard); gli show salvati non cambiano.
 - Latenza con il controller nella barra, con LED verde, ambra o rosso. La schermata di collegamento indica da quanto manca il controller e i tentativi; riavvio e spegnimento del Raspberry Pi hanno schermate dedicate su tutti i dispositivi collegati.
 
+## 0.4.0-beta.7
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Kiosk: dopo il logo di avvio lo schermo restava sul login perché l'interfaccia partiva su un terminale non in primo piano. Ora il kiosk porta in primo piano il proprio terminale prima di aprirsi.
+
+## 0.4.0-beta.6
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Kiosk: `smart-dmx-kiosk installa` si fermava a metà sui Pi preparati con Raspberry Pi Imager (cmdline.txt senza a capo finale), lasciando arcobaleno, scritte e login. Se l'hai già eseguito, rilancialo dopo l'aggiornamento.
+- Il kiosk viene attivato anche se logo o boot silenzioso non si possono configurare.
+
+## 0.4.0-beta.5
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Schermo locale sul Raspberry (kiosk): con un monitor HDMI o touch collegato l'interfaccia si apre a tutto schermo, senza Wi-Fi, iPad o PC. Si attiva una volta con `sudo smart-dmx-kiosk installa` (serve Internet) e un riavvio.
+- Boot silenzioso: logo e barra di caricamento al posto delle scritte di avvio.
+- Monitor collegato a Pi acceso: l'interfaccia si apre da sola; comandi `smart-dmx-kiosk avvia`, `ferma`, `terminale`, `schermo`, `stato`. Terminale con Ctrl+Alt+F2, ritorno con Ctrl+Alt+F7.
+- Il browser ha priorità più bassa del controller luci: un suo crash non tocca l'uscita DMX.
+
 ## 0.4.0-beta.4
 
 Beta: versione di collaudo, pubblicata come pre-release.
