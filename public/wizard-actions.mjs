@@ -135,7 +135,8 @@ export function wizardActions(ctx) {
         wizard.preview=result
         wizard.signature=signature
         wizard.revision=revision
-        wizard.pads=result.presets.filter(p=>p.fx==='Solid'||p.fx==='Pulse').map(p=>p.id)
+        // Pad proposti: On e Gioco dimmer per gruppo, più Centro, Cerchio, Sweep X e Sweep Y delle teste mobili.
+        wizard.pads=result.presets.filter(p=>p.fx==='Solid'||p.fx==='Pulse'||/-move-/.test(p.id)).map(p=>p.id)
         wizard.selected=null
         wizard.step=1
         selectWizardHead(wizard.cal?.id)

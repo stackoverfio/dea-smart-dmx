@@ -284,8 +284,10 @@ function replace(c,expected,restore=false) {
   config=c; revision++
   selectMidi()
   worker.postMessage({type:'config',config,restore,revision})
-  push('config',snapshot())
-  return snapshot()
+  // Un solo snapshot per notifica e risposta: liveShows e lo stato host si calcolano una volta.
+  const result=snapshot()
+  push('config',result)
+  return result
 }
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.mjs':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'}

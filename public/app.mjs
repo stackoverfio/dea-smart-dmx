@@ -12,7 +12,7 @@ import { hostView, hostWidget, updateHostControls, updateHostView } from './host
 import { filterPatchCatalog } from './patch-batch.mjs'
 import { calibrationView, moving,
   remember, normalize, changeZone, drawCalibration, corners, setHandle, zoneCenter, moveCalibrationCenter } from './calibration.mjs'
-import { patchView, fixtureView, stageView, smartView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
+import { patchView, fixtureView, stageView, presetView, settingsView, simulatorView, updatePages } from './pages.mjs'
 import { pickInstaller, renderUpdateStatus, uploadInstaller } from './update-settings.mjs'
 import { renderDevices } from './devices-settings.mjs'
 import { patchActions } from './patch-actions.mjs'
@@ -29,11 +29,12 @@ addEventListener('unhandledrejection',event=>report('rejection',event.reason?.st
 const navigation=[
   ['live2','Live','grid','Suona'],['live','Manuale','live','Suona'],['livesim','LiveSim','beam','Suona'],
   ['shows','Show','shows','Prepara'],['patch','Patch','patch','Prepara'],['calibration','Calibrazione','target','Prepara'],
-  ['stage','Stage','stage','Prepara'],['smart','Smart Show','smart','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
+  ['stage','Stage','stage','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
   ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
 ]
 const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Suona'?'play':'prepare'
-const views={live:liveView,live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,smart:smartView,
+// Smart Show nascosto per ora (decisione del 17/12): la vista resta nel codice ma non ha più una rotta.
+const views={live:liveView,live2:liveV2View,livesim:beamPreviewView,shows:showsView,patch:patchView,fixtures:fixtureView,calibration:calibrationView,stage:stageView,
   presets:presetView,settings:settingsView,simulator:simulatorView,pi:hostView}
 const brandName='DEA SMART DMX'
 const brandMark='<img class="brand-mark" src="/icon.svg" width="40" height="40" alt="">'
@@ -188,7 +189,13 @@ function controllerMessage(type,value){
     if(isLiveView()||s.page==='livesim')render()
     else updateTelemetry()
   }
-  if(type==='config'){applyConfig(value); if(draftRevision===undefined)render();else updateTelemetry()}
+  if(type==='config'){
+    // Chi ha salvato ha già applicato e disegnato questa revisione dalla risposta: niente secondo render completo.
+    const known=Boolean(s.config)&&value.revision===s.revision
+    applyConfig(value)
+    if(known)updateTelemetry()
+    else if(draftRevision===undefined)render();else updateTelemetry()
+  }
   if(type==='auth')updateAuth(value)
   if(type==='hostControls'){s.hostControls=value;updateTelemetry()}
   if(type==='hostPower'&&(value?.action==='reboot'||value?.action==='poweroff')){s.hostPower={action:value.action,at:Date.now()};return}
@@ -278,7 +285,7 @@ function header() {
     '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+icon('sidebar',20)+'</button>'+
     '<a class="top-brand" href="#live2" aria-label="'+brandName+'">'+brandMark+'</a>'+
     '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div>'+
-      '<span class="latency" id="latency" data-level="none" title="Latenza con il controller"><i></i><b>--</b><small>ms</small></span></div>'+
+      '</div>'+
     hostWidget()+'</div>'+
     '<div class="top-controls"'+inert+'><div class="bpm"><label for="bpm">BPM</label><input id="bpm" data-field="bpm" aria-label="BPM manuale" type="number" min="30" max="300" step=".1" value="'+
     (t?.clock.bpm.toFixed(1)??'124.0')+'"><small id="bpm-source">MANUALE</small>'+
@@ -289,7 +296,8 @@ function header() {
     '<input id="master" data-field="master" type="range" min="0" max="1" step=".01" aria-label="Dimmer master" value="'+(t?.master??1)+'"></div>'+
     // Barra identica in tutte le view: fuori dalla Live Fumo e Tutto On restano visibili ma bloccati, con il motivo.
     '<div class="top-end"'+inert+'>'+
-      button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'})+
+      // Smart Show nascosto: il pulsante compare solo se è rimasto acceso, per poterlo spegnere.
+      button('smart-toggle',icon('smart',16)+' <span id="smart-label">SMART OFF</span>',{className:'ghost smart-state'}).replace('<button ','<button '+(t?.smart.enabled?'':'hidden '))+
       button('hold',icon('smoke',18)+' <span id="top-smoke-label">Fumo</span>',{value:'smoke',className:'top-hold'+(live?'':' locked'),disabled:true,
         title:live?'Tenere premuto per il fumo':'Disponibile nelle viste Live'})+
       button('hold',icon('bolt',18)+' <span>Tutto On</span>',{value:'flash',className:'top-hold all-flash'+(live?'':' locked'),disabled:true,
@@ -321,9 +329,14 @@ function render() {
         (newTab?'<i class="nav-new-tab">'+icon('external',12)+'</i>':'')+'</a>'
     }).join('')+'<button type="button" class="nav-more" data-act="nav-more" aria-expanded="'+Boolean(s.navMore)+'">'+icon('menu',18)+'<span>'+(s.navMore?'Chiudi':'Prepara')+'</span></button>'+
     '</nav><div class="sidebar-footer">'+showMenu(s,menuOpen)+
+    // DMX: stesso interruttore Art-Net di prima. Sotto, riavvio e spegnimento del Pi con conferma.
     '<button type="button" class="sidebar-artnet" data-act="artnet-toggle" role="switch"'+
-    ' aria-label="Uscita Art-Net" aria-checked="false" disabled>'+icon('power',19)+
-    '<span class="sidebar-artnet-label">Art-Net</span><strong id="artnet-switch-state">Spento</strong></button></div></aside>'+
+    ' aria-label="Uscita DMX (Art-Net)" aria-checked="false" disabled>'+icon('network',19)+
+    '<span class="sidebar-artnet-label">DMX</span><strong id="artnet-switch-state">Spento</strong></button>'+
+    '<div class="sidebar-power" role="group" aria-label="Raspberry Pi">'+
+    '<button type="button" class="ghost" data-act="pi-power" data-value="reboot" disabled title="Riavvia il Raspberry Pi" aria-label="Riavvia il Raspberry Pi">'+icon('reboot',17)+'<span>Riavvia</span></button>'+
+    '<button type="button" class="ghost sidebar-poweroff" data-act="pi-power" data-value="poweroff" disabled title="Spegni il Raspberry Pi" aria-label="Spegni il Raspberry Pi">'+icon('power',17)+'<span>Spegni</span></button>'+
+    '</div></div></aside>'+
     '<div class="main">'+header()+'<div class="workspace">'+(deskLocked()?deskGate():views[s.page](s))+'</div></div></div>'
   $('.workspace').scrollTop=current
   updateHostView(s)
@@ -356,7 +369,7 @@ function updateTelemetry() {
     artnet.classList.toggle('is-on',mode)
     artnet.setAttribute('aria-checked',String(mode))
     artnet.disabled=Boolean(armReason)
-    artnet.title=armReason||(mode?'Spegni Art-Net':'Accendi Art-Net')
+    artnet.title=armReason||(mode?'Spegni l’uscita DMX (Art-Net)':'Accendi l’uscita DMX (Art-Net)')
     if(t?.recoveryPending)artnet.title='Ripristino Art-Net in attesa del nodo'
     $('#artnet-switch-state').textContent=mode?'Acceso':t?.recoveryPending?'In attesa':'Spento'
   }
@@ -409,7 +422,7 @@ function updateTelemetry() {
     const blackout=t.blackout&&!t.wizardTest
     black.classList.toggle('on',blackout);black.setAttribute('aria-pressed',String(blackout))
     const smart=$('#smart-label')
-    if(smart){smart.textContent=t.smart.enabled?'SMART ON':'SMART OFF';smart.parentElement.classList.toggle('on',t.smart.enabled)}
+    if(smart){smart.textContent=t.smart.enabled?'SMART ON':'SMART OFF';smart.parentElement.classList.toggle('on',t.smart.enabled);smart.parentElement.hidden=!t.smart.enabled}
   }
   updateBeamPreview(s)
   if(isLiveView())updateLive(s)
@@ -881,7 +894,11 @@ async function change(el) {
       $(`[data-field="${key}"]`)?.focus()
     }
     else if(name==='timing')s.padEdit.timing=Number(value)
-    else if(name==='name')s.padEdit.name=value
+    else if(name==='name'){
+      s.padEdit.name=value
+      const label=$('#v2-save-name')
+      if(label)label.textContent=value.trim()||'Pad '+(s.padEdit.slot+1)
+    }
     return
   }
   if(scope==='batch'){
@@ -1168,6 +1185,11 @@ app.addEventListener('input',ev=>{
   const el=ev.target
   if(el.dataset.field==='wizard.name'&&s.showWizard)s.showWizard.name=el.value
   if(el.id==='layout-name')s.stageLayoutName=el.value
+  if(el.dataset.field==='live-pad.name'&&s.padEdit){
+    s.padEdit.name=el.value
+    const label=$('#v2-save-name')
+    if(label)label.textContent=el.value.trim()||'Pad '+(s.padEdit.slot+1)
+  }
   if(el.dataset.field==='batch.query'&&s.patchBatch){
     s.patchBatch.query=el.value
     filterPatchCatalog(el.value)

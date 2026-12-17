@@ -156,6 +156,7 @@ export function patchActions(ctx) {
       if(!s.groupDraft?.automatic)draft()
       render()
     },
+    'group-icon':key=>{if(!s.groupDraft||s.groupDraft.automatic)return;s.groupDraft.icon=key;draft();render()},
     'group-save':()=>cfgUpdate('Gruppo salvato',(_,p)=>replaceItem(p.groups,s.groupDraft)),
     'group-remove':()=>ctx.removeWithUndo('Gruppo rimosso','groups',s.groupDraft.id)
       .then(()=>{s.groupDraft=null;render()}),

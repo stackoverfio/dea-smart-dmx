@@ -226,8 +226,11 @@ export function validateProject(p, fixtures) {
     }
   }
   requireThat(universes.size<=32, 'Massimo 32 universi contemporanei')
+  // Stesso elenco di groupIcons in public/ui.mjs.
+  const groupIconIds=['head','par','ledbar','beam','strobe','laser','smoke','sparkle','stage','live']
   for (const g of p.groups) {
     requireThat(slug(g.id) && name(g.name) && array(g.members,256) && distinct(g.members)
+      && (g.icon===undefined||groupIconIds.includes(g.icon))
       && (g.automatic===undefined?g.members.every(id=>p.patch.some(f=>f.id===id)):
         ['moving','fixed'].includes(g.automatic)&&g.members.every(slug)), 'Gruppo non valido')
   }

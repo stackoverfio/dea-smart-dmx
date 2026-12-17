@@ -64,3 +64,6 @@ input[type=number]{font-family:var(--font-mono);font-variant-numeric:tabular-num
 .topbar,.nav-group,th,.cal-subhead,.chip,.live-effect,.v2-pad small,.v2-pad-top,.wizard-steps,.settings-tabs button{font-family:var(--font-condensed)}
 .topbar .top-end button,.topbar .tap{font-size:13px;font-weight:600}
 .topbar input,.topbar output,.topbar strong{font-family:var(--font-mono)}
+
+/* L'attributo hidden vince sempre sul display dei componenti. */
+[hidden]{display:none!important}

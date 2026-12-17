@@ -82,6 +82,13 @@ test('Il wizard propone un patch senza salvarlo e crea lo show con layout e pad 
   assert.deepEqual([project.patch[0].x,project.patch[0].y],[.9,.8])
   assert.deepEqual(project.livePads[0].entries,[{preset:'auto-moving-wave',group:'auto-moving',keys:['dim']}])
   assert.equal(new Engine(next,0).render(0).blackout,true)
+  assert.deepEqual(preview.presets.filter(v=>v.id.includes('-move-')).map(v=>v.name),
+    ['Teste mobili · Centro','Teste mobili · Cerchio','Teste mobili · Sweep X','Teste mobili · Sweep Y'])
+  const moves=makeGuidedShow(config,{...input,name:'Palco movimento',pads:['auto-moving-move-center','auto-moving-move-sweep-y']})
+  validateConfig(moves)
+  const moved=moves.projects[moves.active]
+  assert.deepEqual(moved.livePads.map(pad=>pad.entries[0].keys),[['move'],['move']])
+  assert.equal(moved.presets.find(v=>v.id==='auto-moving-move-sweep-y').layer.move.fx,'Vertical Sweep')
   assert.throws(()=>makeGuidedShow(config,{...input,pads:['missing']}),/Preset del pad non disponibile/)
   assert.throws(()=>makeGuidedShow(config,{...input,items:[{...input.items[0],count:52}]}),/manca un blocco/)
 })

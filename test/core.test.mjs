@@ -201,3 +201,10 @@ test('Importazione OFL semplice mantiene il profilo in verifica',()=>{
   assert.equal(profile.modes[0].channels[0].kind,'red')
   assert.equal(profile.demo,true)
 })
+test('Gruppi: icona facoltativa scelta da un elenco chiuso',()=>{
+  const c=demo(), group=c.projects.demo.groups.find(g=>!g.automatic)
+  group.icon='smoke'
+  validateConfig(c)
+  group.icon='<script>'
+  assert.throws(()=>validateConfig(c),/Gruppo non valido/)
+})

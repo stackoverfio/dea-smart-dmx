@@ -1,7 +1,8 @@
-import { button, escape, field, getMode, getProject, icon, input, select, toggle } from './ui.mjs'
-import { groupColorView, liveControls, nativeColors, scopedLayer } from './live.mjs'
+import { button, effectLabel, escape, groupIcon, field, getMode, getProject, icon, input, select, toggle } from './ui.mjs'
+import { effectIcons, groupColorView, liveControls, nativeColors, scopedLayer } from './live.mjs'
 
-const layers=[['color','Colore','palette','colorFx'],['dim','Dimmer','dim','dim'],['move','Movimento','move','move']]
+// Ordine voluto da Andrea: Dimmer, Colore, Movimento.
+const layers=[['dim','Dimmer','dim','dim'],['color','Colore','palette','colorFx'],['move','Movimento','move','move']]
 const padLayers=[...layers.map(([id,label])=>[id,label]),['optics','Ottiche']]
 const timingOptions=[[0,'Subito'],[1,'Prossimo beat'],[4,'Prossima misura (4 beat)']]
 export const padShortcutLabel=key=>key==='Space'?'Spazio':key
@@ -42,9 +43,7 @@ function padEditor(s) {
         '<div>'+options+'</div></fieldset>':'')
   }
   return '<section class="panel v2-editor" aria-labelledby="v2-editor-title"><div class="v2-section-head">'+
-    '<h2 id="v2-editor-title">'+(edit.name?escape(edit.name):'Configura pad')+'</h2>'+button('v2-pad-close','Chiudi',{className:'ghost'})+'</div>'+
-    '<div class="v2-editor-actions">'+button('v2-jump','Vai ai controlli',{value:'v2-controls',className:'ghost'})+
-    button('v2-pad-save','Salva pad',{className:'primary'})+'</div>'+
+    '<h2 id="v2-editor-title">Impostazioni del pad</h2>'+button('v2-jump','Vai ai controlli',{value:'v2-controls',className:'ghost'})+'</div>'+
     '<div class="v2-pad-entry">'+field('Nome',input('live-pad.name',edit.name,'text','maxlength="96"'))+
     field('Modalità',select('live-pad.mode',edit.mode,[['toggle','Attiva / Disattiva'],['flash','Flash · Tieni premuto']],
       'aria-label="Modalità del pad"'))+'</div>'+
@@ -70,7 +69,9 @@ function padsView(s) {
     const ready=pad&&padReady(project,pad)
     const keys=new Set(pad?.entries.flatMap(item=>padEntryKeys(project,item)))
     const included=padLayers.filter(([key])=>keys.has(key)).map(([,label])=>label).join(', ')
-    const hint=pad?(ready?groupNames.join(' · ')+' · '+included:'Da configurare'):'Configura'
+    const hint=pad?(ready?included:'Da configurare'):'Configura'
+    const groupIds=[...new Set(pad?.entries.map(item=>item.group)??[])]
+    const groupMarks=ready?'<span class="v2-pad-groups" title="'+escape(groupNames.join(' · '))+'">'+groupIds.map(id=>icon(groupIcon(s,id),14)).join('')+'</span>':''
     const flash=pad?.mode==='flash'
     const timing=ready?(flash?'Flash':timingOptions.find(([value])=>value===pad.timing)?.[1]):''
     const fade=ready&&!flash?Math.max(0,...pad.entries.map(item=>project.presets.find(preset=>preset.id===item.preset)?.fade??0)):0
@@ -78,7 +79,7 @@ function padsView(s) {
       (pad?.shortcut?'<kbd class="v2-pad-key">'+escape(padShortcutLabel(pad.shortcut))+'</kbd>':'')+
       (ready&&!flash?'<span class="v2-pad-fade" title="Dissolvenza">'+icon('clock',11)+' '+fadeLabel(fade)+'</span>':'')+
       '<span class="v2-pad-state">'+escape(timing)+'</span></span>'+
-      '<strong>'+escape(pad?.name??'Pad libero')+'</strong><small>'+escape(hint)+'</small>'
+      '<strong>'+escape(pad?.name??'Pad libero')+'</strong><span class="v2-pad-foot">'+groupMarks+'<small>'+escape(hint)+'</small></span>'
     return button(!editing&&ready?(flash?'v2-pad-flash':'v2-pad-fire'):'v2-pad-edit',content,{
       value:String(slot),className:'v2-pad'+(pad?' has-look':'')+(s.padEdit?.slot===slot?' is-editing':''),disabled:!editing&&ready&&!s.client,
       title:!editing&&ready?(flash?'Tieni premuto per attivare':'Tocca per attivare o disattivare'):''
@@ -102,8 +103,8 @@ function quickColors(s,project) {
       '" data-act="v2-quick-color" data-value="'+escape(group.id)+'/'+i+'" aria-label="Colore '+escape(hex)+
       '" title="'+escape(hex)+'" aria-pressed="'+(color.fx==='Solid'&&!color.emitter&&(color.solidIndex??0)===i)+'"></button>').join('')
     const native=nativeColors.filter(([kind])=>fixtures.some(f=>getMode(s,f).channels.some(c=>c.kind===kind))).map(([kind,label,hex])=>
-      '<button type="button" data-act="v2-quick-color" data-value="'+escape(group.id)+'/'+kind+'" aria-pressed="'+(color.emitter===kind)+
-      '"><i style="--native-color:'+hex+'"></i>'+label+'</button>').join('')
+      '<button type="button" class="native-led" data-act="v2-quick-color" data-value="'+escape(group.id)+'/'+kind+'" aria-pressed="'+(color.emitter===kind)+
+      '" aria-label="'+label+'" title="'+label+'"><i style="--native-color:'+hex+'"></i></button>').join('')
     return '<section class="panel v2-quick-group" aria-labelledby="quick-'+escape(group.id)+'"><h3 id="quick-'+escape(group.id)+'">'+
       escape(group.name)+'</h3><div class="swatches">'+swatches+'</div>'+
       (native?'<div class="v2-native-colors">'+native+'</div>':'')+'</section>'
@@ -121,11 +122,18 @@ function onAirView(s) {
     '<h2 id="v2-on-air-title">'+icon('activity',19)+' In onda</h2><strong id="v2-output-state"></strong>'+
     '<button type="button" class="ghost" id="v2-release-manual" data-act="v2-release-manual" hidden'+(s.client?'':' disabled')+
     ' title="I parametri toccati a mano vincono sui pad finché li rilasci">Rilascia manuale</button></div>'+
-    '<div class="v2-air-rows">'+groups.map(group=>'<article data-air-group="'+escape(group.id)+'"'+
+    // Una riga per gruppo: nome e fari, livello, pallino del colore reale, icone degli effetti dimmer e movimento.
+    '<div class="v2-air-rows">'+groups.map(group=>{
+      const ids=new Set(group.id==='all'?project.patch.map(f=>f.id):group.members??[])
+      const fixtures=project.patch.filter(f=>ids.has(f.id))
+      const moves=fixtures.some(f=>getMode(s,f)?.channels.some(c=>capabilities.move.includes(c.kind)))
+      return '<article data-air-group="'+escape(group.id)+'"'+
       (editing.some(entry=>entry.keys.length&&(entry.group==='all'||entry.group===group.id))?' class="pad-involved"':'')+
-      '><h3>'+escape(group.name)+'<span data-air-level></span></h3>'+
-      '<dl>'+layers.map(([key,label])=>'<div><dt>'+label+'</dt><dd><span data-air-layer="'+key+'">—</span>'+
-      (key==='color'?'<i data-air-swatch hidden></i>':'')+'</dd></div>').join('')+'</dl></article>').join('')+
+      '><h3>'+icon(groupIcon(s,group.id),14)+escape(group.name)+'</h3><small class="air-count">'+fixtures.length+(fixtures.length===1?' faro':' fari')+'</small>'+
+      '<span class="air-level" data-air-level></span>'+
+      '<span class="air-fx"><i class="air-dot" data-air-swatch title="Colore"></i>'+
+      '<span class="air-icon" data-air-layer="dim" title="Dimmer"></span>'+
+      (moves?'<span class="air-icon" data-air-layer="move" title="Movimento"></span>':'')+'</span></article>'}).join('')+
     '</div></section>'
 }
 
@@ -137,9 +145,11 @@ function padSettings(s) {
     '" aria-pressed="'+(i===index)+'">'+escape(groupName(item.group))+(edit.entries[1].preset?' · '+(i+1):'')+'</button>').join('')
   const controls=liveControls({...s,groups:[entry.group]},true)
   return '<section id="v2-controls" class="v2-pad-settings" aria-label="Controlli del pad">'+
-    '<div class="panel v2-pad-targets"><div class="v2-section-head"><h2>Controlli del pad</h2>'+
-    button('v2-pad-save','Salva modifiche',{className:'primary'})+'</div>'+
-    '<p class="empty">Le modifiche valgono dal prossimo richiamo del pad.</p>'+
+    '<div class="v2-pad-savebar">'+button('v2-pad-save',icon('check',18)+' Salva · <span id="v2-save-name">'+
+      escape(s.padEdit.name.trim()||'Pad '+(s.padEdit.slot+1))+'</span>',{className:'primary'})+
+      button('v2-pad-close','Chiudi',{className:'ghost'})+'</div>'+
+    '<div class="panel v2-pad-targets"><div class="v2-section-head"><h2>Controlli del pad</h2></div>'+
+    '<p class="empty">Evidenziati i parametri che il pad richiama. Le modifiche valgono dal prossimo richiamo.</p>'+
     '<div class="row wrap" role="group" aria-label="Gruppi del pad">'+assignments+'</div></div>'+
     '<div class="v2-tabs v2-pad-tabs" role="group" aria-label="Parametri del pad">'+padLayers.map(([id,label])=>
       '<button type="button" data-act="v2-pad-control" data-value="'+id+'" data-included="'+entry.keys.includes(id)+
@@ -153,15 +163,12 @@ export function liveV2View(s) {
   const tab=s.liveTab??'controls'
   const controls=!s.padEdit&&tab==='controls'?liveControls(s,true):null
   const sections=[['v2-air','In onda'],['v2-pads','Look'],['v2-controls','Controlli']]
-  return '<div class="live-v2'+(s.liveSplit?' live-split':'')+'"><div class="page-title"><div><h1>Live</h1><p>'+escape(project.name)+'</p></div>'+
-    '<div class="title-actions">'+
-    '<button type="button" class="ghost live-split-toggle" data-act="live-split" aria-pressed="'+Boolean(s.liveSplit)+
-    '" title="Pad e controlli affiancati su questo dispositivo">'+icon('split',16)+' Affiancata</button>'+
-    '<a class="small-link" href="#live">Manuale</a>'+
-    '<a class="small-link" href="#livesim" target="_blank" rel="noopener">'+icon('beam',17)+' LiveSim '+icon('external',13)+'</a></div></div>'+
+  // Live sempre affiancata: pad a sinistra, controlli a destra. Titolo solo per i lettori di schermo.
+  return '<div class="live-v2 live-split"><h1 class="sr-only">Live · '+escape(project.name)+'</h1>'+
     '<nav class="v2-jump" aria-label="Sezioni Live">'+sections.map(([id,label])=>button('v2-jump',label,{value:id})).join('')+'</nav>'+
     onAirView(s)+padsView(s)+(s.padEdit?
-    '<div class="v2-pad-workspace">'+padEditor(s)+padSettings(s)+'</div>':
+    // Impostazioni generali sotto i pad, controlli e Salva nella colonna di destra.
+    '<div class="v2-pad-general">'+padEditor(s)+'</div><div class="v2-pad-workspace">'+padSettings(s)+'</div>':
     '<div id="v2-controls"><div class="v2-tabs v2-workspace-tabs" role="group" aria-label="Viste dei controlli">'+
     [['controls','Controlli','settings'],['colors','Colori rapidi','palette'],['combos','Combo A/B','split']].map(([id,label,mark])=>
       '<button type="button" data-act="v2-tab" data-value="'+id+'" aria-pressed="'+(id===tab)+'">'+icon(mark,18)+' '+label+'</button>').join('')+
@@ -169,13 +176,13 @@ export function liveV2View(s) {
     '<section class="v2-manual" aria-label="Controlli manuali"><div class="v2-section-head v2-manual-head"><div class="v2-tabs">'+
     layers.map(([id,label,mark])=>'<button type="button" data-act="v2-layer" data-value="'+id+'" aria-pressed="'+(key===id)+'">'+
       icon(mark,18)+' '+label+'</button>').join('')+'</div><strong id="v2-mixed" hidden>Misto</strong>'+
-    button('v2-release','Torna allo show',{value:key,className:'ghost',disabled:!s.client})+'</div>'+
+    '</div>'+
     '<p class="v2-layer-notice" id="v2-layer-notice" hidden></p>'+
-    controls.cards[key]+'</section>'+controls.extras)+'</div>')+'</div>'
+    controls.cards[key]+'<div class="v2-release-row">'+button('v2-release','Ripristina '+layers.find(([id])=>id===key)[1].toLowerCase(),{value:key,className:'ghost',disabled:!s.client,
+      title:'Annulla le modifiche manuali a '+layers.find(([id])=>id===key)[1].toLowerCase()+' sui gruppi selezionati: tornano lo show salvato e i pad'})+'</div>'+
+    '</section>'+controls.extras)+'</div>')+'</div>'
 }
 
-const labels={Solid:'Fisso',Off:'Off',Static:'Fermo',Circle:'Cerchio',Square:'Quadrato',
-  'Beat Pulse':'Impulso a tempo',Rainbow:'Arcobaleno',Fan:'Ventaglio','Two Color':'Due colori'}
 export function updateLiveV2(s) {
   const status=s.status, project=getProject(s)
   if(!status||!document.querySelector('.live-v2'))return
@@ -209,17 +216,27 @@ export function updateLiveV2(s) {
     const ids=new Set(groupIds(row.getAttribute('data-air-group')))
     const peak=Math.max(0,...status.fixture.filter(fixture=>ids.has(fixture.id)).map(fixture=>fixture.intensity))
     row.querySelector('[data-air-level]').textContent=ids.size?Math.round(100*peak)+'%':''
-    for(const [key,,,property] of layers){
+    for(const [key,label,,property] of layers){
       const fixtures=lightFixtures(ids,key)
       const values=new Set(fixtures.map(fixture=>fixture[property]))
-      row.querySelector('[data-air-layer='+key+']').textContent=values.size>1||mixedSettings(fixtures,key)&&key!=='color'?'Misto':
-        [...values].map(value=>labels[value]??value)[0]??'—'
+      const mixed=values.size>1||mixedSettings(fixtures,key)&&key!=='color'
+      const value=[...values][0]
       if(key==='color'){
         const swatch=row.querySelector('[data-air-swatch]')
         const colors=[...new Set(fixtures.map(fixture=>fixture.color).filter(color=>/^#[0-9a-f]{6}$/i.test(color)))].slice(0,3)
-        swatch.toggleAttribute('hidden',!colors.length||status.blackout)
-        if(swatch instanceof HTMLElement)swatch.style.background=colors.length>1?'linear-gradient(90deg,'+colors.join(',')+')':colors[0]??''
+        if(swatch instanceof HTMLElement){
+          swatch.style.background=status.blackout||!colors.length?'':colors.length>1?'conic-gradient('+colors.join(',')+','+colors[0]+')':colors[0]
+          swatch.classList.toggle('empty',status.blackout||!colors.length)
+          swatch.title='Colore: '+(mixed?'misto':value?effectLabel(String(value)):'—')
+        }
+        continue
       }
+      const node=row.querySelector('[data-air-layer='+key+']')
+      if(!node)continue
+      const mark=mixed?'shuffle':value?effectIcons[value]??'activity':''
+      if(node.getAttribute('data-icon')!==mark){node.setAttribute('data-icon',mark);node.innerHTML=mark?icon(mark,16):'—'}
+      node.setAttribute('title',label+': '+(mixed?'misto':value?effectLabel(String(value)):'—'))
+      node.classList.toggle('mixed',mixed)
     }
   }
   document.querySelector('#v2-output-state').textContent=status.blackout?'Blackout':status.net.mode==='live'?'Art-Net':'Simulazione'

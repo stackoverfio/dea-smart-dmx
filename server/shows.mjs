@@ -1,4 +1,4 @@
-import { emptyProject, number, requireThat, uid, validateProject } from './model.mjs'
+import { emptyProject, layer, number, requireThat, uid, validateProject } from './model.mjs'
 import { fixturesFromPlan, planPatch } from './patch.mjs'
 import { updatePatchDefaults } from './patch-defaults.mjs'
 
@@ -33,6 +33,20 @@ export function guidedPatch(config,items,calibrations={},allowEmpty=false) {
   return project
 }
 
+// Solo per gli show nuovi del wizard: preset di movimento per le teste mobili, salvati come preset normali
+// (non automatici) così restano anche quando il patch cambia. Gli show esistenti non vengono toccati.
+const movementPresets=[['center','Centro','Static'],['circle','Cerchio','Circle'],['sweep-x','Sweep X','Horizontal Sweep'],['sweep-y','Sweep Y','Vertical Sweep']]
+function addMovementPresets(project){
+  const group=project.groups.find(g=>g.automatic==='moving')
+  if(!group)return
+  for(const [key,label,fx] of movementPresets){
+    const value=layer()
+    value.move.zone=project.zones[0]
+    Object.assign(value.move,{fx,offsetX:0,offsetY:0})
+    project.presets.push({id:group.id+'-move-'+key,name:group.name+' · '+label,group:group.id,keys:['move'],fade:0,layer:value})
+  }
+}
+
 export function makeGuidedShow(config,input,now=new Date()) {
   const name=newShowName(config,input.name)
   const project=guidedPatch(config,input.items,input.calibrations)
@@ -40,6 +54,7 @@ export function makeGuidedShow(config,input,now=new Date()) {
   const id=uid()
   const next={...config,active:id,projects:{[id]:project}}
   updatePatchDefaults(next)
+  addMovementPresets(project)
   if(input.preview===true){
     return {patch:project.patch,groups:project.groups,
       presets:project.presets.map(({id,name,group,layer})=>({id,name,group,fx:layer.dim.fx}))}

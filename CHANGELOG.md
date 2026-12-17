@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0-beta.3
+
+Beta: versione di collaudo, pubblicata come pre-release.
+
+- Live più essenziale: niente titolo, nome dello show e selettore Affiancata/Manuale/LiveSim; pad sempre affiancati ai controlli, quadrati e dimensionati per stare sullo schermo senza scorrere. La colonna dei controlli è più larga, con schede a tutta larghezza nell'ordine Dimmer, Colore, Movimento e meno riquadri annidati.
+- In onda a icone: per ogni gruppo nome, numero di fari, livello, un pallino con il colore reale e le icone dell'effetto dimmer e movimento (il movimento solo per i gruppi che si muovono).
+- Smart Show nascosto per ora; il pulsante nella barra compare solo se è rimasto acceso, per poterlo spegnere.
+- Tolti Flash gruppo, Strobe e Mix LED dagli altri comandi live. Torna allo show diventa Ripristina colore / dimmer / movimento. Bianco LED, Ambra LED e UV sono tasti tondi senza scritte, separati dalla palette.
+- Crea show: per le teste mobili il wizard aggiunge i preset e i pad di movimento Centro, Cerchio, Sweep X e Sweep Y. Gli show esistenti non cambiano.
+- Dimmer, Colore e Movimento: effetti sopra e parametri sotto; Music Sync è un solo tasto a tutta larghezza sopra le divisioni, senza l'etichetta Battuta.
+- Modifica pad: un solo Salva grande in cima con il nome del pad, impostazioni generali sotto i pad, parametri richiamati dal pad evidenziati nelle schede. Il salvataggio non ridisegna più due volte la pagina e il server calcola lo stato una volta sola.
+- Pad attivo a colore pieno invece della cornice: verde con Art-Net acceso, grigio chiaro in simulazione.
+- Pad con il nome al centro e, in basso, le icone dei gruppi a cui si applicano. Teste mobili, fari fissi e fumo hanno un'icona dedicata; per i gruppi personalizzati l'icona si sceglie nel Patch e compare anche nei pulsanti dei gruppi e in In onda.
+- Latenza, CPU e temperatura in un'unica bubble nella barra, visibile anche su iPad.
+- Sidebar: il tasto DMX accende e spegne Art-Net come prima; sotto ci sono Riavvia e Spegni del Raspberry Pi, con conferma.
+- Raspberry Pi: Alimentazione e ripristino divisi in due blocchi, con lo stato del ripristino dopo un riavvio e il motivo quando i comandi non sono disponibili.
+
 ## 0.5.0-beta.2
 
 Beta: versione di collaudo, pubblicata come pre-release.
