@@ -125,3 +125,9 @@ test('Impostazioni: tutte le sezioni si aprono e il salvataggio funziona',async(
   await app.locator('[data-act=settings-save]').first().click()
   await expect(app.locator('#toast')).toContainText('Impostazioni salvate')
 })
+
+test('La latenza con il controller compare con il LED di stato',async({app})=>{
+  await app.goto(app.url().split('#')[0]+'#live2')
+  await expect(app.locator('#latency')).toHaveAttribute('data-level',/good|slow|bad/,{timeout:8000})
+  await expect(app.locator('#latency b')).toHaveText(/^\d+$/)
+})

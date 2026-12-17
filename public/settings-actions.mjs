@@ -63,6 +63,7 @@ export function settingsActions(ctx) {
       updateHostControls(s)
       try{
         await api('/api/host/power','POST',{action,confirm:true})
+        s.hostPower={action,at:Date.now()}
         show(reboot?'Riavvio richiesto':'Spegnimento richiesto')
       }finally{s.piRequest=false;updateHostControls(s)}
     },

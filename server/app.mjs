@@ -353,6 +353,8 @@ async function handle(req,res) {
         throw error
       }
       log('host_power',{action})
+      // Tutti i dispositivi collegati mostrano la schermata di riavvio o spegnimento invece di "connessione persa".
+      push('hostPower',{action})
       push('hostControls',hostControls())
       json(res,202,{ok:true});return
     }
@@ -573,6 +575,8 @@ server.on('upgrade',(req,socket,head)=>{
     clients.delete(id)
     if(!shutting) worker.postMessage({type:'release',client:id})
   },message=>{
+    // Misura della latenza dal client: risposta immediata con lo stesso numero.
+    if(message.startsWith('ping:')&&message.length<=24){client.socket?.send(JSON.stringify({type:'pong',value:message.slice(5)}));return true}
     if(message!=='dmx:0'&&message!=='dmx:1')return false
     client.monitor=message==='dmx:1'
     if(client.monitor&&client.socket)client.socket.send(JSON.stringify({type:'dmxFrames',value:dmxFrames()}),true)
@@ -581,7 +585,7 @@ server.on('upgrade',(req,socket,head)=>{
   if(!ws){log('ws_refused',{reason:'handshake',ip:req.socket.remoteAddress});return}
   client.socket=ws
   clients.set(id,client)
-  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,...snapshot(),status:latest,host:hostMonitor.reading,
+  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,...snapshot(),status:latest,host:hostMonitor.reading,
     pioneerMidi:midi.snapshot(),updates:ota.status()}})
   ws.send(hello)
   log('ws_open',{ip:req.socket.remoteAddress,session:session.slice(0,8),clients:clients.size,hello:Buffer.byteLength(hello),

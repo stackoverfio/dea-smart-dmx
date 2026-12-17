@@ -166,6 +166,7 @@ function handleControllerMessage(type,value){
 }
 function controllerMessage(type,value){
   if(type==='hello'){
+    s.hostPower=null
     if(typeof value.version==='string'){
       if(serverVersion!==null&&serverVersion!==value.version){
         connection.pause()
@@ -190,6 +191,7 @@ function controllerMessage(type,value){
   if(type==='config'){applyConfig(value); if(draftRevision===undefined)render();else updateTelemetry()}
   if(type==='auth')updateAuth(value)
   if(type==='hostControls'){s.hostControls=value;updateTelemetry()}
+  if(type==='hostPower'&&(value?.action==='reboot'||value?.action==='poweroff')){s.hostPower={action:value.action,at:Date.now()};return}
   if(type==='pioneerMidi'){
     s.pioneerMidi=value
     if(s.page==='settings')updatePioneerSettings(s)
@@ -275,7 +277,8 @@ function header() {
     '<button type="button" class="sidebar-toggle" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
     '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+icon('sidebar',20)+'</button>'+
     '<a class="top-brand" href="#live2" aria-label="'+brandName+'">'+brandMark+'</a>'+
-    '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div></div>'+
+    '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div>'+
+      '<span class="latency" id="latency" data-level="none" title="Latenza con il controller"><i></i><b>--</b><small>ms</small></span></div>'+
     hostWidget()+'</div>'+
     '<div class="top-controls"'+inert+'><div class="bpm"><label for="bpm">BPM</label><input id="bpm" data-field="bpm" aria-label="BPM manuale" type="number" min="30" max="300" step=".1" value="'+
     (t?.clock.bpm.toFixed(1)??'124.0')+'"><small id="bpm-source">MANUALE</small>'+
@@ -329,6 +332,7 @@ function render() {
 }
 function updateTelemetry() {
   connection.updateOverlay()
+  connection.showLatency()
   updateHostControls(s)
   renderUpdateStatus(s)
   renderDevices(s)
