@@ -22,6 +22,7 @@ export function upgrade(req,socket,head,onClose,onMessage) {
   socket.setNoDelay(true)
   let buffer=Buffer.alloc(0)
   let lastPong=Date.now()
+  let pingAt=0,pongMs=null
   let latest=null
   // Motivo della chiusura, per la diagnostica nel journal.
   let peak=0,drops=0
@@ -68,7 +69,10 @@ export function upgrade(req,socket,head,onClose,onMessage) {
       buffer=buffer.subarray(length+6)
       if(op===8){why('client close '+(payload.length>=2?payload.readUInt16BE(0):''));close();return}
       if(op===9) send(10,payload)
-      if(op===10) lastPong=Date.now()
+      if(op===10){
+        lastPong=Date.now()
+        if(pingAt){pongMs=Math.round(performance.now()-pingAt);pingAt=0}
+      }
       if(op===1 && !onMessage(payload.toString('utf8'))){close(1003);return}
     }
   }
@@ -78,11 +82,12 @@ export function upgrade(req,socket,head,onClose,onMessage) {
   socket.on('end',()=>why('fine dal client'))
   const ping=setInterval(()=>{
     if(Date.now()-lastPong>12000){why('nessun pong');socket.destroy()}
-    else send(9,Buffer.alloc(0),true)
+    else if(socket.writableLength<32_000){pingAt=performance.now();send(9,Buffer.alloc(0),true)}
   },5000)
   socket.once('close',()=>{clearInterval(ping);onClose(reason||'chiuso')})
   if(head.length) read(head)
   return {
+    latency:()=>pongMs,
     queueStats:()=>({peak,drops}),
     send(data,droppable=false){flushLatest();send(1,Buffer.from(data),droppable)},
     sendLatest(data){latest=Buffer.from(data);flushLatest()},

@@ -113,7 +113,7 @@ fn launch(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         let url: tauri::Url = address.parse().unwrap();
         let origin = url.origin();
         if WebviewWindowBuilder::new(&handle, "console", WebviewUrl::External(url))
-            .title("DEA Smart DMX · Desktop 0.7.0-beta.1 · Simulazione")
+            .title("DEA Smart DMX · Desktop 0.7.0-beta.1")
             .inner_size(1280., 800.)
             .min_inner_size(800., 540.)
             .on_navigation(move |next| next.origin() == origin)
@@ -137,13 +137,13 @@ fn main() {
         .manage(Controller::default())
         .setup(|app| {
             let menu = MenuBuilder::new(app)
-                .text("open", "Apri console")
+                .text("open", "Mostra DEA Smart DMX")
                 .separator()
                 .text("stop", "Arresta e chiudi…")
                 .build()?;
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("DEA Smart DMX · Simulazione")
+                .tooltip("DEA Smart DMX · Desktop")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {

@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
+import { DesktopManager } from './manager.mjs'
 
 const data=process.argv[2]
 if(!data||!isAbsolute(data))throw new Error('Percorso dati desktop non valido')
@@ -13,9 +14,12 @@ const lock=new DatabaseSync(join(data,'desktop.lock.sqlite'),{timeout:3000})
 lock.exec('BEGIN EXCLUSIVE')
 process.on('exit',()=>lock.close())
 for(const key of Object.keys(process.env))if(key.startsWith('DMX_'))delete process.env[key]
-Object.assign(process.env,{DMX_DATA:data,DMX_PORT:'0',DMX_HOST:'127.0.0.1',DMX_DESKTOP_SIMULATION:'1'})
+Object.assign(process.env,{DMX_DATA:data,DMX_PORT:'0',DMX_HOST:'127.0.0.1',DMX_DESKTOP:'1'})
 
-const {server,stop,issueDesktopTicket}=await import('../server/app.mjs')
+const manager=new DesktopManager(data)
+await manager.load()
+const {server,stop,issueDesktopTicket,installDesktop}=await import('../server/app.mjs')
+installDesktop(manager)
 if(!server.listening)await once(server,'listening')
 const origin='http://127.0.0.1:'+server.address().port
 process.stdin.once('end',stop)

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desktop Manager · DEA Smart DMX</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="manager.css">
+<script type="module" src="manager.mjs"></script>
+</head>
+<body>
+<header><div class="wrap row">
+  <img src="/icon.svg" width="40" height="40" alt="">
+  <div class="logo">DEA<span>SMART DMX</span></div>
+  <h1>Desktop Manager</h1>
+  <span id="version"></span>
+</div></header>
+<main class="wrap">
+  <div class="row summary">
+    <div><small>Controller locale</small><strong id="health">Connessione…</strong></div>
+    <div><small>Motore</small><strong id="hz">—</strong></div>
+    <div><small>Latenza locale</small><strong id="delay">—</strong></div>
+    <div><small>Uscita DMX</small><strong id="mode">—</strong></div>
+    <a class="primary" href="/" data-icon="live">Apri console Live</a>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div class="grid">
+    <div>
+      <section>
+        <div class="row"><h2 data-icon="network">Interfacce di rete</h2><button id="refresh" data-icon="activity">Aggiorna</button></div>
+        <form id="profile">
+          <label>Uscita Art-Net<select id="output"></select></label>
+          <label>Discovery Art-Net<select id="discovery"></select></label>
+          <label>Controllo remoto<select id="control"></select></label>
+          <label>Porta HTTP / WS<input id="port" type="number" min="1024" max="65535" required></label>
+          <label>Pro DJ Link<select id="pioneer"></select></label>
+          <small>Pro DJ Link memorizza la preferenza. Ricezione e MIDI non disponibili in questa beta. Nessuna modifica agli IP di sistema.</small>
+          <div class="row"><small id="dirty">Solo per questo computer</small><button id="save" disabled>Salva rete</button></div>
+        </form>
+      </section>
+      <section>
+        <div class="row"><h2 data-icon="patch">Art-Net</h2><span id="target" class="mono"></span></div>
+        <p id="route"></p>
+        <div class="actions"><button id="scan">Cerca nodi</button><button id="allow">Autorizza uscita</button></div>
+        <div id="nodes"></div>
+      </section>
+    </div>
+    <div>
+      <section>
+        <div class="row"><h2 data-icon="sim">iPad e smartphone</h2><span class="badge" id="lan">Disattivato</span></div>
+        <p id="remote"></p>
+        <div class="row pair" hidden id="access">
+          <img id="qr" alt="QR per aprire il controller" width="148" height="148">
+          <div><strong id="url" class="mono"></strong>
+          <p>Inquadra il QR e inserisci il codice nel campo password.</p>
+          <button id="pair">Genera codice</button><output id="code"></output></div>
+        </div>
+        <button id="toggle">Abilita controllo remoto</button>
+      </section>
+      <section>
+        <div class="row"><h2 data-icon="grid">Dispositivi</h2><span id="count"></span></div>
+        <div id="devices"></div>
+      </section>
+      <section>
+        <h2 data-icon="activity">Diagnostica</h2>
+        <p id="stats"></p>
+        <div id="adapters"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog><h2 id="question"></h2><p id="detail"></p>
+<form method="dialog" class="actions"><button value="cancel" autofocus>Annulla</button><button value="yes" id="proceed">Conferma</button></form></dialog>
+</body></html>

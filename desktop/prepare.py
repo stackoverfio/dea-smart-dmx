@@ -38,4 +38,8 @@ for name in files.decode().strip('\0').split('\0'):
     (out/name).parent.mkdir(exist_ok=True,parents=True)
     shutil.copyfile(repo/name, out/name)
 (out/'desktop').mkdir()
-shutil.copyfile(here/'controller.mjs',out/'desktop/controller.mjs')
+for name in ['controller.mjs','manager.mjs','manager.html','manager.css','ui.mjs',
+             'node_modules/qrcode-generator/dist/qrcode.mjs']:
+    dest=out/'desktop'/name
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(here/name,dest)

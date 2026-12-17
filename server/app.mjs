@@ -78,10 +78,15 @@ function disconnectSession(id) {
 }
 function devices(current) {
   const connected=new Map()
-  for(const c of clients.values())connected.set(c.session,(connected.get(c.session)??0)+1)
+  const latency=new Map()
+  for(const c of clients.values()){
+    connected.set(c.session,(connected.get(c.session)??0)+1)
+    if(manager&&c.socket.latency()!==null)latency.set(c.session,c.socket.latency())
+  }
   return {sessionDays:sessions.days,sessionDayOptions:SESSION_DAYS,devices:[...sessions.items.values()]
     .sort((a,b)=>b.lastSeen-a.lastSeen)
     .map(s=>({id:publicId(s.id),name:s.name,agent:s.agent,ip:s.ip,created:s.created,lastSeen:s.lastSeen,
+      ...(manager?{latency:latency.get(s.id)??null}:{}),
       connections:connected.get(s.id)??0,current:s.id===current,password:s.passwordHash!==null}))}
 }
 async function authenticate(candidate,ip,record=storage.password()) {
@@ -169,7 +174,13 @@ const KIOSK_NAME='Schermo locale'
 // Vero solo per la sessione dello schermo collegato al Pi: decide overlay e comandi che hanno senso lì.
 const localScreen=(id,req)=>{const s=sessions.items.get(id);return Boolean(s&&s.name===KIOSK_NAME&&s.passwordHash===null&&loopback(req.socket.remoteAddress))}
 const loopback=ip=>/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(String(ip??''))
-let desktopTicket=''
+let desktopTicket='', desktopSession='', manager=null
+export function installDesktop(instance){
+  manager=instance
+  instance.attach(handler,handleUpgrade,command=>dispatch({ ...command,type:'desktopRoute' },null))
+}
+const localDesktop=req=>manager&&loopback(req.socket.remoteAddress)&&req.socket.localAddress==='127.0.0.1'&&
+  req.headers.host==='127.0.0.1:'+req.socket.localPort
 export function issueDesktopTicket(){
   desktopTicket=randomBytes(32).toString('base64url')
   const timer=setTimeout(()=>{desktopTicket=''},60000)
@@ -183,8 +194,9 @@ async function kioskToken(){
   return token.length>=16?token:null
 }
 async function kioskLogin(req,res){
-  const done=headers=>{res.writeHead(303,{Location:'/','Cache-Control':'no-store',...headers});res.end()}
-  if(signed(req)){done();return}
+  const done=headers=>{res.writeHead(303,{Location:manager?'/desktop/':'/','Cache-Control':'no-store',...headers});res.end()}
+  if(!manager&&signed(req)){done();return}
+  if(manager&&!localDesktop(req)){json(res,403,{});return}
   const host=String(req.headers.host??'').replace(/:\d+$/,'')
   const candidate=new URL(req.url,'http://local').searchParams.get('t')??''
   const local=loopback(req.socket.remoteAddress)&&(host==='127.0.0.1'||host==='localhost')
@@ -200,6 +212,7 @@ async function kioskLogin(req,res){
   if(sessions.size>=MAX_SESSIONS){const oldest=sessions.oldest();if(oldest)sessions.remove(oldest.id)}
   const {token:value,session}=sessions.create({passwordHash:null,ip:req.socket.remoteAddress,agent:req.headers['user-agent']})
   session.name=KIOSK_NAME
+  if(manager)desktopSession=session.id
   sessions.update(session)
   log('kiosk_login')
   done({'Set-Cookie':sessionCookie(value)})
@@ -346,6 +359,28 @@ async function handle(req,res) {
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+  if(manager&&path.startsWith('/desktop/')){
+    if(!localDesktop(req)||!desktopSession||signed(req)!==desktopSession||!allowedOrigin(req)){
+      json(res,403,{error:'Manager disponibile solo nella finestra locale.'});return
+    }
+    if(path==='/desktop/state'){
+      if(method==='POST'){
+        requireThat(req.headers.origin==='http://'+req.headers.host,'Origine non autorizzata')
+        const change=await body(req,4096)
+        requireThat(!shutting&&signed(req)===desktopSession,'Sessione terminata')
+        await manager.change(change)
+      }else requireThat(method==='GET','Metodo non consentito')
+      const {ip,broadcast,rate}=config.projects[config.active].settings
+      json(res,200,{...manager.status(),version:installedVersion,hz:latest?.hz,late:latest?.late,
+        net:latest?.net,route:latest?.desktopRoute,blackout:latest?.blackout,ip,broadcast,rate,
+        devices:devices(desktopSession).devices});return
+    }
+    if(method==='GET'){
+      const file=await manager.asset(path)
+      if(file){res.writeHead(200,{'Content-Type':file.type,'Cache-Control':'no-store'});res.end(file.content);return}
+    }
+    json(res,404,{});return
+  }
   if(path==='/health' && method==='GET'){json(res,latest?200:503,{ok:Boolean(latest)});return}
   // Per la pagina di avvio del kiosk (file://), che non può leggere JSON da un'altra origine: un'immagine carica solo a motore pronto.
   if(path==='/health.svg' && method==='GET'){
@@ -357,11 +392,12 @@ async function handle(req,res) {
     if(!allowedOrigin(req)){json(res,403,{error:'Origine non autorizzata'});return}
     if(path==='/api/login' && method==='POST'){
       const {key}=await body(req,4096)
-      const identity=await authenticate(key,req.socket.remoteAddress)
+      const paired=manager&&!localDesktop(req)&&manager.consume(key)
+      const identity=paired?{passwordHash:currentPasswordHash()}:await authenticate(key,req.socket.remoteAddress)
       if(!identity){json(res,401,{error:'Password o chiave del server errata'});return}
       refreshSessions()
       if(sessions.size>=MAX_SESSIONS){
-        if(identity.passwordHash!==null){json(res,429,{error:'Troppe sessioni attive'});return}
+        if(manager||identity.passwordHash!==null){json(res,429,{error:'Troppe sessioni attive'});return}
         const oldest=sessions.oldest()
         if(oldest)sessions.remove(oldest.id)
         refreshSessions()
@@ -565,6 +601,7 @@ async function handle(req,res) {
       json(res,200,desk);return
     }
     if(path==='/api/logout' && method==='POST'){
+      requireThat(session!==desktopSession,'Chiudi il controller dal menu Desktop.')
       disconnectSession(session)
       json(res,200,{ok:true},{'Set-Cookie':'dmx_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+secureCookie})
       return
@@ -577,7 +614,7 @@ async function handle(req,res) {
       json(res,200,devices(session));return
     }
     if(path==='/api/devices/disconnect-others' && method==='POST'){
-      for(const s of [...sessions.items.values()])if(s.id!==session)disconnectSession(s.id)
+      for(const s of [...sessions.items.values()])if(s.id!==session&&s.id!==desktopSession)disconnectSession(s.id)
       log('devices_disconnected',{scope:'others'})
       json(res,200,devices(session));return
     }
@@ -585,6 +622,7 @@ async function handle(req,res) {
     if(deviceMatch&&(method==='PUT'||method==='DELETE')){
       const target=sessions.byPublicId(deviceMatch[1])
       if(!target){json(res,404,{error:'Dispositivo non trovato'});return}
+      requireThat(target.id!==desktopSession,'La console locale è gestita dal Desktop Manager.')
       if(method==='DELETE'){
         disconnectSession(target.id)
         log('device_disconnected',{device:publicId(target.id)})
@@ -621,7 +659,9 @@ async function handle(req,res) {
     if(path==='/api/command' && method==='POST'){
       const input=await body(req)
       requireThat(!powerPending,'Spegnimento o riavvio in corso')
-      requireThat(!['wizardTest','prepareUpdate','releaseUpdate','hostRecovery','cancelRecovery','preparePower','releasePower'].includes(input.command?.type),'Comando riservato')
+      requireThat(!['desktopRoute','wizardTest','prepareUpdate','releaseUpdate','hostRecovery','cancelRecovery','preparePower','releasePower'].includes(input.command?.type),'Comando riservato')
+      if(manager&&input.command?.type==='mode'&&input.command.value==='live')
+        requireThat(session===desktopSession&&localDesktop(req),'Accendi Art-Net dalla console locale.')
       const client=clients.get(input.client)
       requireThat(!input.client || client?.session===session,'Connessione del client non valida')
       const view=input.view??'live2'
@@ -674,7 +714,7 @@ const handler=(req,res)=>handle(req,res).catch(error=>{
   else res.destroy()
 })
 const server=secure?https.createServer({cert:await readFile(process.env.DMX_TLS_CERT),key:await readFile(process.env.DMX_TLS_KEY)},handler):http.createServer(handler)
-server.on('upgrade',(req,socket,head)=>{
+function handleUpgrade(req,socket,head){
   // Node rimuove il gestore errori del server dal socket in upgrade: senza questo un reset del client fa uscire il processo.
   socket.on('error',()=>socket.destroy())
   const session=signed(req)
@@ -715,13 +755,15 @@ server.on('upgrade',(req,socket,head)=>{
   if(!ws){log('ws_refused',{reason:'handshake',ip:req.socket.remoteAddress});return}
   client.socket=ws
   clients.set(id,client)
-  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,local:localScreen(session,req),...snapshot(),
+  const hello=JSON.stringify({type:'hello',value:{id,version:installedVersion,ping:true,local:localScreen(session,req),
+    ...(manager?{desktop:session===desktopSession&&localDesktop(req)?'local':'lan'}:{}),...snapshot(),
     ...(requested?{stream:1,...(Number(requested[1])===revision?{config:undefined}:{})}:{}),status:latest,host:hostMonitor.reading,
     pioneerMidi:midi.snapshot(),updates:ota.status()}})
   ws.send(hello)
   log('ws_open',{ip:req.socket.remoteAddress,session:session.slice(0,8),clients:clients.size,hello:Buffer.byteLength(hello),
     agent:String(req.headers['user-agent']??'').slice(0,160)})
-})
+}
+server.on('upgrade',handleUpgrade)
 const port=Number(process.env.DMX_PORT??8080), host=process.env.DMX_HOST??'127.0.0.1'
 server.listen(port,host,()=>{
   const protocol=secure?'https://':'http://'
@@ -736,6 +778,7 @@ server.listen(port,host,()=>{
 function stop(){
   if(shutting)return
   shutting=true
+  manager?.close()
   clearInterval(watchdog)
   clearTimeout(hostTimer)
   midi.stop()

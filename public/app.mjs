@@ -205,6 +205,7 @@ function controllerMessage(type,value){
       serverVersion=value.version
     }
     s.localScreen=value.local===true
+    s.desktop=value.desktop
     s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
     lastFingerprint=controlsFingerprint(s.status)
     s.pioneerMidi=value.pioneerMidi
@@ -383,11 +384,12 @@ function render() {
     ' aria-label="Uscita DMX (Art-Net)" aria-checked="false" disabled>'+icon('network',24)+
     '<span class="sidebar-artnet-label">DMX</span><strong id="artnet-switch-state">Spento</strong></button>'+
     '<div class="sidebar-divider" role="presentation"></div>'+showMenu(s,menuOpen)+
+    (s.desktop?(s.desktop==='local'?'<a class="ghost sidebar-terminal" href="/desktop/">'+icon('network',17)+'<span>Desktop Manager</span></a>':''):
     '<div class="sidebar-power" role="group" aria-label="Raspberry Pi">'+
     '<button type="button" class="ghost" data-act="pi-power" data-value="reboot" disabled title="Riavvia il Raspberry Pi" aria-label="Riavvia il Raspberry Pi">'+icon('reboot',17)+'<span>Riavvia</span></button>'+
     '<button type="button" class="ghost sidebar-poweroff" data-act="pi-power" data-value="poweroff" disabled title="Spegni il Raspberry Pi" aria-label="Spegni il Raspberry Pi">'+icon('power',17)+'<span>Spegni</span></button>'+
     '</div>'+(s.localScreen?'<button type="button" class="ghost sidebar-terminal" data-act="pi-terminal" title="Passa al terminale del Raspberry Pi" aria-label="Vai al terminale">'+
-      icon('terminal',17)+'<span>Terminale</span></button>':'')+'</div></aside>'+
+      icon('terminal',17)+'<span>Terminale</span></button>':''))+'</div></aside>'+
     '<div class="main">'+header()+'<div class="workspace">'+(deskLocked()?deskGate():views[s.page](s))+'</div></div></div>'
   $('.workspace').scrollTop=current
   updateHostView(s)
