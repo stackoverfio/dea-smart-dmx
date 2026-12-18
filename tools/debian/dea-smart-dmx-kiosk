@@ -37,7 +37,7 @@ case "$1" in
         check_seat
         if [[ $1 == installa ]]; then
             apt-get update
-            apt-get install --no-install-recommends cage chromium chromium-sandbox kbd libpam-systemd dbus-user-session fonts-dejavu-core libgl1-mesa-dri
+            apt-get install --no-install-recommends cage chromium chromium-sandbox kbd udev libpam-systemd dbus-user-session fonts-dejavu-core libgl1-mesa-dri
         fi
         for cmd in cage chromium chvt; do command -v "$cmd" >/dev/null || die 'Esegui prima sudo dea-smart-dmx-kiosk installa'; done
         if ! getent passwd "$user" >/dev/null; then
@@ -45,6 +45,9 @@ case "$1" in
         fi
         [[ $(getent passwd "$user" | cut -d: -f6,7) == "/var/lib/$user:/usr/sbin/nologin" ]] || die 'Utente kiosk incompatibile'
         install -d -o "$user" -g "$user" -m700 "/var/lib/$user"
+        for group in video render; do
+            if getent group "$group" >/dev/null; then usermod -aG "$group" "$user"; fi
+        done
         install -d -o root -g root -m755 "$config"
         if [[ ! -s $token ]]; then
             temp=$(mktemp "$config/.token.XXXXXX")

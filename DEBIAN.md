@@ -2,9 +2,13 @@
 
 Un unico pacchetto **amd64** per CPU Intel e AMD x86 a 64 bit, inclusi Gigabyte BRIX GB-BSi3HA-6100 e NiPoGi AK1PLUS N100. Destinazione prevista Debian 12 o 13 con systemd. Il Raspberry Pi usa [l’installatore ARM64](RASPBERRY_INSTALL.md).
 
+## Mini PC dedicato senza desktop
+
+Consigliato Debian 13 amd64 netinst con Ethernet in DHCP su una rete con Internet. Puoi usare l’installazione grafica. Lascia vuota la password di root per usare sudo con il primo utente. Nella selezione software scegli solo **Server SSH** e **Utilità di sistema standard**. Evita un disco che richiede lo sblocco manuale se vuoi l’avvio incustodito. Dopo il riavvio è normale vedere il login testuale.
+
 ## Installazione
 
-Controlla con `dpkg --print-architecture` che il risultato sia `amd64`. Dalla [release scelta](https://github.com/stackoverfio/dea-smart-dmx/releases) scarica il file `_amd64.deb` e il corrispondente `.deb.sha256` in una cartella vuota. Apri un terminale in quella cartella.
+Controlla con `dpkg --print-architecture` che il risultato sia `amd64`. Copia in una cartella vuota il file `_amd64.deb` e il corrispondente `.deb.sha256` dello stesso pacchetto. Apri un terminale in quella cartella.
 
 ```bash
 sha256sum -c ./*.deb.sha256 && sudo apt install ./*.deb
@@ -16,7 +20,20 @@ Apri [la console locale](http://127.0.0.1:8080) nel browser e inserisci la chiav
 
 Per trasferire uno show, esporta un backup JSON dal controller attuale e usa **Impostazioni → Ripristino JSON** sul PC. Verifica prima in simulazione. Evita che il PC e il Pi trasmettano insieme allo stesso universo sullo stesso nodo.
 
-## Desktop e schermo intero
+## Schermo automatico senza desktop
+
+Dopo aver installato il pacchetto, con Internet disponibile e senza un gestore di accesso grafico, esegui
+
+```bash
+sudo dea-smart-dmx-kiosk installa
+sudo dea-smart-dmx-kiosk stato
+```
+
+Il comando installa Cage e Chromium e abilita la sessione dedicata su tty7. Usa `attiva` al posto di `installa` se tutte le dipendenze sono già presenti. Con monitor collegato appare il logo durante il caricamento dell’app. Il boot di Debian rimane invariato. Senza monitor il motore resta attivo e il kiosk attende il collegamento. Chi ha accesso fisico allo schermo può comandare le luci grazie all’accesso locale automatico.
+
+Con **Ctrl+Alt+F2** vai al login testuale e con **Ctrl+Alt+F7** torni alla console luci. Usa `sudo dea-smart-dmx-kiosk ferma` per sospendere lo schermo fino al riavvio e `sudo dea-smart-dmx-kiosk avvia` per riaprirlo. Con `sudo dea-smart-dmx-kiosk disattiva` disabiliti l’avvio e rimuovi il token. Il motore resta attivo. Per la diagnostica usa `journalctl -u dea-smart-dmx-kiosk -b --no-pager`.
+
+## Alternativa con desktop già installato
 
 Con una sessione grafica aperta, installa `xdg-utils` per la voce DEA SMART DMX nel menu applicazioni. Per una finestra Chromium a schermo intero esegui come utente del desktop il secondo comando.
 
@@ -45,7 +62,12 @@ Su un PC dedicato con NetworkManager attivo, scheda Wi-Fi compatibile con modali
 
 ```bash
 sudo apt install network-manager dnsmasq-base nftables iw ethtool
-nmcli device status
+sudo dea-smart-dmx-rete stato
+```
+
+Il controllo legge la configurazione senza modificarla. Se la scheda è indicata come `unmanaged`, verifica dalla console locale se ifupdown la configura in `/etc/network/interfaces` o `/etc/network/interfaces.d/`. Prima di migrare la scheda salva la configurazione e tieni disponibile la console. Conserva il loopback e le altre reti. Quando le due schede sono gestite da NetworkManager avvia il wizard.
+
+```bash
 sudo dea-smart-dmx-rete
 ```
 
@@ -58,4 +80,4 @@ Per aggiungere la TP-Link come **secondo** hotspot dopo aver configurato quello 
 - Controlla i log con `journalctl -u dea-smart-dmx -n 60 --no-pager`. Per il MIDI XDJ-XZ installa anche `alsa-utils`.
 - Per aggiornare, esporta prima lo show e ripeti l’installazione con il nuovo pacchetto a banco fermo. APT ordina `0.6.1~beta.1-1` prima di `0.6.1-1`. I dati rimangono in `/var/lib/dea-smart-dmx`.
 - Con `sudo apt remove dea-smart-dmx` rimuovi il programma. I dati e i profili di rete creati esplicitamente rimangono sul computer.
-- Gli aggiornamenti OTA dall’app, i comandi di alimentazione, il recupero automatico dell’uscita e la gestione del terminale del Pi restano specifici dell’installazione Raspberry. Su PC usa APT e i comandi di sistema.
+- Gli aggiornamenti OTA dall’app, i comandi di alimentazione e il recupero automatico dell’uscita restano specifici dell’installazione Raspberry. Su PC usa APT e i comandi di sistema.

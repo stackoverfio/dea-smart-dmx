@@ -24,6 +24,9 @@ version=$("$app/node" -p 'require("./package.json").version')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
 debversion="${version/-beta./~beta.}-2"
 cp -R server public package.json "$app/"
+sed -i "s/'pi','Raspberry Pi'/'pi','Hardware'/;s/del Raspberry Pi/del PC/g;s/il Raspberry Pi/il PC/g" "$app/public/app.mjs"
+sed -i 's|<h1>Raspberry Pi</h1>|<h1>Hardware</h1>|;s/Stato Raspberry Pi/Stato hardware/g;s/stato Raspberry Pi/stato hardware/g' "$app/public/host-view.mjs"
+sed -i 's/smart-dmx-kiosk schermo/sudo dea-smart-dmx-kiosk avvia/g;s/terminale del Raspberry Pi/terminale del PC/g' "$app/public/settings-actions.mjs"
 find "$app/server" "$app/public" -type f -exec chmod 644 {} +
 find "$app/server" "$app/public" -type d -exec chmod 755 {} +
 chmod 644 "$app/package.json"
@@ -60,6 +63,7 @@ sed 's|/usr/local/sbin/|/usr/sbin/|g' deploy/dual-wifi.py > root/usr/sbin/smart-
 chmod 755 root/usr/sbin/smart-dmx-wifi
 # The separate Pi update network is not used by apt on PC.
 sed -e '/^prompt .*client DHCP/,/^esac$/c update_dhcp=no' \
+    -e '/Nome interfaccia non valido/a\  [[ "$(nmcli -g GENERAL.STATE device show "$iface")" != "10 "* ]] || fail "Scheda $iface non gestita. Controlla sudo dea-smart-dmx-rete stato."' \
     -e '/^update_network=/,$d' -e 's/Raspberry Pi OS/Debian/g;s/del Pi/del PC/g' \
     deploy/network-wizard.sh > "$app/network-wizard.sh"
 for file in deploy/smart-dmx-djlink{.socket,@.service,-prepare@.service}; do

@@ -1,5 +1,9 @@
 # Sviluppo e API
 
+## Debian amd64
+
+Nel kiosk Debian `POST /api/host/terminal` richiede la sessione locale autenticata su loopback, la directory runtime del servizio e il percorso systemd attivo. Scrive il segnale per passare a tty2 senza arrestare il motore. Verificare su PC fisico avvio con e senza monitor, collegamento a caldo, ritorno a tty7 e rete a uscita disabilitata. Vedi [DEBIAN.md](DEBIAN.md).
+
 ## Comandi Live 0.6.1-beta.1
 
 POST /api/command accetta command.flashSeq facoltativo, intero positivo crescente per client WebSocket. Ogni pressione e rilascio flash avanza la sequenza. renew ripete il numero della pressione. Anche blackout, resetLive e liveTest con action stop avanzano il limite. Un flash duplicato o superato o un rinnovo con numero diverso riceve HTTP 200 con `{"ok":true,"ignored":true}`. I client precedenti possono omettere il campo.

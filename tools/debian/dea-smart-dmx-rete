@@ -1,9 +1,23 @@
 #!/bin/bash
 set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+if [[ ${1:-} == stato ]]; then
+    ip -br -4 address
+    command -v nmcli >/dev/null && systemctl is-active --quiet NetworkManager.service || {
+        echo 'NetworkManager assente o inattivo. Serve solo per il wizard di rete.'; exit 1;
+    }
+    export LC_ALL=C
+    nmcli -f DEVICE,TYPE,STATE,CONNECTION device status
+    devices=$(nmcli -t -f DEVICE,TYPE,STATE device status)
+    if grep -Eq ':(ethernet|wifi):unmanaged$' <<< "$devices"; then
+        echo 'Scheda non gestita. Verifica /etc/network/interfaces e interfaces.d dalla console locale prima di usare il wizard.'
+    fi
+    exit 0
+fi
+[[ $# == 0 ]] || { echo 'Uso: dea-smart-dmx-rete [stato]'; exit 1; }
 [[ $EUID = 0 ]] || { echo 'Usa sudo dea-smart-dmx-rete'; exit 1; }
 if [[ -n ${SSH_CONNECTION:-} || -n ${SSH_TTY:-} ]]; then
     echo 'Configura hotspot e Art-Net dalla console locale del PC per evitare di perdere SSH.'
-    exit 1
 fi
 grep -qx 'DMX_HOST=0.0.0.0' /etc/default/dea-smart-dmx || {
     echo 'Abilita prima la LAN come descritto in DEBIAN.md.'; exit 1;

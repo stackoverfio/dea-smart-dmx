@@ -96,7 +96,8 @@ runtime=node-v24.24.0-linux-x64.tar.xz
 curl -fLSs "https://nodejs.org/dist/v24.24.0/$runtime" -o "dist/$runtime"
 git archive --format=tar -o dist/source.tar "$tag" package.json server public deploy LICENSE
 bash tools/debian/build.sh dist/source.tar "dist/$runtime" dist/debian
-file="dist/debian/dea-smart-dmx_${tag#v}_amd64.deb"
+version=${tag#v}
+file="dist/debian/dea-smart-dmx_${version/-beta./~beta.}-2_amd64.deb"
 bash tools/debian/test.sh "$file"
 dpkg-deb -I "$file"
 ```

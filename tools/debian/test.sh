@@ -24,6 +24,11 @@ grep -qx 'ExecStart=/usr/lib/dea-smart-dmx/kiosk-avvia' usr/lib/systemd/system/d
 grep -q 'file:///usr/lib/dea-smart-dmx/public/icon.svg' usr/lib/dea-smart-dmx/splash.html
 grep -q 'dea-smart-dmx-kiosk-hotplug.service' usr/lib/udev/rules.d/90-dea-smart-dmx-kiosk.rules
 bash -n usr/lib/dea-smart-dmx/network-wizard.sh
+grep -q 'Scheda .* non gestita' usr/lib/dea-smart-dmx/network-wizard.sh
+grep -q "'pi','Hardware'" usr/lib/dea-smart-dmx/public/app.mjs
+for page in app host-view settings-actions; do
+    usr/lib/dea-smart-dmx/node --check "usr/lib/dea-smart-dmx/public/$page.mjs"
+done
 usr/sbin/smart-dmx-wifi --help >/dev/null
 usr/lib/dea-smart-dmx/midi-xz.py --help >/dev/null
 grep -qx 'DMX_HOST=127.0.0.1' etc/default/dea-smart-dmx
