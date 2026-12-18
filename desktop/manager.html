@@ -30,12 +30,16 @@
       <section>
         <div class="row"><h2 data-icon="network">Interfacce di rete</h2><button id="refresh" data-icon="activity">Aggiorna</button></div>
         <form id="profile">
-          <label>Uscita Art-Net<select id="output"></select></label>
-          <label>Discovery Art-Net<select id="discovery"></select></label>
+          <label><span id="artLabel">Art-Net</span><select id="output"></select></label>
           <label>Controllo remoto<select id="control"></select></label>
           <label>Porta HTTP / WS<input id="port" type="number" min="1024" max="65535" required></label>
           <label>Pro DJ Link<select id="pioneer"></select></label>
           <small>Pro DJ Link memorizza la preferenza. Ricezione e MIDI non disponibili in questa beta. Nessuna modifica agli IP di sistema.</small>
+          <details id="advanced">
+            <summary>Impostazioni avanzate</summary>
+            <label class="choice"><input type="checkbox" id="separateDiscovery">Usa una scheda diversa per la ricerca Art-Net</label>
+            <label id="discoveryRow" hidden>Ricerca Art-Net<select id="discovery"></select></label>
+          </details>
           <div class="row"><small id="dirty">Solo per questo computer</small><button id="save" disabled>Salva rete</button></div>
         </form>
       </section>

@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import dgram from 'node:dgram'
+import { mkdtemp,writeFile,rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DesktopManager } from '../desktop/manager.mjs'
 import { adapters,artRoute,selected,verifyRoute } from '../server/desktop-network.mjs'
 import { ArtNet } from '../server/artnet.mjs'
@@ -10,6 +13,31 @@ const card=(address,mac='02:00:00:00:01:02')=>({family:'IPv4',address,mac,netmas
 const nic=card('10.20.30.1')
 const rows=adapters({USB:[nic],WiFi:[card('192.168.10.1','02:00:00:00:02:04')]})
 const route={...rows[0],target:'10.20.30.2'}
+
+test('La ricerca segue l’uscita, tranne quando la scelta separata è salvata',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'dea-profile-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const manager=new DesktopManager(dir,()=>rows)
+  manager.inspect=()=>{}
+  const commands=[]
+  manager.dispatch=async command=>commands.push(command)
+  const save=changes=>manager.change({...manager.profile,...changes,action:'save'})
+  await save({output:rows[0].id})
+  assert.equal(manager.profile.discovery,rows[0].id)
+  await save({output:rows[1].id})
+  await manager.change({action:'scan',id:rows[1].id,netmask:rows[1].netmask})
+  assert.equal(commands.at(-1).id,rows[1].id)
+  await writeFile(manager.file,JSON.stringify({output:rows[0].id,discovery:rows[1].id}))
+  await manager.load()
+  assert.equal(manager.profile.separateDiscovery,true)
+  await save({output:''})
+  await manager.load()
+  assert.equal(manager.profile.discovery,rows[1].id)
+  await save({output:rows[0].id,separateDiscovery:false})
+  await manager.load()
+  assert.equal(manager.profile.discovery,rows[0].id)
+  await assert.rejects(manager.change({action:'scan',id:rows[1].id,netmask:rows[1].netmask}))
+})
 
 test('Scheda riconosciuta per MAC e IP, nessun ripiego o destinazione ambigua',()=>{
   const renamed=adapters({USB2:[nic]})

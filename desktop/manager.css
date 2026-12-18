@@ -22,6 +22,10 @@ h2{gap:9px;font-size:17px}
 h2 svg{color:var(--tx-2)}
 label{display:grid;grid-template-columns:34% 1fr;align-items:center;font-size:13px;font-weight:550;gap:6px;margin:12px 0}
 #port{width:110px}
+#advanced{margin-top:14px;font-size:13px}
+#advanced summary{cursor:pointer;font-weight:600;padding:6px 0}
+#advanced .choice{display:flex;flex-direction:row;align-items:center;gap:10px}
+#separateDiscovery{flex:none}
 button{font-size:13px}
 #refresh{min-height:32px;background:transparent}
 small,p,.entry,.mono{font-size:13px;overflow-wrap:anywhere}

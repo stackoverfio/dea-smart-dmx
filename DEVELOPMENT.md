@@ -1,5 +1,7 @@
 # Sviluppo e API
 
+Nel profilo Desktop e nell’azione save, separateDiscovery è un booleano. Con false il server imposta discovery uguale a output anche se il client invia un ID di ricerca diverso. Con true conserva la selezione indipendente. Se il flag manca nei vecchi profili, una discovery non vuota diversa da output attiva la scelta separata.
+
 Per la build Desktop vedi [DESKTOP_ROADMAP.md](DESKTOP_ROADMAP.md). Il processo privato usa una porta loopback assegnata dal sistema. Dopo GET /health restituisce sul pipe di uscita una riga JSON con il campo desktop. È un URL riservato da usare una volta entro 60 secondi su /kiosk, da escludere dai log. La chiusura del pipe di ingresso avvia lo stesso arresto ordinato di SIGTERM. DMX_DESKTOP=1 richiede una scheda autorizzata nel worker.
 
 Il ticket locale crea la sessione del Manager e rimanda a /desktop/. GET /desktop/state restituisce profilo hardware, indirizzo di ascolto, codice temporaneo se richiesto, stato motore, rete e sessioni. POST allo stesso percorso richiede origine locale, sessione di avvio e JSON. Le azioni sono save (control, output, discovery, pioneer e port), refresh, enable, disable, pair, scan (id e netmask), allow (anche target), deny. L’identificatore della scheda combina MAC e IPv4. Il comando interno desktopRoute è riservato. L’accesso LAN riusa /api/login e /ws e non può chiamare il Manager. Il campo desktop in hello vale local o lan solo su Desktop. La latenza mostrata per il dispositivo deriva dal ping del WebSocket già esistente ogni cinque secondi.

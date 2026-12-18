@@ -25,7 +25,12 @@ function updateButtons(){
   el('scan').disabled=busy||dirty||locked||!profile.discovery
   el('allow').disabled=busy||locked||(!route?.id&&(dirty||!profile.output||state.broadcast))
   el('control').disabled=el('port').disabled=Boolean(url)
-  for(const key of ['output','discovery'])el(key).disabled=locked
+  const separate=el('separateDiscovery').checked
+  text('artLabel',separate?'Uscita Art-Net':'Art-Net')
+  el('discoveryRow').hidden=!separate
+  el('discovery').disabled=locked||!separate
+  el('output').disabled=el('separateDiscovery').disabled=locked
+  if(!separate)el('discovery').value=el('output').value
   text('dirty',dirty?'Modifiche da salvare':'Solo per questo computer')
 }
 function render(data,elapsed){
@@ -42,7 +47,11 @@ function render(data,elapsed){
       if(current&&!adapters.some(row=>row.id===current))select.add(new Option('Scollegata · '+current.split('@')[1],current))
       select.value=current
     }
-    if(!dirty)el('port').value=profile.port
+    if(!dirty){
+      el('port').value=profile.port
+      el('separateDiscovery').checked=profile.separateDiscovery
+      if(!inventory)el('advanced').open=profile.separateDiscovery
+    }
     inventory=snapshot
     el('adapters').innerHTML=adapters.map(row=>'<div class="entry"><b>'+esc(row.name)+' · '+esc(row.status||'IPv4 presente')+' · '+esc(row.type||'IPv4')+
       (row.speed?' · '+esc(row.speed):'')+'</b>'+esc(row.address)+' / '+esc(row.netmask)+' · '+esc(row.mac)+
@@ -125,7 +134,7 @@ el('profile').oninput=()=>{dirty=true;updateButtons()}
 el('profile').onsubmit=event=>{
   event.preventDefault()
   const profile=Object.fromEntries(roles.map(key=>[key,el(key).value]))
-  change({action:'save',...profile,port:Number(el('port').value)})
+  change({action:'save',...profile,separateDiscovery:el('separateDiscovery').checked,port:Number(el('port').value)})
 }
 el('refresh').onclick=()=>change({action:'refresh'})
 el('toggle').onclick=async()=>{

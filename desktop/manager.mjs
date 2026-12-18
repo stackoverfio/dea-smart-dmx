@@ -13,7 +13,14 @@ const assets=new Map([
   ['/desktop/qr.mjs',['node_modules/qrcode-generator/dist/qrcode.mjs','text/javascript']]
 ])
 const roles=['control','output','discovery','pioneer']
-const defaults={control:'',output:'',discovery:'',pioneer:'',port:8080}
+const defaults={control:'',output:'',discovery:'',separateDiscovery:false,pioneer:'',port:8080}
+
+function linkDiscovery(profile){
+  // Legacy profiles stored only the two adapter IDs.
+  const separateDiscovery=profile.separateDiscovery??Boolean(profile.discovery&&profile.discovery!==profile.output)
+  if(typeof separateDiscovery!=='boolean')throw new Error('Preferenza di ricerca non valida')
+  return {...profile,separateDiscovery,discovery:separateDiscovery?profile.discovery:profile.output}
+}
 
 export class DesktopManager {
   constructor(data,inventory=adapters){
@@ -27,6 +34,7 @@ export class DesktopManager {
     try{
       const saved=JSON.parse(await readFile(this.file,'utf8'))
       for(const key of roles)if(typeof saved[key]==='string')this.profile[key]=saved[key]
+      this.profile=linkDiscovery({...this.profile,separateDiscovery:saved.separateDiscovery})
       if(Number.isInteger(saved.port))this.profile.port=saved.port
     }catch(error){if(error.code!=='ENOENT')this.error='Impossibile leggere il profilo di rete.'}
     this.inspect()
@@ -155,9 +163,10 @@ export class DesktopManager {
       const {port}=input
       if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Usa una porta tra 1024 e 65535.')
       const rows=this.inventory()
-      const profile={port}
+      const {separateDiscovery,discovery}=linkDiscovery(input)
+      const profile={port,separateDiscovery}
       for(const role of roles){
-        const id=input[role]
+        const id=role==='discovery'?discovery:input[role]
         if(id!==''&&id!==this.profile[role])selected(rows,id)
         profile[role]=id
       }
