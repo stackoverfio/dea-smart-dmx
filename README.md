@@ -6,7 +6,16 @@
 
 Controller locale Art-Net per DJ set, con dashboard live, simulatore DMX e calibrazione Pan/Tilt indipendente dalla fixture. Il processo sul computer o sul Raspberry Pi continua a generare lo show quando il browser viene chiuso.
 
-Per usare il Wi-Fi USB a 5 GHz e mantenere la rete interna di riserva, segui la [guida al doppio hotspot](RASPBERRY_INSTALL.md#doppio-hotspot-usb). Dopo la configurazione di rete basta `sudo smart-dmx-wifi` dalla console locale.
+## Ultime release
+
+| Piattaforma | Versione e note di rilascio | Download |
+| --- | --- | --- |
+| Raspberry Pi 4 e 5 · 64 bit | [0.6.0 stabile](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.0) · [0.6.1-beta.1](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.1-beta.1) | [ZIP stabile](https://github.com/stackoverfio/dea-smart-dmx/releases/download/v0.6.0/Smart-DMX-Raspberry.zip) · [ZIP beta](https://github.com/stackoverfio/dea-smart-dmx/releases/download/v0.6.1-beta.1/Smart-DMX-Raspberry.zip) |
+| Debian · amd64 | [0.6.1-beta.1 · rev. 3](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/debian-v0.6.1-beta.1-r3) | [ZIP con pacchetto .deb e guida](https://github.com/stackoverfio/dea-smart-dmx/releases/download/debian-v0.6.1-beta.1-r3/DEA-Debian-mini-PC-beta1-r3.zip) |
+| Windows 10 e 11 · x64 | [0.7.0-beta.1](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/windows-v0.7.0-beta.1) | [Installer .exe](https://github.com/stackoverfio/dea-smart-dmx/releases/download/windows-v0.7.0-beta.1/DEA-Smart-DMX-Windows-x64.exe) |
+| macOS | Coming soon | — |
+
+Per usare il Wi-Fi USB a 5 GHz sul Raspberry Pi e mantenere la rete interna di riserva, segui la [guida al doppio hotspot](RASPBERRY_INSTALL.md#doppio-hotspot-usb). Dopo la configurazione di rete basta `sudo smart-dmx-wifi` dalla console locale.
 
 Schermate della [beta 0.6.1-beta.1](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.1-beta.1) con lo show dimostrativo Neon Club in simulazione.
 
