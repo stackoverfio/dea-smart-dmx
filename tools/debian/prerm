@@ -5,5 +5,10 @@ if [ "$1" = remove ] && [ -f /etc/smart-dmx/dual-wifi.json ]; then
     exit 1
 fi
 if [ -d /run/systemd/system ]; then
+    if [ "$1" = remove ] && [ -s /etc/dea-smart-dmx/kiosk-token ]; then
+        /usr/sbin/dea-smart-dmx-kiosk disattiva
+    elif [ -s /etc/dea-smart-dmx/kiosk-token ]; then
+        deb-systemd-invoke stop dea-smart-dmx-kiosk.service dea-smart-dmx-terminal.path
+    fi
     deb-systemd-invoke stop dea-smart-dmx.service smart-dmx-djlink.socket
 fi

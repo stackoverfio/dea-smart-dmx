@@ -1,0 +1,95 @@
+#!/bin/bash
+# Optional console on tty7, independent of the lighting service.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+unit=dea-smart-dmx-kiosk.service
+user=dea-smart-dmx-kiosk
+config=/etc/dea-smart-dmx
+token=$config/kiosk-token
+paused=/run/dea-smart-dmx-kiosk.paused
+die(){ printf '%s\n' "$*" >&2; exit 1; }
+display(){
+    local f
+    for f in /sys/class/drm/card*-*/status; do
+        if [[ -r $f && $(< "$f") == connected ]]; then return 0; fi
+    done
+    return 1
+}
+check_seat(){
+    [[ -c /dev/tty0 ]] || die 'Console virtuale assente.'
+    if systemctl is-active --quiet display-manager.service || systemctl is-enabled --quiet display-manager.service 2>/dev/null; then
+        die 'Desktop già configurato. Usa dea-smart-dmx --kiosk nella sessione grafica.'
+    fi
+}
+case "${1:-stato}" in
+    monitor) display; exit ;;
+    stato)
+        printf 'Motore: %s\nKiosk: %s (%s)\n' "$(systemctl is-active dea-smart-dmx.service)" "$(systemctl is-active "$unit")" "$(systemctl is-enabled "$unit")"
+        if display; then echo 'Monitor collegato'; else echo 'Monitor assente'; fi
+        [[ ! -e $paused ]] || echo 'Schermo in pausa'
+        exit 0 ;;
+    installa|attiva|ferma|avvia|disattiva|hotplug) ;;
+    *) die 'Uso: dea-smart-dmx-kiosk installa|attiva|stato|ferma|avvia|disattiva' ;;
+esac
+(( EUID == 0 )) || die 'Usa sudo dea-smart-dmx-kiosk'
+case "$1" in
+    installa|attiva)
+        check_seat
+        if [[ $1 == installa ]]; then
+            apt-get update
+            apt-get install --no-install-recommends cage chromium chromium-sandbox kbd libpam-systemd dbus-user-session fonts-dejavu-core libgl1-mesa-dri
+        fi
+        for cmd in cage chromium chvt; do command -v "$cmd" >/dev/null || die 'Esegui prima sudo dea-smart-dmx-kiosk installa'; done
+        if ! getent passwd "$user" >/dev/null; then
+            adduser --system --group --home "/var/lib/$user" --shell /usr/sbin/nologin "$user"
+        fi
+        [[ $(getent passwd "$user" | cut -d: -f6,7) == "/var/lib/$user:/usr/sbin/nologin" ]] || die 'Utente kiosk incompatibile'
+        install -d -o "$user" -g "$user" -m700 "/var/lib/$user"
+        install -d -o root -g root -m755 "$config"
+        if [[ ! -s $token ]]; then
+            temp=$(mktemp "$config/.token.XXXXXX")
+            head -c24 /dev/urandom | base64 | tr '+/' '-_' > "$temp"
+            chown "dea-smart-dmx:$user" "$temp"
+            chmod 0440 "$temp"
+            mv "$temp" "$token"
+        fi
+        rm -f -- "$paused"
+        systemctl daemon-reload
+        udevadm control --reload-rules
+        systemctl enable "$unit"
+        systemctl enable --now dea-smart-dmx-terminal.path
+        if ! display; then echo 'Kiosk abilitato. In attesa del monitor.'; exit 0; fi
+        systemctl reset-failed "$unit" || true
+        systemctl start "$unit" ;;
+    hotplug)
+        sleep 2
+        systemctl is-enabled --quiet "$unit" || exit 0
+        [[ ! -e $paused && -s $token ]] || exit 0
+        if display; then
+            check_seat
+            if ! systemctl is-active --quiet "$unit"; then
+                systemctl reset-failed "$unit" || true
+                systemctl start "$unit"
+            fi
+        else
+            systemctl stop "$unit"
+        fi ;;
+    avvia)
+        check_seat
+        [[ -s $token ]] || die 'Prima esegui sudo dea-smart-dmx-kiosk installa'
+        rm -f -- "$paused"
+        display || die 'Monitor non rilevato'
+        systemctl reset-failed "$unit" || true
+        systemctl start "$unit"
+        chvt 7 ;;
+    ferma|disattiva)
+        touch "$paused"
+        systemctl stop "$unit"
+        if [[ $1 == disattiva ]]; then
+            systemctl disable "$unit"
+            systemctl disable --now dea-smart-dmx-terminal.path
+            rm -f -- "$token"
+        fi
+        if [[ $(cat /sys/class/tty/tty0/active) == tty7 ]]; then chvt 2; fi
+        echo 'Schermo fermato. Il motore resta attivo.' ;;
+esac

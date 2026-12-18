@@ -10,6 +10,19 @@ dpkg-deb -R "$file" "$tmp"
 cd "$tmp"
 for script in DEBIAN/{preinst,postinst,prerm,postrm} usr/bin/dea-smart-dmx; do sh -n "$script"; done
 bash -n usr/sbin/dea-smart-dmx-rete
+bash -n usr/sbin/dea-smart-dmx-kiosk
+bash -n usr/lib/dea-smart-dmx/kiosk-avvia
+test -x usr/sbin/dea-smart-dmx-kiosk
+test -x usr/lib/dea-smart-dmx/kiosk-avvia
+test -f etc/pam.d/dea-smart-dmx-kiosk
+test ! -e etc/dea-smart-dmx/kiosk-token
+grep -qx 'Environment=DMX_KIOSK_TOKEN=/etc/dea-smart-dmx/kiosk-token' usr/lib/systemd/system/dea-smart-dmx.service
+grep -qx 'RuntimeDirectory=dea-smart-dmx-power' usr/lib/systemd/system/dea-smart-dmx.service
+grep -qx 'PathExists=/run/dea-smart-dmx-power/terminal' usr/lib/systemd/system/dea-smart-dmx-terminal.path
+grep -qx 'User=dea-smart-dmx-kiosk' usr/lib/systemd/system/dea-smart-dmx-kiosk.service
+grep -qx 'ExecStart=/usr/lib/dea-smart-dmx/kiosk-avvia' usr/lib/systemd/system/dea-smart-dmx-kiosk.service
+grep -q 'file:///usr/lib/dea-smart-dmx/public/icon.svg' usr/lib/dea-smart-dmx/splash.html
+grep -q 'dea-smart-dmx-kiosk-hotplug.service' usr/lib/udev/rules.d/90-dea-smart-dmx-kiosk.rules
 bash -n usr/lib/dea-smart-dmx/network-wizard.sh
 usr/sbin/smart-dmx-wifi --help >/dev/null
 usr/lib/dea-smart-dmx/midi-xz.py --help >/dev/null
@@ -17,7 +30,7 @@ grep -qx 'DMX_HOST=127.0.0.1' etc/default/dea-smart-dmx
 grep -q 'DMX_DATA=/var/lib/dea-smart-dmx' usr/lib/systemd/system/dea-smart-dmx.service
 ! grep -q 'update-network.sh' usr/lib/dea-smart-dmx/network-wizard.sh || exit 1
 for f in usr/lib/systemd/system/*; do
-    sed -i "s|=/usr/lib/dea-smart-dmx|=$tmp/usr/lib/dea-smart-dmx|g;s|=/usr/sbin/smart-dmx-|=$tmp/usr/sbin/smart-dmx-|g" "$f"
+    sed -i "s|=/usr/lib/dea-smart-dmx|=$tmp/usr/lib/dea-smart-dmx|g;s|=/usr/sbin/|=$tmp/usr/sbin/|g" "$f"
 done
 systemd-analyze verify "$tmp"/usr/lib/systemd/system/*
 cd usr/lib/dea-smart-dmx

@@ -1,5 +1,6 @@
 import {spawn} from 'node:child_process'
-import {readFile} from 'node:fs/promises'
+import {readFile,writeFile,mkdir} from 'node:fs/promises'
+import {randomBytes} from 'node:crypto'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import assert from 'node:assert/strict'
@@ -7,8 +8,12 @@ import assert from 'node:assert/strict'
 const version=JSON.parse(await readFile('package.json','utf8')).version
 const data=process.cwd()+'/test-state'
 let key
+await mkdir(data,{recursive:true})
+const token=randomBytes(24).toString('base64url')
+const tokenFile=data+'/kiosk-token'
 for(let round=1;round<=2;round++){
-  const child=spawn(process.execPath,['server/app.mjs'],{env:{PATH:process.env.PATH,DMX_DATA:data,DMX_HOST:'127.0.0.1',DMX_PORT:'0'},stdio:['ignore','pipe','inherit']})
+  if(round===2)await writeFile(tokenFile,token,{mode:0o600})
+  const child=spawn(process.execPath,['server/app.mjs'],{env:{PATH:process.env.PATH,DMX_KIOSK_TOKEN:tokenFile,DMX_DATA:data,DMX_HOST:'127.0.0.1',DMX_PORT:'0'},stdio:['ignore','pipe','inherit']})
   try{
     let log=''
     child.stdout.on('data',v=>log+=v)
@@ -19,6 +24,15 @@ for(let round=1;round<=2;round++){
       await wait(50)
     }
     while(!(await fetch(url+'/health')).ok){assert(Date.now()<end);await wait(50)}
+    const kiosk=async candidate=>fetch(url+'/kiosk?t='+candidate,{redirect:'manual'})
+    assert.equal((await kiosk('invalid')).headers.get('set-cookie'),null)
+    const screen=await kiosk(token)
+    assert.equal(screen.status,303)
+    assert.equal(screen.headers.has('set-cookie'),round===2)
+    if(round===2){
+      const cookie=screen.headers.get('set-cookie').split(';')[0]
+      assert.equal((await fetch(url+'/api/config',{headers:{cookie}})).status,200)
+    }
     const current=(await readFile(data+'/access-key','utf8')).trim()
     if(round===1)key=current
     assert.equal(current,key)
@@ -31,6 +45,8 @@ for(let round=1;round<=2;round++){
     assert.equal(ota.state,'unsupported')
     const status=await get('/api/status')
     assert.equal(status.net.mode,'simulation')
+    assert.equal(status.blackout,true)
+    assert.equal(status.net.sent,0)
     assert.equal((await fetch(url+'/app.mjs',{headers})).status,200)
     console.log(version,process.arch,process.version,'boot',round,'OK')
   }finally{

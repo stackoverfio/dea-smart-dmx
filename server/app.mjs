@@ -121,7 +121,8 @@ const dmxFrames=()=>Object.fromEntries([...latestFrames].map(([universe,slots])=
 // Una sola vista di controllo: la Live. Il desk resta per compatibilità con i client già aperti.
 let desk={view:'live2',revision:0}
 const installedPi=process.platform==='linux'&&data==='/var/lib/smart-dmx'
-const powerDirectory='/run/smart-dmx-power'
+const installedPC=process.platform==='linux'&&data==='/var/lib/dea-smart-dmx'
+const powerDirectory=installedPC?'/run/dea-smart-dmx-power':'/run/smart-dmx-power'
 const bootId=installedPi?await readFile('/proc/sys/kernel/random/boot_id','utf8').then(value=>value.trim()).catch(()=>null):null
 let recoveryEnabled=Boolean(bootId)&&storage.setting('recoveryEnabled')==='true'
 let recovered=null, powerPending=false
@@ -412,10 +413,11 @@ async function handle(req,res) {
     }
     if(path==='/api/host/terminal' && method==='POST'){
       // Solo dallo schermo del Pi: porta il monitor sul terminale (tty2), l'interfaccia resta aperta su tty7.
-      requireThat(localScreen(session,req),'Il terminale si apre solo dallo schermo collegato al Raspberry Pi')
-      requireThat(hostControls().power,'Disponibile dall’installazione Raspberry Pi')
-      await new Promise((resolve,reject)=>execFile('/usr/bin/systemctl',['is-active','--quiet','smart-dmx-terminal.path'],{timeout:1500},
-        error=>error?reject(new Error('Servizio del terminale non attivo: reinstalla la versione sul Pi')):resolve(undefined)))
+      requireThat(localScreen(session,req),'Il terminale si apre solo dallo schermo locale')
+      requireThat(hostControls().power||installedPC&&process.env.RUNTIME_DIRECTORY===powerDirectory,'Kiosk locale non disponibile')
+      const terminal=installedPC?'dea-smart-dmx-terminal.path':'smart-dmx-terminal.path'
+      await new Promise((resolve,reject)=>execFile('/usr/bin/systemctl',['is-active','--quiet',terminal],{timeout:1500},
+        error=>error?reject(new Error('Servizio del terminale non attivo')):resolve(undefined)))
       await writeFile(resolve(powerDirectory,'terminal'),'',{mode:0o600}).catch(error=>{if(error.code!=='EEXIST')throw error})
       log('host_terminal')
       json(res,202,{ok:true});return

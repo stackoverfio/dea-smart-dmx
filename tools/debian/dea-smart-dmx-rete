@@ -1,6 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 [[ $EUID = 0 ]] || { echo 'Usa sudo dea-smart-dmx-rete'; exit 1; }
+if [[ -n ${SSH_CONNECTION:-} || -n ${SSH_TTY:-} ]]; then
+    echo 'Configura hotspot e Art-Net dalla console locale del PC per evitare di perdere SSH.'
+    exit 1
+fi
 grep -qx 'DMX_HOST=0.0.0.0' /etc/default/dea-smart-dmx || {
     echo 'Abilita prima la LAN come descritto in DEBIAN.md.'; exit 1;
 }

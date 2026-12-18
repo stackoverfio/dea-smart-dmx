@@ -22,7 +22,7 @@ install -m755 node-v24.24.0-linux-x64/bin/node "$app/node"
 "$app/node" -e 'require("node:sqlite");if(process.arch!=="x64")process.exit(1)'
 version=$("$app/node" -p 'require("./package.json").version')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
-debversion="${version/-beta./~beta.}-1"
+debversion="${version/-beta./~beta.}-2"
 cp -R server public package.json "$app/"
 find "$app/server" "$app/public" -type f -exec chmod 644 {} +
 find "$app/server" "$app/public" -type d -exec chmod 755 {} +
@@ -33,6 +33,25 @@ install -Dm644 public/icon-512.png root/usr/share/icons/hicolor/512x512/apps/dea
 install -Dm644 "$here/dea-smart-dmx.desktop" root/usr/share/applications/dea-smart-dmx.desktop
 install -m755 "$here/dea-smart-dmx" root/usr/bin/
 install -m755 "$here/dea-smart-dmx-rete" root/usr/sbin/
+install -m755 "$here/dea-smart-dmx-kiosk" root/usr/sbin/
+# Reuse the Wayland session and ready screen, without the Pi firmware/boot installer.
+install -Dm644 deploy/smart-dmx-kiosk.pam root/etc/pam.d/dea-smart-dmx-kiosk
+mkdir -p root/usr/lib/udev/rules.d
+sed 's/smart-dmx-kiosk/dea-smart-dmx-kiosk/g' deploy/smart-dmx-kiosk.rules > root/usr/lib/udev/rules.d/90-dea-smart-dmx-kiosk.rules
+sed 's|/opt/smart-dmx/|/usr/lib/dea-smart-dmx/|g' deploy/kiosk-splash.html > "$app/splash.html"
+sed -e 's|/usr/local/lib/smart-dmx-kiosk/|/usr/lib/dea-smart-dmx/|g' \
+    -e 's|/etc/smart-dmx/|/etc/dea-smart-dmx/|g;s/sudo smart-dmx-kiosk/sudo dea-smart-dmx-kiosk/' \
+    -e 's/--kiosk --ozone/--kiosk --no-default-browser-check --ozone/' \
+    deploy/kiosk-avvia.sh > "$app/kiosk-avvia"
+chmod 755 "$app/kiosk-avvia"
+for file in deploy/smart-dmx-{kiosk.service,kiosk-hotplug.service,terminal.path,terminal.service}; do
+    sed -e 's/smart-dmx/dea-smart-dmx/g' \
+        -e 's|/usr/local/lib/dea-smart-dmx-kiosk/avvia|/usr/lib/dea-smart-dmx/kiosk-avvia|g' \
+        -e 's|/usr/local/bin/dea-smart-dmx-kiosk|/usr/sbin/dea-smart-dmx-kiosk|g' \
+        -e 's/Raspberry Pi/PC/g;s/del Pi/del PC/g' \
+        -e '/^ConditionPathExists=\/dev\/tty0/a ConditionPathExists=/etc/dea-smart-dmx/kiosk-token\nConditionPathExists=!/run/dea-smart-dmx-kiosk.paused' \
+        "$file" > "$units/dea-${file##*/}"
+done
 install -m755 deploy/midi-xz.py "$app/"
 sed -i 's|/usr/local/bin/smart-dmx-midi-xz|/usr/lib/dea-smart-dmx/midi-xz.py|' "$app/server/pioneer-midi.mjs"
 install -m644 deploy/{network-plan.mjs,djlink-capture.py} "$app/"
@@ -46,20 +65,22 @@ sed -e '/^prompt .*client DHCP/,/^esac$/c update_dhcp=no' \
 for file in deploy/smart-dmx-djlink{.socket,@.service,-prepare@.service}; do
     sed -E 's|/opt/smart-dmx/deploy/|/usr/lib/dea-smart-dmx/|g;s|/usr/local/sbin/|/usr/sbin/|g;s/^((Socket)?(User|Group))=smart-dmx$/\1=dea-smart-dmx/' "$file" > "$units/${file##*/}"
 done
-sed -e '/KIOSK_TOKEN/d;/Token dello schermo/d;/^RuntimeDirectory/d' \
+sed -e 's|/etc/smart-dmx/kiosk-token|/etc/dea-smart-dmx/kiosk-token|;s/^RuntimeDirectory=smart-dmx-power$/RuntimeDirectory=dea-smart-dmx-power/' \
     -e 's|/opt/smart-dmx|/usr/lib/dea-smart-dmx|g;s|@NODE@|/usr/lib/dea-smart-dmx/node|g' \
     -e 's|/var/lib/smart-dmx|/var/lib/dea-smart-dmx|;s/=smart-dmx$/=dea-smart-dmx/' \
     -e 's/DMX_HOST=0.0.0.0/DMX_HOST=127.0.0.1/; /Environment=DMX_HOST/a EnvironmentFile=-/etc/default/dea-smart-dmx' \
     deploy/smart-dmx.service > "$units/dea-smart-dmx.service"
 mkdir -p root/etc/default
 echo 'DMX_HOST=127.0.0.1' > root/etc/default/dea-smart-dmx
-echo /etc/default/dea-smart-dmx > root/DEBIAN/conffiles
+printf '%s\n' /etc/default/dea-smart-dmx /etc/pam.d/dea-smart-dmx-kiosk > root/DEBIAN/conffiles
 for script in postinst preinst prerm postrm; do
     tr -d '\r' < "$here/$script" > "root/DEBIAN/$script"
     chmod 755 "root/DEBIAN/$script"
     sh -n "root/DEBIAN/$script"
 done
 bash -n "$app/network-wizard.sh"
+bash -n "$app/kiosk-avvia"
+bash -n root/usr/sbin/dea-smart-dmx-kiosk
 grep -q 'SocketUser=dea-smart-dmx' "$units/smart-dmx-djlink.socket"
 grep -q 'StateDirectory=dea-smart-dmx' "$units/dea-smart-dmx.service"
 grep -q 'usr/lib/dea-smart-dmx/midi-xz.py' "$app/server/pioneer-midi.mjs"
@@ -72,12 +93,12 @@ Section: sound
 Priority: optional
 Installed-Size: $(du -sk root/usr | cut -f1)
 Depends: libc6 (>= 2.36), libstdc++6, libgcc-s1, adduser, systemd-sysv, init-system-helpers, python3, iproute2
-Suggests: chromium, xdg-utils, alsa-utils, network-manager, dnsmasq-base, nftables, iw, ethtool
+Suggests: chromium, chromium-sandbox, cage, kbd, libpam-systemd, dbus-user-session, fonts-dejavu-core, libgl1-mesa-dri, xdg-utils, alsa-utils, network-manager, dnsmasq-base, nftables, iw, ethtool
 Homepage: https://github.com/stackoverfio/dea-smart-dmx
 Description: DEA SMART DMX controller for Art-Net lighting
  Local web interface, standalone lighting engine and bundled Node.js 24.
 EOF
-file="dea-smart-dmx_${version}_amd64.deb"
+file="dea-smart-dmx_${debversion}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz -z3 --build root "$out/$file"
 cd "$out"
 sha256sum "$file" > "$file.sha256"

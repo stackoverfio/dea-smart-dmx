@@ -2,6 +2,7 @@
 set -eu
 case "$1" in
     purge)
+        rm -f /etc/dea-smart-dmx/kiosk-token
         for unit in smart-dmx-djlink.socket dea-smart-dmx.service; do
             deb-systemd-helper purge "$unit"
             deb-systemd-helper unmask "$unit"
