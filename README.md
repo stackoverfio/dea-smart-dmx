@@ -8,14 +8,16 @@ Controller locale Art-Net per DJ set, con dashboard live, simulatore DMX e calib
 
 ## Ultime release
 
+<!-- releases:start -->
 | Piattaforma | Versione e note di rilascio | Download |
 | --- | --- | --- |
 | Raspberry Pi 4 e 5 · 64 bit | [0.6.0 stabile](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.0) · [0.6.1-beta.1](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.1-beta.1) | [ZIP stabile](https://github.com/stackoverfio/dea-smart-dmx/releases/download/v0.6.0/Smart-DMX-Raspberry.zip) · [ZIP beta](https://github.com/stackoverfio/dea-smart-dmx/releases/download/v0.6.1-beta.1/Smart-DMX-Raspberry.zip) |
 | Debian · amd64 | [0.6.1-beta.1 · rev. 4](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/debian-v0.6.1-beta.1-r4) | [ZIP con pacchetto .deb e guida](https://github.com/stackoverfio/dea-smart-dmx/releases/download/debian-v0.6.1-beta.1-r4/DEA-Debian-mini-PC-beta1-r4.zip) |
 | Windows 10 e 11 · x64 | [0.7.0-beta.2](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/windows-v0.7.0-beta.2) | [Installer .exe](https://github.com/stackoverfio/dea-smart-dmx/releases/download/windows-v0.7.0-beta.2/DEA-Smart-DMX-Windows-x64.exe) |
 | macOS | Coming soon | — |
+<!-- releases:end -->
 
-Per abilitare gli aggiornamenti OTA su Windows e Debian, installa manualmente la beta indicata in tabella. Per ricevere le beta successive scegli **Impostazioni → Aggiornamenti → Beta**.
+Per abilitare gli aggiornamenti OTA su Windows e Debian, installa manualmente la prima versione con supporto OTA o una successiva. Per ricevere le beta scegli **Impostazioni → Aggiornamenti → Beta**.
 
 Per usare il Wi-Fi USB a 5 GHz sul Raspberry Pi e mantenere la rete interna di riserva, segui la [guida al doppio hotspot](RASPBERRY_INSTALL.md#doppio-hotspot-usb). Dopo la configurazione di rete basta `sudo smart-dmx-wifi` dalla console locale.
 

@@ -1,5 +1,20 @@
 # Pubblicare una release
 
+## Link automatici nel README
+
+Il workflow [Aggiorna download nel README](.github/workflows/release-links.yml) ricalcola la tabella su `main` agli eventi di release e ogni giorno alle 05:23 UTC. Da GitHub Actions puoi anche eseguirlo con **Run workflow**. I due commenti HTML nel README delimitano l’unica parte generata. Il bot crea un commit solo se il contenuto cambia.
+
+Il confronto usa la versione e poi la revisione Debian. Per ogni piattaforma mostra la stabile più recente e l’eventuale beta successiva. Le bozze e le release prive di un download riconosciuto vengono ignorate. Conserva i seguenti nomi anche nelle pubblicazioni future. Negli esempi `X.Y.Z` può includere `-beta.N`.
+
+| Sistema | Tag | Allegato |
+| --- | --- | --- |
+| Raspberry Pi | `vX.Y.Z` | `Smart-DMX-Raspberry.zip` |
+| Debian | `debian-vX.Y.Z-rN` | `DEA-Debian-mini-PC-…-rN.zip` oppure `dea-smart-dmx_X.Y.Z-N_amd64.deb` |
+| Windows | `windows-vX.Y.Z` | `DEA-Smart-DMX-Windows-x64.exe` |
+| macOS | `macos-vX.Y.Z` | `DEA-Smart-DMX-Mac-AppleSilicon.dmg`, `DEA-Smart-DMX-Mac-Intel.dmg` o `DEA-Smart-DMX-Mac-Universal.dmg` |
+
+Per una prova locale con GitHub CLI e Node 24, esegui `gh api --paginate --slurp 'repos/stackoverfio/dea-smart-dmx/releases?per_page=100' | node tools/release-links.mjs` e controlla `git diff -- README.md`.
+
 I Raspberry installati controllano le release del repository GitHub e installano lo script allegato dopo averne verificato lo SHA-256. Una release sbagliata arriva quindi direttamente sugli impianti: segui tutti i passi.
 
 ## Stabile e Beta

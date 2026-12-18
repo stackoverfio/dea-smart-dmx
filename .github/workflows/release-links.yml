@@ -1,0 +1,49 @@
+name: Aggiorna download nel README
+
+on:
+  release:
+    types: [published, edited, released, prereleased, unpublished, deleted]
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-release-links
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node --test test/release-links.test.mjs
+      - name: Sincronizza le release pubbliche
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git checkout -B main FETCH_HEAD
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node tools/release-links.mjs
+            if git diff --quiet -- README.md; then
+              echo 'Tabella già aggiornata'
+              exit 0
+            fi
+            git diff --check -- README.md
+            git commit -m 'Aggiorna i download delle release nel README' -- README.md
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
