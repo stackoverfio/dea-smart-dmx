@@ -328,7 +328,7 @@ function header() {
     '" aria-label="'+menuLabel+'" title="'+menuLabel+'">'+brandMark+'</button>'+
     '<div class="connection output-pill" data-output="sim"><i id="connection-led" class="led"></i><div><span id="mode-label">SIMULAZIONE</span><small id="node-label">Collegamento…</small></div>'+
       '</div>'+
-    hostWidget()+'</div>'+
+    hostWidget(s)+'</div>'+
     '<div class="top-controls"'+inert+'><div class="bpm"><label for="bpm">BPM</label><input id="bpm" data-field="bpm" aria-label="BPM manuale" type="number" min="30" max="300" step=".1" value="'+
     (t?.clock.bpm.toFixed(1)??'124.0')+'"><small id="bpm-source">MANUALE</small>'+
     '<div class="beat-meter" id="beat-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>'+
@@ -370,6 +370,7 @@ function render() {
     '<button type="button" class="brand" data-act="sidebar-toggle" aria-controls="app-navigation" aria-expanded="'+!s.sidebarCollapsed+
     '" aria-label="'+(s.sidebarCollapsed?'Apri navigazione':'Chiudi navigazione')+'" title="Apri o chiudi la navigazione">'+brandContent+'</button><nav aria-label="Navigazione">'+
     navigation.map(([route,label,ico,group],index)=>{
+      if(route==='pi'&&s.desktop)label='Hardware'
       const current=s.page===route
       const newTab=route==='livesim'&&!current
       const attrs=current?' class="current" aria-current="page"':newTab?' target="_blank" rel="noopener" title="Apri LiveSim in una nuova scheda"':''

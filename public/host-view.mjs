@@ -24,18 +24,20 @@ const usage=(used,total)=>{
   return ratio===null?'':'<progress max="100" value="'+ratio+'" aria-label="Utilizzo '+ratio+'%">'+ratio+'%</progress>'
 }
 
-export function hostWidget(){
+export function hostWidget(s){
+  const name=s?.desktop?'hardware':'Raspberry Pi'
   // Una sola bubble: latenza con LED, poi CPU e temperatura una sotto l'altra.
-  return '<a class="top-health" href="#pi" aria-label="Latenza e stato Raspberry Pi" title="Stato Raspberry Pi">'+
+  return '<a class="top-health" href="#pi" aria-label="Latenza e stato '+name+'" title="Stato '+name+'">'+
     '<span class="latency" id="latency" data-level="none" title="Latenza con il controller"><i></i><b>--</b><small>ms</small></span>'+
     '<span class="top-health-stack"><span class="top-health-cpu"><small>CPU</small><strong id="top-cpu">—</strong></span>'+
     '<span class="top-health-temp">'+icon('temperature',12)+'<strong id="top-temperature">—</strong></span></span></a>'
 }
 
-export function hostView(){
-  return '<div class="page-title"><div><h1>Raspberry Pi</h1><p>Risorse del controller e stato delle connessioni</p></div></div>'+
+export function hostView(s){
+  const name=s?.desktop?'Hardware':'Raspberry Pi'
+  return '<div class="page-title"><div><h1>'+name+'</h1><p>Risorse del controller e stato delle connessioni</p></div></div>'+
     // Due blocchi distinti: cosa succede dopo un riavvio (impostazione) e i comandi di alimentazione (azioni pericolose).
-    panel('Alimentazione e ripristino','power','<div class="host-power-grid">'+
+    (s?.desktop?'':panel('Alimentazione e ripristino','power','<div class="host-power-grid">'+
       '<section class="host-block"><header><h3>Dopo un riavvio</h3><span class="host-badge" id="host-recovery-badge" data-state="off">Simulazione</span></header>'+
       '<p id="host-recovery-status" role="status"></p>'+
       '<div class="host-control-actions"><button type="button" data-act="pi-recovery" disabled>Attiva ripristino automatico</button>'+
@@ -43,7 +45,7 @@ export function hostView(){
       '<section class="host-block host-power"><header><h3>Alimentazione</h3></header>'+
       '<p id="host-power-note">Spegni sempre da qui prima di staccare la corrente: protegge la scheda di memoria. Art-Net si interrompe finché il Pi non riparte.</p>'+
       '<div class="host-control-actions"><button type="button" class="ghost" data-act="pi-power" data-value="reboot" disabled>'+icon('reset',16)+' Riavvia</button>'+
-      '<button type="button" class="host-danger" data-act="pi-power" data-value="poweroff" disabled>'+icon('power',16)+' Spegni</button></div></section></div>')+
+      '<button type="button" class="host-danger" data-act="pi-power" data-value="poweroff" disabled>'+icon('power',16)+' Spegni</button></div></section></div>'))+
     '<div id="host-dashboard"><p class="empty">Attesa telemetria del controller…</p></div>'
 }
 
