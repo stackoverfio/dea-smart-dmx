@@ -10,6 +10,8 @@ dpkg-deb -R "$file" "$tmp"
 cd "$tmp"
 for script in DEBIAN/{preinst,postinst,prerm,postrm} usr/bin/dea-smart-dmx; do sh -n "$script"; done
 bash -n usr/sbin/dea-smart-dmx-rete
+python3 -I usr/lib/dea-smart-dmx/rete.py --help >/dev/null
+python3 -I "$here/test-rete.py" "$tmp/usr/lib/dea-smart-dmx"
 bash -n usr/sbin/dea-smart-dmx-kiosk
 bash -n usr/lib/dea-smart-dmx/kiosk-avvia
 test -x usr/sbin/dea-smart-dmx-kiosk

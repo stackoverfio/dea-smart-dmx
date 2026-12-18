@@ -1,5 +1,10 @@
 # Stato e roadmap
 
+## Debian amd64 · revisione 3
+
+- Wizard unico in `tools/debian/rete.py`. Profili Wi-Fi indipendenti, indirizzo Ethernet aggiuntivo e salvataggio della destinazione nello show attivo. Il pacchetto mantiene il comando precedente con `--legacy`.
+- BRIX con configurazione manuale precedente verificato sul banco con entrambe le radio e scollegamento USB. Per il wizard integrato restano il collaudo su Debian pulito e la prova a freddo con e senza TP-Link e monitor. Verificare anche la continuità del DHCP e l’accesso da iPad.
+
 ## Prestazioni 0.6
 
 - 0.6.1-beta.1 in simulazione con due Live Chrome e prima risposta OFF ritardata di 550 ms. Il motore ha visto 650 impulsi su 650 da 80 ms a 130 BPM in 300 s. Il Test Live completo su viewport iPad ha registrato 9/9 impulsi e zero frame persi. Il report esclude gli errori Art-Net storici.

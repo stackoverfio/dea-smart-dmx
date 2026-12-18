@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+if [ "$1" = remove ] && [ -f /etc/dea-smart-dmx/rete.json ]; then
+    echo 'La rete DEA resta configurata. Per rimuoverla prima della disinstallazione usa sudo dea-smart-dmx-rete --undo.' >&2
+fi
 if [ "$1" = remove ] && [ -f /etc/smart-dmx/dual-wifi.json ]; then
     echo 'Prima di rimuovere il pacchetto disattiva il doppio hotspot dalla console con sudo smart-dmx-wifi --undo.' >&2
     exit 1

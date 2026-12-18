@@ -44,36 +44,34 @@ dea-smart-dmx --kiosk
 
 Per aprirla a ogni accesso puoi aggiungere `dea-smart-dmx --kiosk` alle applicazioni di avvio del desktop. Con Alt+F4 chiudi la finestra. Il servizio luci continua a girare. Il pacchetto conserva il desktop e le impostazioni di accesso del PC.
 
-## Controllo da iPad
+## Hotspot e Art-Net sul mini PC
 
-L’installazione lascia intatte le reti e abilita soltanto l’accesso dal PC. Per usare l’iPad su una rete locale fidata, a show fermo esegui i comandi seguenti. Il riavvio del servizio interrompe l’uscita e riporta il controller in simulazione.
-
-```bash
-sudo sed -i 's/^DMX_HOST=.*/DMX_HOST=0.0.0.0/' /etc/default/dea-smart-dmx
-sudo systemctl restart dea-smart-dmx
-ip -br -4 address
-```
-
-Apri sul tablet l’indirizzo IPv4 del PC sulla rete condivisa, porta 8080. Con `0.0.0.0` il server HTTP ascolta su tutte le interfacce IPv4. Usa una rete dedicata, senza inoltro della porta su Internet. Per tornare al solo PC ripristina `DMX_HOST=127.0.0.1` e riavvia il servizio.
-
-### Hotspot diretto e Art-Net facoltativi
-
-Su un PC dedicato con NetworkManager attivo, scheda Wi-Fi compatibile con modalità AP ed Ethernet gestita da NetworkManager, dopo aver abilitato la LAN usa la console locale. Il wizard modifica i profili, può interrompere SSH e propone di aggiornare la destinazione Art-Net dello show. Controlla prima i nomi mostrati da `nmcli`, spesso diversi da `wlan0` e `eth0`.
-
-```bash
-sudo apt install network-manager dnsmasq-base nftables iw ethtool
-sudo dea-smart-dmx-rete stato
-```
-
-Il controllo legge la configurazione senza modificarla. Se la scheda è indicata come `unmanaged`, verifica dalla console locale se ifupdown la configura in `/etc/network/interfaces` o `/etc/network/interfaces.d/`. Prima di migrare la scheda salva la configurazione e tieni disponibile la console. Conserva il loopback e le altre reti. Quando le due schede sono gestite da NetworkManager avvia il wizard.
+Dopo aver installato il pacchetto, collega Ethernet al router con Internet e, se disponibile, la TP-Link. Da console locale o via SSH su Ethernet, a show fermo, esegui un solo comando.
 
 ```bash
 sudo dea-smart-dmx-rete
 ```
 
-Con i valori proposti l’iPad apre `http://192.168.50.1:8080`. La porta Ethernet usa `10.20.30.1/24` e il nodo Art-Net `10.20.30.2`. Se la scheda interna non supporta AP puoi usare la TP-Link come unico hotspot.
+Il programma propone le dipendenze mancanti tramite APT. Per il firmware Realtek serve la sezione Debian `non-free-firmware`. Conferma il paese in cui stai usando il PC, scegli le schede se ce ne sono più di una e rispondi **s** per abbinare la TP-Link. Accetta i valori proposti con Invio oppure personalizza nome base, indirizzo Ethernet e nodo. Il nome base può contenere fino a 28 caratteri. Usa la stessa password WPA2 per le due reti, digitandola due volte nel terminale.
 
-Per aggiungere la TP-Link come **secondo** hotspot dopo aver configurato quello interno, esegui `sudo smart-dmx-wifi --check`. Solo se il controllo riesce, esegui `sudo smart-dmx-wifi`. La rete USB diventa **DEA Smart DMX** su `http://192.168.51.1:8080` e quella interna **low_DEA Smart DMX**. Dipende da driver, firmware e disponibilità del canale 36. Per rimuovere il secondo hotspot usa `sudo smart-dmx-wifi --undo` dalla console del PC prima della disinstallazione.
+| Funzione | Valori proposti |
+|---|---|
+| Interna 2,4 GHz | `low_DEASmartDMX_1`, canale 6, [console](http://192.168.50.1:8080) |
+| TP-Link USB 5 GHz | `DEASmartDMX_1`, canale 36, [console](http://192.168.51.1:8080) |
+| Ethernet | DHCP esistente più `10.20.30.1/24` |
+| Destinazione dello show attivo | Nodo `10.20.30.2`, discovery `10.20.30.255` |
+
+La rete Ethernet può restare sotto ifupdown. Il wizard aggiunge l’indirizzo al PC e calcola il broadcast dal prefisso. Il nodo fisico deve avere l’IP indicato. Il motore si riavvia in simulazione. La porta 8080 è accessibile dal PC e dalle radio configurate. Le regole nftables bloccano l’inoltro dagli hotspot verso Ethernet e il traffico Art-Net in ingresso dal Wi-Fi. Per l’accesso dall’iPad usa la chiave dell’app, distinta dalla password Wi-Fi.
+
+La radio interna funziona anche senza USB. Per la prima associazione della TP-Link, se assente durante l’installazione, inseriscila ed esegui `sudo dea-smart-dmx-rete --usb`. Usa il profilo esistente senza riavviare né la radio interna né il motore. Dopo l’abbinamento NetworkManager riattiva la 5 GHz quando ritrova la stessa scheda con il nome di interfaccia e il MAC registrati. Se il canale 36 non è disponibile, verifica driver e paese Wi-Fi.
+
+- `sudo dea-smart-dmx-rete stato` mostra interfacce e parametri senza password. Anche `--check` è in sola lettura.
+- `sudo dea-smart-dmx-rete --undo` elimina i profili, l’indirizzo aggiuntivo, le unità e le regole del wizard. Eseguilo da Ethernet o dalla console, prima di disinstallare il pacchetto se vuoi rimuovere anche la rete. Riavvia il motore e conserva la destinazione nello show, i pacchetti APT e il paese Wi-Fi corrente.
+- Le configurazioni precedenti del BRIX restano invariate. Per le installazioni storiche con Ethernet interamente gestita da NetworkManager, il wizard precedente è disponibile con `--legacy` e richiede LAN già abilitata. Il vecchio `smart-dmx-wifi` è riservato ai profili di quel wizard.
+
+## Alternativa con accesso dalla LAN esistente
+
+Solo se non usi gli hotspot e vuoi accedere da una LAN fidata, imposta `DMX_HOST=0.0.0.0` in `/etc/default/dea-smart-dmx` e a show fermo esegui `sudo systemctl restart dea-smart-dmx`. In questa modalità la console ascolta su tutte le interfacce IPv4. Evita l’inoltro della porta su Internet. Ripristina `127.0.0.1` e riavvia il servizio per tornare al solo PC.
 
 ## Manutenzione
 

@@ -43,6 +43,16 @@ for(let round=1;round<=2;round++){
     const ota=await get('/api/updates')
     assert.equal(ota.installed,version)
     assert.equal(ota.state,'unsupported')
+    if(round===1){
+      const {promisify}=await import('node:util')
+      const {execFile}=await import('node:child_process')
+      await promisify(execFile)(process.execPath,['network-plan.mjs','configure','http','127.0.0.1',
+        new URL(url).port,data,'10.20.30.2','10.20.30.255'])
+    }
+    const {config}=await get('/api/config')
+    const settings=config.projects[config.active].settings
+    assert.equal(settings.ip,'10.20.30.2')
+    assert.equal(settings.discovery,'10.20.30.255')
     const status=await get('/api/status')
     assert.equal(status.net.mode,'simulation')
     assert.equal(status.blackout,true)

@@ -22,7 +22,7 @@ install -m755 node-v24.24.0-linux-x64/bin/node "$app/node"
 "$app/node" -e 'require("node:sqlite");if(process.arch!=="x64")process.exit(1)'
 version=$("$app/node" -p 'require("./package.json").version')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
-debversion="${version/-beta./~beta.}-2"
+debversion="${version/-beta./~beta.}-3"
 cp -R server public package.json "$app/"
 sed -i "s/'pi','Raspberry Pi'/'pi','Hardware'/;s/del Raspberry Pi/del PC/g;s/il Raspberry Pi/il PC/g" "$app/public/app.mjs"
 sed -i 's|<h1>Raspberry Pi</h1>|<h1>Hardware</h1>|;s/Stato Raspberry Pi/Stato hardware/g;s/stato Raspberry Pi/stato hardware/g' "$app/public/host-view.mjs"
@@ -36,6 +36,7 @@ install -Dm644 public/icon-512.png root/usr/share/icons/hicolor/512x512/apps/dea
 install -Dm644 "$here/dea-smart-dmx.desktop" root/usr/share/applications/dea-smart-dmx.desktop
 install -m755 "$here/dea-smart-dmx" root/usr/bin/
 install -m755 "$here/dea-smart-dmx-rete" root/usr/sbin/
+install -m644 "$here/rete.py" "$app/"
 install -m755 "$here/dea-smart-dmx-kiosk" root/usr/sbin/
 # Reuse the Wayland session and ready screen, without the Pi firmware/boot installer.
 install -Dm644 deploy/smart-dmx-kiosk.pam root/etc/pam.d/dea-smart-dmx-kiosk
@@ -97,7 +98,7 @@ Section: sound
 Priority: optional
 Installed-Size: $(du -sk root/usr | cut -f1)
 Depends: libc6 (>= 2.36), libstdc++6, libgcc-s1, adduser, systemd-sysv, init-system-helpers, python3, iproute2
-Suggests: chromium, chromium-sandbox, cage, kbd, libpam-systemd, dbus-user-session, fonts-dejavu-core, libgl1-mesa-dri, xdg-utils, alsa-utils, network-manager, dnsmasq-base, nftables, iw, ethtool
+Suggests: chromium, chromium-sandbox, cage, kbd, libpam-systemd, dbus-user-session, fonts-dejavu-core, libgl1-mesa-dri, xdg-utils, alsa-utils, network-manager, dnsmasq-base, nftables, iw, ethtool, wireless-regdb, firmware-realtek, wpasupplicant
 Homepage: https://github.com/stackoverfio/dea-smart-dmx
 Description: DEA SMART DMX controller for Art-Net lighting
  Local web interface, standalone lighting engine and bundled Node.js 24.
