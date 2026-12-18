@@ -20,6 +20,7 @@ import { updatePatchDefaults } from './patch-defaults.mjs'
 import { inspectLink, HostMonitor, djLinkAdapter } from './host-monitor.mjs'
 import { PioneerMidi } from './pioneer-midi.mjs'
 import { installedVersion, OtaController } from './ota.mjs'
+import { PcOta } from './pc-ota.mjs'
 import { makePassword, matchesPassword, PasswordBusyError, sameSecret, validPassword } from './password.mjs'
 import { SessionStore, SESSION_DAYS, MAX_SESSIONS, publicId, cleanIp } from './sessions.mjs'
 import { recoveryForBoot } from './show-recovery.mjs'
@@ -218,7 +219,8 @@ const midi=new PioneerMidi(status=>{
 },process.platform==='linux')
 const selectMidi=()=>midi.select(config.projects[config.active].djLink?.midiInput??'')
 selectMidi()
-const ota=new OtaController(data,installedPi)
+const ota=installedPC&&process.env.DMX_DEB_REVISION?
+  new PcOta(data,'debian-v'+installedVersion+'-r'+process.env.DMX_DEB_REVISION,null):new OtaController(data,installedPi)
 let otaStarting=false, otaWire=''
 function pushUpdates(){
   const status=ota.status(), wire=JSON.stringify(status)
@@ -449,6 +451,15 @@ async function handle(req,res) {
       json(res,202,{ok:true});return
     }
     if(path==='/api/updates' && method==='GET'){json(res,200,ota.status());return}
+    if(ota instanceof PcOta&&path.startsWith('/api/updates')){
+      requireThat(path!=='/api/updates/package','Usa una release firmata per questo PC')
+      if(path==='/api/updates/check'&&method==='POST'){
+        requireThat(!otaStarting&&ota.job?.state!=='pending','Aggiornamento in corso')
+        if(Date.now()-ota.checkedAt>30000)ota.checkedAt=0
+        ota.refresh().then(pushUpdates).catch(error=>log('ota_error',{message:error.message}))
+        json(res,200,ota.status());return
+      }
+    }
     if(path==='/api/updates/package' && method==='PUT'){
       requireThat(req.headers['content-type']?.split(';')[0]==='application/octet-stream','Richiesto application/octet-stream')
       requireThat(!powerPending&&!otaStarting&&ota.job?.state!=='pending','Aggiornamento, spegnimento o riavvio già in corso')

@@ -4,7 +4,7 @@ set -eu
 if ! getent passwd dea-smart-dmx >/dev/null; then
     adduser --system --group --home /var/lib/dea-smart-dmx --no-create-home dea-smart-dmx
 fi
-for unit in smart-dmx-djlink.socket dea-smart-dmx.service; do
+for unit in smart-dmx-djlink.socket dea-smart-dmx-ota.socket dea-smart-dmx.service; do
     if deb-systemd-helper debian-installed "$unit"; then
         deb-systemd-helper unmask "$unit"
     fi
@@ -16,7 +16,7 @@ for unit in smart-dmx-djlink.socket dea-smart-dmx.service; do
 done
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
-    deb-systemd-invoke start smart-dmx-djlink.socket dea-smart-dmx.service
+    deb-systemd-invoke start smart-dmx-djlink.socket dea-smart-dmx-ota.socket dea-smart-dmx.service
     if [ -s /etc/dea-smart-dmx/kiosk-token ] && systemctl is-enabled --quiet dea-smart-dmx-kiosk.service; then
         deb-systemd-invoke start dea-smart-dmx-terminal.path dea-smart-dmx-kiosk.service
     fi

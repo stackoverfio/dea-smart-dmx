@@ -46,8 +46,9 @@ function versionsSection(s,update,pending,armed){
         disabled:pending||armed||!s.online})+'</li>').join('')+'</ul></details>'
 }
 
-export function updateSettings(){
-  return panel('Aggiornamenti Raspberry Pi','power','<div id="update-status"></div>')
+export function updateSettings(update=undefined){
+  const platform=update?.platform==='windows'?'Windows':update?.platform==='debian'?'Debian':'Raspberry Pi'
+  return panel('Aggiornamenti '+platform,'power','<div id="update-status"></div>')
 }
 
 // Stabile: solo versioni collaudate. Beta: anche le pre-release pubblicate su GitHub.
@@ -70,12 +71,26 @@ export function renderUpdateStatus(s){
   const armed=s.status?.net.mode==='live'||Boolean(s.status?.wizardTest)
   const states={offline:'Per scaricare da GitHub collega una LAN con DHCP e Internet alla porta Ethernet del Pi, oppure carica il file qui sotto.',
     unsupported:'Gli aggiornamenti dall’app sono disponibili sul Raspberry Pi installato con lo script.',
-    current:'Stai usando l’ultima release.',checking:'Verifica su GitHub in corso…',
+    current:update?.platform?'Nessun aggiornamento firmato disponibile per questo canale.':'Stai usando l’ultima release.',checking:'Verifica su GitHub in corso…',
     available:'È disponibile '+(release?.prerelease?'la beta ':'la release ')+(release?.tag??''),error:update?.error}
   const status=pending?'Aggiornamento '+update.job.tag+' in corso.':
     update?.job?.state==='failed'?'Aggiornamento '+update.job.tag+' fallito. '+(update.job.error??''):
     update?.job?.state==='installed'&&update.job.tag==='v'+update.installed&&!release?'Aggiornamento '+update.job.tag+' completato.':
     states[update?.state]??'Attesa dello stato del Raspberry Pi…'
+  if(update?.platform){
+    const remote=update.platform==='windows'&&s.desktop!=='local'
+    const html='<p role="status">'+escape(status)+'</p><p>Versione installata · '+escape(update.installed)+'</p>'+
+      (remote?'<p>Gestisci gli aggiornamenti dalla console locale di Windows.</p>':
+      channelSection(update,pending||update.state==='checking')+
+      button('check-pc-update','Controlla ora',{disabled:pending||!s.online||update.state==='checking'})+
+      (update.checkedAt?'<p class="empty">Ultima verifica · '+escape(new Date(update.checkedAt).toLocaleString('it-IT'))+'</p>':'')+
+      (release?'<h3>'+escape(release.title)+'</h3><pre class="update-changelog">'+escape(release.changelog)+'</pre>'+
+        button('install-update','Installa aggiornamento · '+mb(release.size),{className:'primary',disabled:pending||armed||!s.online})+
+        (armed?'<p>Spegni Art-Net e chiudi la prova del wizard.</p>':''):'')+
+      '<p class="empty">Prima dell’installazione vengono verificati firma e SHA-256 e salvata una copia del database.</p>')
+    if(node.dataset.content!==html){node.dataset.content=html;node.innerHTML=html}
+    return
+  }
   // Senza Internet resta comunque possibile aggiornare caricando il file.
   const html='<p role="status">'+escape(status)+'</p>'+
     (update?'<p class="empty">Versione installata · '+escape(update.installed)+(update.prerelease?' (beta)':'')+'</p>':'')+

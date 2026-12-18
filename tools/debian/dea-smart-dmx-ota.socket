@@ -1,0 +1,14 @@
+[Unit]
+Description=DEA Smart DMX local update socket
+
+[Socket]
+ListenStream=/run/dea-smart-dmx-ota.sock
+SocketUser=root
+SocketGroup=dea-smart-dmx
+SocketMode=0660
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

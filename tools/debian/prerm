@@ -13,5 +13,6 @@ if [ -d /run/systemd/system ]; then
     elif [ -s /etc/dea-smart-dmx/kiosk-token ]; then
         deb-systemd-invoke stop dea-smart-dmx-kiosk.service dea-smart-dmx-terminal.path
     fi
+    if [ "$1" = remove ]; then deb-systemd-invoke stop dea-smart-dmx-ota.socket; fi
     deb-systemd-invoke stop dea-smart-dmx.service smart-dmx-djlink.socket
 fi

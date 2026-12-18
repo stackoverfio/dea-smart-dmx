@@ -181,7 +181,7 @@ export function settingsView(s) {
       panel('Backup','presets',row(action('backup','Esporta backup'))+
         field('Ripristino JSON','<input id="backup-file" type="file" accept=".json,application/json">'))
   }else if(section==='updates'){
-    content=updateSettings()
+    content=updateSettings(s.updates)
   }else if(section==='devices'){
     content=devicesSettings()
   }else if(section==='developer'){

@@ -22,7 +22,9 @@ install -m755 node-v24.24.0-linux-x64/bin/node "$app/node"
 "$app/node" -e 'require("node:sqlite");if(process.arch!=="x64")process.exit(1)'
 version=$("$app/node" -p 'require("./package.json").version')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
-debversion="${version/-beta./~beta.}-3"
+revision=4
+debversion="${version/-beta./~beta.}-$revision"
+install -m644 "$here"/dea-smart-dmx-ota{.socket,@.service} "$units/"
 cp -R server public package.json "$app/"
 sed -i "s/'pi','Raspberry Pi'/'pi','Hardware'/;s/del Raspberry Pi/del PC/g;s/il Raspberry Pi/il PC/g" "$app/public/app.mjs"
 sed -i 's|<h1>Raspberry Pi</h1>|<h1>Hardware</h1>|;s/Stato Raspberry Pi/Stato hardware/g;s/stato Raspberry Pi/stato hardware/g' "$app/public/host-view.mjs"
@@ -75,6 +77,7 @@ sed -e 's|/etc/smart-dmx/kiosk-token|/etc/dea-smart-dmx/kiosk-token|;s/^RuntimeD
     -e 's|/var/lib/smart-dmx|/var/lib/dea-smart-dmx|;s/=smart-dmx$/=dea-smart-dmx/' \
     -e 's/DMX_HOST=0.0.0.0/DMX_HOST=127.0.0.1/; /Environment=DMX_HOST/a EnvironmentFile=-/etc/default/dea-smart-dmx' \
     deploy/smart-dmx.service > "$units/dea-smart-dmx.service"
+sed -i "/^Environment=DMX_PORT=/a Environment=DMX_DEB_REVISION=$revision" "$units/dea-smart-dmx.service"
 mkdir -p root/etc/default
 echo 'DMX_HOST=127.0.0.1' > root/etc/default/dea-smart-dmx
 printf '%s\n' /etc/default/dea-smart-dmx /etc/pam.d/dea-smart-dmx-kiosk > root/DEBIAN/conffiles

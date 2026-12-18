@@ -1,0 +1,11 @@
+[Unit]
+Description=DEA Smart DMX signed Debian upgrade
+
+[Service]
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/lib/dea-smart-dmx/node /usr/lib/dea-smart-dmx/server/install-ota.mjs
+UMask=0077
+PrivateTmp=yes
+Environment=DEBIAN_FRONTEND=noninteractive

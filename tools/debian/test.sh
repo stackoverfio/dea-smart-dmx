@@ -10,6 +10,9 @@ dpkg-deb -R "$file" "$tmp"
 cd "$tmp"
 for script in DEBIAN/{preinst,postinst,prerm,postrm} usr/bin/dea-smart-dmx; do sh -n "$script"; done
 bash -n usr/sbin/dea-smart-dmx-rete
+usr/lib/dea-smart-dmx/node --check usr/lib/dea-smart-dmx/server/install-ota.mjs
+grep -qx 'SocketMode=0660' usr/lib/systemd/system/dea-smart-dmx-ota.socket
+grep -qx 'Environment=DMX_DEB_REVISION=4' usr/lib/systemd/system/dea-smart-dmx.service
 python3 -I usr/lib/dea-smart-dmx/rete.py --help >/dev/null
 python3 -I "$here/test-rete.py" "$tmp/usr/lib/dea-smart-dmx"
 bash -n usr/sbin/dea-smart-dmx-kiosk
@@ -41,4 +44,20 @@ for f in usr/lib/systemd/system/*; do
 done
 systemd-analyze verify "$tmp"/usr/lib/systemd/system/*
 cd usr/lib/dea-smart-dmx
+python3 - <<'PY'
+import socket, subprocess, pathlib
+# Exercise fd 0 as supplied by systemd, with an isolated installed-version stub.
+helper = pathlib.Path('server/install-ota.mjs').read_text()
+test = pathlib.Path('server/test-socket.mjs')
+test.write_text('\n'.join("const current=()=> 'debian-v0.6.1-beta.1-r4'" if line.startswith('const current=') else line for line in helper.splitlines()))
+client, server = socket.socketpair()
+with client, server:
+    client.settimeout(8)
+    with subprocess.Popen(['./node',str(test)],stdin=server,stderr=subprocess.PIPE) as proc:
+        client.sendall(b'{"tag":"debian-v0.6.1-beta.1-r5","signature":"bad"}\n')
+        assert b'Installazione Debian non riuscita' in client.recv(4096)
+        assert proc.wait(timeout=8) == 1
+        assert b'Firma o versione' in proc.stderr.read()
+print('Socket Debian: firma non valida respinta prima del download')
+PY
 ./node "$here/smoke.mjs"
