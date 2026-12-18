@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0-beta.2
+
+Aggiornamenti OTA firmati per Windows x64 dalla console locale. Canali Stabile e Beta, controllo manuale, verifica dell’integrità e backup SQLite prima dell’installazione. La prima versione con OTA va installata manualmente.
+
 ## 0.7.0-beta.1
 
 LiveSim si apre nella stessa finestra della console Desktop. Nei browser continua ad aprirsi in una nuova scheda.

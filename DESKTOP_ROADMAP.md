@@ -1,4 +1,10 @@
-# DEA Smart DMX Desktop Edition 0.7.0-beta.1
+# DEA Smart DMX Desktop Edition 0.7.0-beta.2
+
+## Aggiornamenti Windows
+
+Per abilitare l’OTA installa manualmente questa beta. Dal Desktop Manager apri la console Live e vai in **Impostazioni → Aggiornamenti**. Seleziona Beta per ricevere anche le pre-release. Le verifiche automatiche lasciano il motore acceso. Conferma l’installazione con Art-Net spento e wizard inattivo. Il controller crea `prima-aggiornamento.sqlite` nella cartella dati, verifica il pacchetto, si chiude e apre il setup. Completa l’installazione e riapri l’app. Se annulli il setup riapri la versione precedente.
+
+La firma OTA è separata dalla firma digitale Windows. L’installer beta può mostrare un avviso SmartScreen. Il collaudo isolato ha verificato firma, download simulato, backup e chiusura del controller. Restano da provare il setup lanciato dalla finestra nativa e il riavvio dopo l’installazione.
 
 ## Prova Windows
 

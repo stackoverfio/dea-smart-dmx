@@ -68,7 +68,7 @@ fn launch(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let mut child = cmd
         .current_dir(&runtime)
         .arg("desktop/controller.mjs")
-        .arg(data)
+        .arg(&data)
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH")
         .stdin(Stdio::piped())
@@ -89,9 +89,21 @@ fn launch(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     });
     let handle = app.clone();
     thread::spawn(move || {
-        let ok = child.wait().is_ok_and(|s| s.success());
+        let result = child.wait();
+        let ok = result.as_ref().is_ok_and(|s| s.success());
         let state = handle.state::<Controller>();
         state.exited.store(true, Ordering::SeqCst);
+        #[cfg(windows)]
+        if result.is_ok_and(|status| status.code() == Some(42)) {
+            // Only the local controller can request this after verification and SQLite shutdown.
+            if Command::new(data.join("DEA-Update.exe")).spawn().is_err() {
+                handle.dialog().message("Impossibile avviare l’aggiornamento. Riapri DEA Smart DMX e riprova.").blocking_show();
+                handle.exit(1);
+                return;
+            }
+            handle.exit(0);
+            return;
+        }
         if !ok || state.input.lock().unwrap().is_some() {
             handle.dialog().message("Controller interrotto. Verifica spazio e permessi della cartella dati, poi riapri DEA Smart DMX.").blocking_show();
         }
@@ -113,7 +125,7 @@ fn launch(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         let url: tauri::Url = address.parse().unwrap();
         let origin = url.origin();
         if WebviewWindowBuilder::new(&handle, "console", WebviewUrl::External(url))
-            .title("DEA Smart DMX · Desktop 0.7.0-beta.1")
+            .title(concat!("DEA Smart DMX · Desktop ", env!("CARGO_PKG_VERSION")))
             .inner_size(1280., 800.)
             .min_inner_size(800., 540.)
             .on_navigation(move |next| next.origin() == origin)

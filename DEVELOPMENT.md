@@ -1,5 +1,11 @@
 # Sviluppo e API
 
+## OTA PC
+
+La risposta di `GET /api/updates` e l’evento WebSocket `updates` riportano `platform`, il tag installato completo, il canale, lo stato e la release disponibile. Il controller verifica le 50 release più recenti di GitHub ogni 30 minuti. `POST /api/updates/check` anticipa il controllo con un intervallo minimo di 30 secondi. `PUT /api/updates/channel` salva `stable` o `beta`. `POST /api/updates` accetta il tag proposto e restituisce 202. Il motore blocca l’avvio di Art-Net e le prove del wizard durante il lavoro. La console PC rifiuta gli upload Pi e i downgrade.
+
+Le operazioni di modifica richiedono la sessione Desktop locale. Il processo Windows lancia il setup dal percorso fisso solo dopo il codice di uscita 42 del controller e la chiusura del database.
+
 Nel profilo Desktop e nell’azione save, separateDiscovery è un booleano. Con false il server imposta discovery uguale a output anche se il client invia un ID di ricerca diverso. Con true conserva la selezione indipendente. Se il flag manca nei vecchi profili, una discovery non vuota diversa da output attiva la scelta separata.
 
 Per la build Desktop vedi [DESKTOP_ROADMAP.md](DESKTOP_ROADMAP.md). Il processo privato usa una porta loopback assegnata dal sistema. Dopo GET /health restituisce sul pipe di uscita una riga JSON con il campo desktop. È un URL riservato da usare una volta entro 60 secondi su /kiosk, da escludere dai log. La chiusura del pipe di ingresso avvia lo stesso arresto ordinato di SIGTERM. DMX_DESKTOP=1 richiede una scheda autorizzata nel worker.

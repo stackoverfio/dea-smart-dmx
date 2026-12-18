@@ -38,10 +38,15 @@ export function settingsActions(ctx) {
       if(adapter.mac)draft.interfaceMac=adapter.mac
       render()
     },
+    'check-pc-update':async()=>{
+      s.updates=await api('/api/updates/check','POST',{})
+      renderUpdateStatus(s)
+    },
     'install-update':async()=>{
       const tag=s.updates?.release?.tag
       const beta=s.updates?.release?.prerelease?' È una beta, non ancora collaudata dal vivo.':''
-      if(!tag||!await ask((beta?beta.trim()+' ':'')+'L’app si riavvierà.',{title:'Installare la release '+tag+'?',confirm:'Installa'}))return
+      const notice=s.updates?.platform==='windows'?'Il motore si fermerà e si aprirà il programma di installazione. Completa la procedura e riapri DEA Smart DMX.':'L’app si riavvierà.'
+      if(!tag||!await ask((beta?beta.trim()+' ':'')+notice,{title:'Installare la release '+tag+'?',confirm:'Installa'}))return
       s.updates=await api('/api/updates','POST',{tag})
       renderUpdateStatus(s)
     },

@@ -1,5 +1,19 @@
 # Pubblicare una release
 
+## OTA Windows x64
+
+Usa una release separata per piattaforma. Il tag di questa build è `windows-v0.7.0-beta.2`. Per le versioni successive incrementa la versione nei manifest Desktop, Cargo e npm. Contrassegna le beta come *Pre-release*. Mantieni invariati i tag del Raspberry Pi.
+
+Nella cartella di distribuzione prepara il file finale con il nome esatto `DEA-Smart-DMX-Windows-x64.exe`. Se usi Authenticode applicalo prima della firma OTA. Esempio dal repository sul PC di firma con PowerShell 7
+
+```powershell
+./tools/sign-pc.ps1 -Tag 'windows-v0.7.0-beta.2' -File 'dist/ota-beta2/DEA-Smart-DMX-Windows-x64.exe'
+```
+
+Allega il pacchetto, il file con suffisso `.sig` e il relativo `.sha256`. Pubblica solo dopo aver confrontato il digest SHA-256 di GitHub con quello firmato. Il controller ignora le release prive del pacchetto o della firma. La firma Ed25519 copre tag e SHA-256. Il file privato è protetto con DPAPI CurrentUser in `%LOCALAPPDATA%\DEA-Smart-DMX-signing\ota-ed25519.dpapi`. Mantieni disponibile il profilo Windows di firma. La perdita della chiave richiede una nuova distribuzione manuale. Evita di includere la chiave nel repository o nei pacchetti.
+
+## Procedura Raspberry Pi
+
 I Raspberry installati controllano le release del repository GitHub e installano lo script allegato dopo averne verificato lo SHA-256. Una release sbagliata arriva quindi direttamente sugli impianti: segui tutti i passi.
 
 ## Stabile e Beta
