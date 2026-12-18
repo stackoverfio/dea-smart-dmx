@@ -1,5 +1,19 @@
 # Pubblicare una release
 
+## OTA Debian amd64
+
+Usa una release separata per piattaforma. Il tag di questa build è `debian-v0.6.1-beta.1-r4`. Per le versioni successive incrementa la versione o la revisione Debian in build.sh e aggiorna il controllo della revisione in test.sh. Contrassegna le beta come *Pre-release*. Mantieni invariati i tag del Raspberry Pi.
+
+Nella cartella di distribuzione prepara il file finale con il nome esatto `dea-smart-dmx_0.6.1-beta.1-4_amd64.deb`. Per GitHub sostituisci la tilde del nome con un trattino. Conserva la versione Debian interna e rigenera il checksum del nome pubblico. Esempio dal repository sul PC di firma con PowerShell 7
+
+```powershell
+./tools/sign-pc.ps1 -Tag 'debian-v0.6.1-beta.1-r4' -File 'dist/ota-r4/dea-smart-dmx_0.6.1-beta.1-4_amd64.deb'
+```
+
+Allega il pacchetto, il file con suffisso `.sig` e il relativo `.sha256`. Pubblica solo dopo aver confrontato il digest SHA-256 di GitHub con quello firmato. Il controller ignora le release prive del pacchetto o della firma. La firma Ed25519 copre tag e SHA-256. Il file privato è protetto con DPAPI CurrentUser in `%LOCALAPPDATA%\DEA-Smart-DMX-signing\ota-ed25519.dpapi`. Mantieni disponibile il profilo Windows di firma. La perdita della chiave richiede una nuova distribuzione manuale. Evita di includere la chiave nel repository o nei pacchetti.
+
+## Procedura Raspberry Pi
+
 I Raspberry installati controllano le release del repository GitHub e installano lo script allegato dopo averne verificato lo SHA-256. Una release sbagliata arriva quindi direttamente sugli impianti: segui tutti i passi.
 
 ## Stabile e Beta

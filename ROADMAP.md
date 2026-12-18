@@ -1,5 +1,9 @@
 # Stato e roadmap
 
+## Debian amd64 · revisione 4
+
+OTA firmato tramite socket systemd. In ambiente isolato verificati firma non valida, pacchetto firmato reale, metadati e richiesta APT simulata. Da provare su un mini PC di test l’aggiornamento da una release GitHub successiva, il riavvio del servizio e la riconnessione dell’iPad con entrambi gli hotspot.
+
 ## Debian amd64 · revisione 3
 
 - Wizard unico in `tools/debian/rete.py`. Profili Wi-Fi indipendenti, indirizzo Ethernet aggiuntivo e salvataggio della destinazione nello show attivo. Il pacchetto mantiene il comando precedente con `--legacy`.

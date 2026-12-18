@@ -100,8 +100,8 @@ Maintainer: stackoverfio <stackoverfio@users.noreply.github.com>
 Section: sound
 Priority: optional
 Installed-Size: $(du -sk root/usr | cut -f1)
-Depends: libc6 (>= 2.36), libstdc++6, libgcc-s1, adduser, systemd-sysv, init-system-helpers, python3, iproute2
-Suggests: chromium, chromium-sandbox, cage, kbd, libpam-systemd, dbus-user-session, fonts-dejavu-core, libgl1-mesa-dri, xdg-utils, alsa-utils, network-manager, dnsmasq-base, nftables, iw, ethtool, wireless-regdb, firmware-realtek, wpasupplicant
+Depends: libc6 (>= 2.36), libstdc++6, libgcc-s1, adduser, systemd-sysv, init-system-helpers, python3, iproute2, alsa-utils
+Suggests: chromium, chromium-sandbox, cage, kbd, libpam-systemd, dbus-user-session, fonts-dejavu-core, libgl1-mesa-dri, xdg-utils, network-manager, dnsmasq-base, nftables, iw, ethtool, wireless-regdb, firmware-realtek, wpasupplicant
 Homepage: https://github.com/stackoverfio/dea-smart-dmx
 Description: DEA SMART DMX controller for Art-Net lighting
  Local web interface, standalone lighting engine and bundled Node.js 24.

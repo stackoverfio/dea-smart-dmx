@@ -1,5 +1,11 @@
 # Sviluppo e API
 
+## OTA PC
+
+La risposta di `GET /api/updates` e l’evento WebSocket `updates` riportano `platform`, il tag installato completo, il canale, lo stato e la release disponibile. Il controller verifica le 50 release più recenti di GitHub ogni 30 minuti. `POST /api/updates/check` anticipa il controllo con un intervallo minimo di 30 secondi. `PUT /api/updates/channel` salva `stable` o `beta`. `POST /api/updates` accetta il tag proposto e restituisce 202. Il motore blocca l’avvio di Art-Net e le prove del wizard durante il lavoro. La console PC rifiuta gli upload Pi e i downgrade.
+
+Il servizio systemd riceve tag, digest e firma attraverso /run/dea-smart-dmx-ota.sock. Verifica la firma rispetto alla versione dpkg corrente e scarica da un URL determinato dal tag. Accetta solo il pacchetto dea-smart-dmx amd64 della versione firmata.
+
 ## Debian amd64
 
 Nel kiosk Debian `POST /api/host/terminal` richiede la sessione locale autenticata su loopback, la directory runtime del servizio e il percorso systemd attivo. Scrive il segnale per passare a tty2 senza arrestare il motore. Verificare su PC fisico avvio con e senza monitor, collegamento a caldo, ritorno a tty7 e rete a uscita disabilitata. Vedi [DEBIAN.md](DEBIAN.md).

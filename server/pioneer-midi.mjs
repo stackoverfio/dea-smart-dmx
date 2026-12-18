@@ -11,8 +11,8 @@ const controls=new Set([11,17,18,19,20,65,66,67,68])
 export function pioneerInputs(output){
   const ports=[]
   for(const line of output.split('\n')){
-    const match=line.match(/^\s*I[O ]*\s+(hw:\d+,\d+(?:,\d+)?)\s+(XDJ-XZ[^\r\n]*)$/i)
-    if(match)ports.push({port:match[1],name:match[2].trim()})
+    const match=line.match(/^\s*IO?\s+(hw:\d+,\d+(?:,\d+)?)\s+((?:Pioneer(?:\s*DJ)?\s+)?XDJ-XZ\b[^\r\n]*)\r?$/i)
+    if(match&&match[2].trim().length<=96)ports.push({port:match[1],name:match[2].trim()})
   }
   return ports.filter(item=>ports.filter(other=>other.name===item.name).length===1)
 }
@@ -89,14 +89,14 @@ export class PioneerMidi {
     this.sampling=true
     try{
       await access(tool,constants.X_OK)
-      const {stdout}=await exec('/usr/bin/amidi',['-l'],{timeout:1700,maxBuffer:16384})
+      const {stdout,stderr}=await exec('/usr/bin/amidi',['-l'],{timeout:1700,maxBuffer:16384,env:{...process.env,LC_ALL:'C'}})
       if(this.closed)return
       this.inputs=pioneerInputs(stdout)
       const target=this.inputs.find(item=>item.name===this.name)
       if(!target){
         this.disconnect()
-        this.state=this.name?'missing':'idle'
-        this.error=''
+        this.state=this.name?'missing':this.inputs.length?'idle':'empty'
+        this.error=this.inputs.length?'':midiDiagnostic(stdout,stderr)
       }else if(target.port!==this.openPort){
         this.disconnect()
         this.listen(target.port)
@@ -106,11 +106,18 @@ export class PioneerMidi {
       this.disconnect()
       this.inputs=[]
       this.state=error.code==='ENOENT'?'unavailable':'error'
-      this.error=this.state==='error'?'Impossibile leggere le porte MIDI ALSA':''
+      this.error=this.state==='error'?midiDiagnostic('',error.stderr||error.message):''
     }finally{
       this.sampling=false
       if(!this.closed)this.emit()
     }
   }
   stop(){this.closed=true;this.disconnect()}
+}
+
+export function midiDiagnostic(stdout,stderr){
+  if(/permission denied|access denied/i.test(stderr))return 'Permessi ALSA insufficienti. Verifica il gruppo audio del servizio.'
+  if(/^\s*IO?\s+hw:/im.test(stdout))return 'Porte MIDI presenti, ma nessun ingresso XDJ-XZ identificabile in modo univoco.'
+  if(stderr)return 'Impossibile leggere le porte MIDI ALSA. Controlla amidi -l.'
+  return 'Nessun ingresso MIDI rilevato. Verifica il cavo dati USB-B e l’alimentazione della XDJ-XZ.'
 }

@@ -73,9 +73,17 @@ La radio interna funziona anche senza USB. Per la prima associazione della TP-Li
 
 Solo se non usi gli hotspot e vuoi accedere da una LAN fidata, imposta `DMX_HOST=0.0.0.0` in `/etc/default/dea-smart-dmx` e a show fermo esegui `sudo systemctl restart dea-smart-dmx`. In questa modalità la console ascolta su tutte le interfacce IPv4. Evita l’inoltro della porta su Internet. Ripristina `127.0.0.1` e riavvia il servizio per tornare al solo PC.
 
+## Aggiornamenti OTA dalla revisione 4
+
+Per passare dalla revisione 3 alla 4 installa una volta il nuovo pacchetto con APT a show fermo. Le configurazioni di rete esistenti rimangono valide. Da **Impostazioni → Aggiornamenti** sul PC o su un dispositivo autenticato puoi poi scegliere il canale Stabile o Beta. Il mini PC richiede Internet per contattare GitHub. La verifica automatica ogni 30 minuti non avvia installazioni.
+
+Con Art-Net spento e nessuna prova del wizard attiva, conferma l’aggiornamento. Il motore verifica la firma, salva `prima-aggiornamento.sqlite` nella cartella dati e richiede l’installazione al servizio di sistema. Il servizio verifica firma, SHA-256, versione e architettura prima di usare APT. La console si ricollega dopo il riavvio del motore. Mantieni alimentazione e rete durante tutta la procedura.
+
+Se l’installazione fallisce controlla `sudo journalctl -u 'dea-smart-dmx-ota@*' -b` e lo stato del pacchetto. Conserva un backup JSON e il precedente .deb. Il ritorno alla versione precedente è manuale.
+
 ## Manutenzione
 
-- Controlla i log con `journalctl -u dea-smart-dmx -n 60 --no-pager`. Per il MIDI XDJ-XZ installa anche `alsa-utils`.
+- Controlla i log con `journalctl -u dea-smart-dmx -n 60 --no-pager`. Dalla revisione 4 APT installa anche `alsa-utils`. Sulla XDJ-XZ collega la porta USB-B posteriore con un cavo dati e abilita **Mixer MIDI Message → SEND**. Controlla `amidi -l` e scegli l’ingresso in **Impostazioni → Pioneer → USB MIDI**. Pro DJ Link usa la rete e funziona indipendentemente da USB MIDI.
 - Per aggiornare, esporta prima lo show e ripeti l’installazione con il nuovo pacchetto a banco fermo. APT ordina `0.6.1~beta.1-1` prima di `0.6.1-1`. I dati rimangono in `/var/lib/dea-smart-dmx`.
 - Con `sudo apt remove dea-smart-dmx` rimuovi il programma. I dati e i profili di rete creati esplicitamente rimangono sul computer.
-- Gli aggiornamenti OTA dall’app, i comandi di alimentazione e il recupero automatico dell’uscita restano specifici dell’installazione Raspberry. Su PC usa APT e i comandi di sistema.
+- I comandi di alimentazione e il recupero automatico dell’uscita restano specifici dell’installazione Raspberry.

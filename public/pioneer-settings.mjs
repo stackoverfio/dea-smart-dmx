@@ -5,7 +5,8 @@ const sections=[['passive','Pro DJ Link'],['midi','USB MIDI']]
 const formats={11:'Crossfader',17:'CH 1',18:'CH 2',19:'CH 3',20:'CH 4'}
 const assignments={0:'A',64:'THRU',127:'B'}
 const statusNames={idle:'Scegli un ingresso XDJ‑XZ',missing:'Ingresso selezionato scollegato',
-  listening:'In ascolto',unsupported:'Disponibile sul Raspberry Pi',unavailable:'Serve alsa-utils sul Raspberry Pi',
+  listening:'In ascolto',unsupported:'Richiede un controller Linux',unavailable:'Lettore MIDI assente. Verifica che alsa-utils sia installato',
+  empty:'USB MIDI',
   error:'Ingresso MIDI non disponibile'}
 
 function midiOptions(inputs,selected){
@@ -49,7 +50,7 @@ export function updatePioneerSettings(s){
   const options=midiOptions(midi?.inputs??[],config.midiInput??'')
   if(select.dataset.options!==options){select.dataset.options=options;select.innerHTML=options}
   const status=document.querySelector('#pioneer-midi-status')
-  const text=(statusNames[midi?.state]??'Attesa del Raspberry Pi')+
+  const text=(statusNames[midi?.state]??'Attesa del controller')+
     (midi?.state==='listening'?' · '+midi.name:'')+(midi?.error?' · '+midi.error:'')
   if(status&&status.textContent!==text)status.textContent=text
   const clock=document.querySelector('#pioneer-midi-clock')

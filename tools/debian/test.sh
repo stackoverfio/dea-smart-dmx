@@ -4,6 +4,7 @@ file=$(realpath "${1:?package.deb}")
 here=$(cd "$(dirname "$0")" && pwd)
 (cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256")
 [[ $(dpkg-deb -f "$file" Architecture) = amd64 ]]
+dpkg-deb -f "$file" Depends | grep -qw alsa-utils
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 dpkg-deb -R "$file" "$tmp"
@@ -13,6 +14,8 @@ bash -n usr/sbin/dea-smart-dmx-rete
 usr/lib/dea-smart-dmx/node --check usr/lib/dea-smart-dmx/server/install-ota.mjs
 grep -qx 'SocketMode=0660' usr/lib/systemd/system/dea-smart-dmx-ota.socket
 grep -qx 'Environment=DMX_DEB_REVISION=4' usr/lib/systemd/system/dea-smart-dmx.service
+grep -qx 'SupplementaryGroups=audio' usr/lib/systemd/system/dea-smart-dmx.service
+test -x usr/lib/dea-smart-dmx/midi-xz.py
 python3 -I usr/lib/dea-smart-dmx/rete.py --help >/dev/null
 python3 -I "$here/test-rete.py" "$tmp/usr/lib/dea-smart-dmx"
 bash -n usr/sbin/dea-smart-dmx-kiosk

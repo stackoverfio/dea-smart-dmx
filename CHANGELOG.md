@@ -1,5 +1,11 @@
 # Changelog
 
+## Debian 0.6.1-beta.1 · revisione 4
+
+APT installa gli strumenti ALSA per la XDJ-XZ. Il menu USB MIDI riconosce anche le porte con prefisso Pioneer DJ e segnala i problemi di accesso o di rilevamento.
+
+Aggiornamenti OTA firmati per Debian amd64 anche da iPad autenticato. Canali Stabile e Beta, controllo manuale, verifica dell’integrità e backup SQLite prima dell’installazione. La prima versione con OTA va installata manualmente.
+
 ## 0.6.1-beta.1
 
 - In Live trovi **Reset override** a tutta larghezza sopra i controlli di destra. Rimuove i parametri manuali e lascia invariati i pad attivi e in coda, il master e i livelli di gruppo.
