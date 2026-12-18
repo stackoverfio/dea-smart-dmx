@@ -3,7 +3,8 @@
 ## Debian amd64 · revisione 3
 
 - Wizard unico in `tools/debian/rete.py`. Profili Wi-Fi indipendenti, indirizzo Ethernet aggiuntivo e salvataggio della destinazione nello show attivo. Il pacchetto mantiene il comando precedente con `--legacy`.
-- BRIX con configurazione manuale precedente verificato sul banco con entrambe le radio e scollegamento USB. Per il wizard integrato restano il collaudo su Debian pulito e la prova a freddo con e senza TP-Link e monitor. Verificare anche la continuità del DHCP e l’accesso da iPad.
+- Collaudo fisico BRIX del 18 dicembre 2026 su Debian 13.8. Aggiornamento dalla revisione 2 alla 3 con configurazione manuale conservata. Con HDMI scollegato il kiosk si arresta. Al riavvio con TP-Link inserita e senza monitor il motore parte, Cage e Chromium restano spenti. Entrambi i profili originali sono attivi sui canali 6 e 36. Il controllo locale di /health risponde 200 su entrambi gli indirizzi. DHCP e indirizzo Art-Net coesistono e la rotta di discovery usa Ethernet. Nessuna prova sui fari.
+- Restano la configurazione da zero con il wizard, la prova a freddo con e senza TP-Link e monitor e la verifica da iPad.
 
 ## Prestazioni 0.6
 
