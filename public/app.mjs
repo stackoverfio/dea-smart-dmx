@@ -372,7 +372,8 @@ function render() {
     navigation.map(([route,label,ico,group],index)=>{
       if(route==='pi'&&s.desktop)label='Hardware'
       const current=s.page===route
-      const newTab=route==='livesim'&&!current
+      // La console Tauri usa una sola WebView. Nei browser LiveSim resta affiancabile alla Live.
+      const newTab=route==='livesim'&&!current&&s.desktop!=='local'
       const attrs=current?' class="current" aria-current="page"':newTab?' target="_blank" rel="noopener" title="Apri LiveSim in una nuova scheda"':''
       const heading=group&&group!==navigation[index-1]?.[3]?'<p class="nav-group">'+group+'</p>':''
       const kind=group==='Live'?'':' class="nav-prep"'

@@ -2,6 +2,8 @@
 
 ## 0.7.0-beta.1
 
+LiveSim si apre nella stessa finestra della console Desktop. Nei browser continua ad aprirsi in una nuova scheda.
+
 Desktop usa una sola scheda Art-Net per uscita e ricerca, con selezione separata nelle impostazioni avanzate. Le preferenze Desktop mostrano Hardware al posto di Raspberry Pi.
 
 Desktop Windows con WebView2, controller Node privato, SQLite per utente, istanza unica e gestione dall’area di notifica. Conserva le correzioni 0.6.1-beta.1. Nessuna release pubblicata.
