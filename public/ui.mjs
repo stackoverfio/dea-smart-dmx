@@ -72,7 +72,7 @@ export const multi=(key,values,list)=>'<div class="chip-multi"><select multiple 
 /** Nomi italiani degli effetti: un solo dizionario per Manuale, Smart Show e Preset. */
 export const effectWords={Static:'Fermo',Circle:'Cerchio','Figure Eight':'Figura a otto','Horizontal Sweep':'Sweep X','Vertical Sweep':'Sweep Y',
   Wave:'Onda',Fan:'Ventaglio',Square:'Quadrato',Diamond:'Rombo',Spiral:'Spirale',Bounce:'Rimbalzo',Cross:'Croce',
-  Solid:'Fisso','Two Color':'Due colori',Rainbow:'Arcobaleno','Color Chase':'Sequenza','Color Bounce':'Rimbalzo',
+  Solid:'Fisso','Two Color':'Due colori',Accent:'Accento',Rainbow:'Arcobaleno','Color Chase':'Sequenza','Color Bounce':'Rimbalzo',
   'Color Wave':'Onda colore','Random Palette':'Casuale',Alternating:'Alternato',Fade:'Dissolvenza',Pulse:'Impulso',Chase:'Sequenza',Sparkle:'Scintille',Strobe:'Strobo',Lissajous:'Lissajous','Beat Pulse':'Impulso a tempo','Random Smooth':'Casuale morbido',Random:'Casuale'}
 export const effectLabel=name=>effectWords[name]??name
 const zoneWords={Dancefloor:'Pista','Dance Floor':'Pista',Ceiling:'Soffitto',Stage:'Palco','DJ Booth':'Consolle DJ','Full Room':'Tutta la sala'}
@@ -81,7 +81,7 @@ export const zoneLabel=name=>zoneWords[name]??name
 export const beatIntervals = [[.125,'8 beat'],[.25,'4 beat'],[.5,'2 beat'],[1,'1 beat'],[2,'½ beat'],[4,'¼ beat'],[8,'⅛ beat']]
 export const effects={
   move:['Static','Circle','Figure Eight','Horizontal Sweep','Vertical Sweep','Wave','Fan','Square','Diamond','Spiral','Bounce','Random Smooth','Cross','Lissajous'],
-  color:['Solid','Two Color','Rainbow','Color Chase','Color Bounce','Color Wave','Random Palette','Alternating','Fade'],
+  color:['Solid','Two Color','Accent','Rainbow','Color Chase','Color Bounce','Color Wave','Random Palette','Alternating','Fade'],
   dim:['Off','Solid','Pulse','Beat Pulse','Chase','Strobe','Sparkle','Alternating','Random']
 }
 export const distributions=['Sync','Progressive','Mirrored','Odd Even','Center Out','Outside In','Left to Right','Right to Left',

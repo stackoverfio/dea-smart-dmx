@@ -1,3 +1,4 @@
+import { padBanks } from '../public/pad-banks.mjs'
 import { emptyProject, layer, number, requireThat, uid, validateProject } from './model.mjs'
 import { fixturesFromPlan, planPatch } from './patch.mjs'
 import { updatePatchDefaults } from './patch-defaults.mjs'
@@ -12,8 +13,21 @@ function newShowName(config,value) {
   return name
 }
 
+// Le porte appartengono alla postazione. Nuovi show con deck automatico e riserva manuale.
+function newProject(name,current){
+  const project=emptyProject(name)
+  const link=current.djLink
+  if(link?.interface||link?.interfaceMac){
+    project.djLink.interface=link.interface
+    if(link.interfaceMac)Object.assign(project.djLink,{interfaceMac:link.interfaceMac})
+  }
+  if(link?.midiInput)project.djLink.midiInput=link.midiInput
+  if(current.music.source==='manual')project.music.bpm=current.music.bpm
+  return project
+}
+
 export function guidedPatch(config,items,calibrations={},allowEmpty=false) {
-  const project=emptyProject('Patch guidato')
+  const project=newProject('Patch guidato',config.projects[config.active])
   project.settings=structuredClone(config.projects[config.active].settings)
   requireThat(Array.isArray(items)&&(allowEmpty||items.length>0)&&items.length<=256,'Aggiungi almeno una fixture')
   requireThat(calibrations&&typeof calibrations==='object'&&!Array.isArray(calibrations),'Calibrazioni del wizard non valide')
@@ -70,10 +84,12 @@ export function makeGuidedShow(config,input,now=new Date()) {
   }
   const pads=input.pads??[]
   requireThat(Array.isArray(pads)&&pads.length<=project.presets.length&&new Set(pads).size===pads.length,'Preset dei pad non validi')
-  project.livePads=pads.map((id,slot)=>{
+  const slots=padBanks.flat()
+  requireThat(pads.length<=slots.length,'Troppi pad per i banchi Live')
+  project.livePads=pads.map((id,index)=>{
     const preset=project.presets.find(pr=>pr.id===id)
     requireThat(preset,'Preset del pad non disponibile')
-    return {slot,name:preset.name,timing:0,mode:'toggle',entries:[{preset:id,group:preset.group,keys:preset.keys}]}
+    return {slot:slots[index],name:preset.name,timing:0,mode:'toggle',entries:[{preset:id,group:preset.group,keys:preset.keys}]}
   })
   project.savedAt=now.toISOString()
   return {...next,projects:{...structuredClone(config.projects),[id]:project}}
@@ -97,7 +113,7 @@ export function applyShowAction(config,action,input,liveSnapshot,now=new Date())
 
   switch(action){
     case 'new':
-      next.projects[uid()]=emptyProject(name)
+      next.projects[uid()]=newProject(name,current)
       break
     case 'copy':
       next.projects[uid()]={...structuredClone(current),name,savedAt,showState:liveSnapshot.showState}

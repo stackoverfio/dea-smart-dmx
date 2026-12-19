@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeDjLink, DjLinkMonitor } from '../server/djlink.mjs'
+import { decodeDjLink, DjLinkMonitor, DjLinkReceiver } from '../server/djlink.mjs'
 import { Engine } from '../server/engine.mjs'
 import { demo } from '../test-support/demo.mjs'
 
@@ -191,25 +191,25 @@ test('Pro DJ Link segue una sorgente stabile e torna al clock interno quando i b
   assert.equal(engine.clock.source,'manual')
 })
 
-test('se il segnale Pioneer cade il clock tiene l’ultimo BPM finché non si sceglie altro', () => {
+test('Se Pioneer cade subentra il BPM manuale e al ritorno si riaggancia', () => {
   const engine=new Engine(demo(),0)
   engine.command({type:'bpm',value:133},0)
   engine.useDjLinkTempo(500,126,null,true)
   const phase=engine.clock.at(1500)
   engine.useDjLinkTempo(1500,null,null,true)
-  assert.equal(engine.clock.source,'held')
-  assert.equal(engine.clock.bpm,126)
+  assert.equal(engine.clock.source,'manual')
+  assert.equal(engine.clock.bpm,133)
   assert.equal(engine.clock.at(1500),phase)
   assert.deepEqual(engine.captureShow().showState.clock,{bpm:133,source:'manual'})
   engine.useDjLinkTempo(2000,null,null,true)
-  assert.equal(engine.clock.source,'held')
+  assert.equal(engine.clock.source,'manual')
   // Il segnale torna: la riserva resta quella di prima del Pioneer.
   engine.useDjLinkTempo(2500,128,null,true)
   assert.equal(engine.clock.source,'djlink')
   engine.useDjLinkTempo(3000,null,null,false)
   assert.equal(engine.clock.source,'manual')
   assert.equal(engine.clock.bpm,133)
-  // Un TAP durante la tenuta prende il comando.
+  // Un TAP durante la perdita di segnale prende il comando.
   engine.useDjLinkTempo(3500,126,null,true)
   engine.useDjLinkTempo(4000,null,null,true)
   engine.command({type:'tap'},4100)
@@ -217,4 +217,14 @@ test('se il segnale Pioneer cade il clock tiene l’ultimo BPM finché non si sc
   assert.equal(engine.clock.source,'tap')
   engine.useDjLinkTempo(4700,null,null,true)
   assert.equal(engine.clock.source,'tap')
+})
+
+test('Il reinserimento rapido della console riapre il ricevitore anche con lo stesso nome',()=>{
+  const receiver=new DjLinkReceiver()
+  receiver.configure({interface:'eth2',ifindex:8})
+  const first=receiver.monitor
+  receiver.configure({interface:'eth2',ifindex:8})
+  assert.equal(receiver.monitor,first)
+  receiver.configure({interface:'eth2',ifindex:9})
+  assert.notEqual(receiver.monitor,first)
 })

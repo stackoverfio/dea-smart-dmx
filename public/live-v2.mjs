@@ -1,5 +1,6 @@
+import { padBanks, defaultScene } from './pad-banks.mjs'
 import { button, effectLabel, escape, groupIcon, field, getMode, getProject, icon, input, select, toggle } from './ui.mjs'
-import { effectIcons, groupColorView, liveControls, nativeColors, scopedLayer } from './live.mjs'
+import { effectIcons, comboOn, groupColorView, liveControls, nativeColors, scopedLayer } from './live.mjs'
 
 // Ordine voluto da Andrea: Dimmer, Colore, Movimento.
 const layers=[['dim','Dimmer','dim','dim'],['color','Colore','palette','colorFx'],['move','Movimento','move','move']]
@@ -9,11 +10,6 @@ export const padShortcutLabel=key=>key==='Space'?'Spazio':key
 const dimChannels=['dimmer','red','green','blue','white','amber','uv','shutter','colorWheel']
 const colorChannels=['red','green','blue','white','amber','uv','colorWheel']
 const capabilities={color:colorChannels,dim:dimChannels,move:['pan','tilt']}
-// Extra pads follow each bank's original eight slots.
-const padBanks=[
-  [...Array.from({length:8},(_,i)=>i),...Array.from({length:8},(_,i)=>i+16)],
-  [...Array.from({length:8},(_,i)=>i+8),...Array.from({length:8},(_,i)=>i+24)]
-]
 
 export function padEntryKeys(project,entry) {
   const preset=project.presets.find(preset=>preset.id===entry.preset)
@@ -37,8 +33,8 @@ function padEditor(s) {
       ['',i?'Nessun secondo preset':'Controlli correnti'],...presets
     ],'aria-label="'+escape(presetLabel)+'"'))+
       field(groupLabel,select('live-pad.group.'+i,item.group,groups))+'</div>'+
-      (project.presets.some(preset=>preset.id===item.preset&&preset.automatic)?
-        '<p class="empty">Se cambi i parametri, il pad salva una copia del preset.</p>':'')+
+      (project.presets.some(preset=>preset.id===item.preset&&defaultScene(preset))?
+        '<p class="empty">Le modifiche creano una copia con suffisso (mod). La scena originale resta disponibile.</p>':'')+
       (options&&(i===0||item.preset)?'<fieldset class="v2-pad-layers"><legend>'+(i?'Includi nel secondo preset':'Includi nel pad')+'</legend>'+
         '<div>'+options+'</div></fieldset>':'')
   }
@@ -109,8 +105,8 @@ function quickColors(s,project) {
       escape(group.name)+'</h3><div class="swatches">'+swatches+'</div>'+
       (native?'<div class="v2-native-colors">'+native+'</div>':'')+'</section>'
   }).join('')
-  return (s.status?.groupColor?.enabled?'<div class="panel v2-quick-notice"><p>La combo A/B ha priorità sui colori dei gruppi che coinvolge.</p>'+
-    button('group-color-stop','Ferma combo A/B',{className:'ghost'})+'</div>':'')+
+  return (comboOn(s.status?.groupColor,'color')?'<div class="panel v2-quick-notice"><p>La combo colore ha priorità sui colori rapidi.</p>'+
+    button('group-color-stop','Ferma combo colore',{value:'color',className:'ghost'})+'</div>':'')+
     (rows?'<div class="v2-quick-colors">'+rows+'</div>':'<p class="empty">Aggiungi fari con canali colore nel Patch.</p>')
 }
 
@@ -173,9 +169,9 @@ export function liveV2View(s) {
     '<button type="button" class="ghost" id="v2-release-manual" data-act="v2-release-manual" disabled '+
     'title="Rilascia i parametri manuali di tutti i gruppi. I pad attivi e in coda restano invariati">'+icon('reset',18)+' Reset override</button>'+
     '<div class="v2-tabs v2-workspace-tabs" role="group" aria-label="Viste dei controlli">'+
-    [['controls','Controlli','settings'],['colors','Colori rapidi','palette'],['combos','Combo A/B','split']].map(([id,label,mark])=>
+    [['controls','Controlli','settings'],['colors','Colori rapidi','palette'],['combo-color','Combo colore','split'],['combo-dim','Combo dimmer','pulse']].map(([id,label,mark])=>
       '<button type="button" data-act="v2-tab" data-value="'+id+'" aria-pressed="'+(id===tab)+'">'+icon(mark,18)+' '+label+'</button>').join('')+
-    '</div>'+(tab==='colors'?quickColors(s,project):tab==='combos'?groupColorView(s,true):controls.groups+
+    '</div>'+(tab==='colors'?quickColors(s,project):tab.startsWith('combo-')?groupColorView(s,true):controls.groups+
     '<section class="v2-manual" aria-label="Controlli manuali"><div class="v2-section-head v2-manual-head"><div class="v2-tabs">'+
     layers.map(([id,label,mark])=>'<button type="button" data-act="v2-layer" data-value="'+id+'" aria-pressed="'+(key===id)+'">'+
       icon(mark,18)+' '+label+'</button>').join('')+'</div><strong id="v2-mixed" hidden>Misto</strong>'+

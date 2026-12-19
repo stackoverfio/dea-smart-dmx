@@ -13,7 +13,7 @@ for script in DEBIAN/{preinst,postinst,prerm,postrm} usr/bin/dea-smart-dmx; do s
 bash -n usr/sbin/dea-smart-dmx-rete
 usr/lib/dea-smart-dmx/node --check usr/lib/dea-smart-dmx/server/install-ota.mjs
 grep -qx 'SocketMode=0660' usr/lib/systemd/system/dea-smart-dmx-ota.socket
-grep -qx 'Environment=DMX_DEB_REVISION=4' usr/lib/systemd/system/dea-smart-dmx.service
+grep -qx 'Environment=DMX_DEB_REVISION=5' usr/lib/systemd/system/dea-smart-dmx.service
 grep -qx 'SupplementaryGroups=audio' usr/lib/systemd/system/dea-smart-dmx.service
 test -x usr/lib/dea-smart-dmx/midi-xz.py
 python3 -I usr/lib/dea-smart-dmx/rete.py --help >/dev/null

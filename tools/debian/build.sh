@@ -22,7 +22,7 @@ install -m755 node-v24.24.0-linux-x64/bin/node "$app/node"
 "$app/node" -e 'require("node:sqlite");if(process.arch!=="x64")process.exit(1)'
 version=$("$app/node" -p 'require("./package.json").version')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
-revision=4
+revision=5
 debversion="${version/-beta./~beta.}-$revision"
 install -m644 "$here"/dea-smart-dmx-ota{.socket,@.service} "$units/"
 cp -R server public package.json "$app/"

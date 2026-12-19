@@ -15,11 +15,11 @@ export function djLinkInterfaceOptions(interfaces,selected,mac){
   if(mac)selected=interfaces.find(info=>info.mac?.toLowerCase()===mac.toLowerCase())?.name??mac
   const option=(value,label,disabled=false)=>'<option value="'+escape(value)+'"'+(selected===value?' selected':'')+
     (disabled?' disabled':'')+'>'+escape(label)+'</option>'
-  return option('','Ricezione disattivata')+interfaces.map(info=>{
+  return option('','Ricezione disattivata')+option('auto-xdj','Automatica · XDJ-XZ USB')+interfaces.map(info=>{
     const address=info.addresses.find(a=>a.family==='IPv4')?.cidr
     const label=[info.name,isXdjInterface(info)?'XDJ‑XZ':'',interfaceLabels[info.role],address,info.speed?info.speed+' Mbit/s':'',info.carrier===false?'Link assente':'']
     return option(info.name,label.filter(Boolean).join(' · '),!info.eligible)
-  }).join('')+(selected&&!interfaces.some(info=>info.name===selected)?
+  }).join('')+(selected&&selected!=='auto-xdj'&&!interfaces.some(info=>info.name===selected)?
     option(selected,selected+' · Interfaccia assente',true):'')
 }
 

@@ -22,7 +22,7 @@ export function reserveSmokeShortcut(config) {
 }
 export const movement = ['Static','Circle','Figure Eight','Horizontal Sweep','Vertical Sweep',
   'Wave','Fan','Square','Diamond','Spiral','Bounce','Random Smooth','Cross','Lissajous']
-export const colors = ['Solid','Two Color','Rainbow','Color Chase','Color Bounce','Color Wave',
+export const colors = ['Solid','Two Color','Accent','Rainbow','Color Chase','Color Bounce','Color Wave',
   'Random Palette','Alternating','Fade']
 export const dimmers = ['Off','Solid','Pulse','Beat Pulse','Chase','Strobe','Sparkle','Alternating','Random']
 // Effetti dimmer tolti nella 0.3: erano varianti di Pulse con la forma al massimo.
@@ -67,6 +67,7 @@ export function emptyProject(name) {
   return {version:1,name,patch:[],groups:[],zones:zoneDefaults.slice(),presets:[],palettes:[],layouts:[],
     settings:{ip:'2.0.0.10',broadcast:false,discovery:'2.255.255.255',rate:40,
       smokeLimitsEnabled:true,smokeMax:1800,smokeCooldown:5000,smokeUnlimitedMax:SMOKE_UNLIMITED_MAX,strobeMax:.25},
+    djLink:{interface:'auto-xdj',midiInput:'XDJ-XZ (2) MIDI 1',follow:true,player:0,midiClock:true},
     base,smart:smartDefaults(),music:{bpm:124,source:'manual'}}
 }
 export function lookup(fixtures, fixture) {
@@ -155,7 +156,7 @@ export function validateLayer(l, zones) {
   if(c.effectColors!==undefined){
     requireThat(c.effectColors&&typeof c.effectColors==='object'&&!Array.isArray(c.effectColors),'Colori effetto non validi')
     for(const [fx,indices] of Object.entries(c.effectColors)){
-      requireThat(paletteEffects.includes(fx)&&array(indices,fx==='Two Color'?2:c.palette.length)&&indices.length>0&&
+      requireThat(paletteEffects.includes(fx)&&array(indices,['Two Color','Accent'].includes(fx)?2:c.palette.length)&&indices.length>0&&
         distinct(indices)&&indices.every(index=>integer(index,0,c.palette.length-1)),'Colori effetto non validi')
     }
   }
@@ -174,7 +175,12 @@ export function validateSmart(s,zones) {
 }
 export function validateGroupColorValue(value) {
   requireThat(value && boolean(value.enabled) && slug(value.groupA) && slug(value.groupB) && value.groupA!==value.groupB
-    && ['split','alternate','crossfade'].includes(value.mode)
+    && ['split','alternate','crossfade','wave','rainbow','accent','keep'].includes(value.mode)
+    && ((value.dimGroupA===undefined&&value.dimGroupB===undefined)||(slug(value.dimGroupA)&&slug(value.dimGroupB)&&value.dimGroupA!==value.dimGroupB))
+    && (value.dimMode===undefined||['keep','pulse','beat','alternate','crossfade'].includes(value.dimMode))
+    && (value.dimBeats===undefined||[1,2,4,8,16].includes(value.dimBeats))
+    && (value.depth===undefined||number(value.depth,0,1))
+    && (value.mode!=='keep'||(value.dimMode!==undefined&&value.dimMode!=='keep'))
     && [1,2,4,8,16].includes(value.beats) && rgb(value.colorA) && rgb(value.colorB),
     'Scegli due gruppi diversi, modalità, intervallo e colori validi')
 }

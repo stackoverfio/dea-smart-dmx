@@ -1,3 +1,4 @@
+import { keyboardSettings } from './kiosk-keyboard.mjs'
 import { escape, getProject, icon, panel } from './ui.mjs'
 
 export const interfaceLabels={
@@ -32,8 +33,9 @@ export function hostWidget(){
     '<span class="top-health-temp">'+icon('temperature',12)+'<strong id="top-temperature">—</strong></span></span></a>'
 }
 
-export function hostView(){
-  return '<div class="page-title"><div><h1>Raspberry Pi</h1><p>Risorse del controller e stato delle connessioni</p></div></div>'+
+export function hostView(s){
+  return '<div class="page-title"><div><h1>Hardware</h1><p>Risorse del controller e stato delle connessioni</p></div></div>'+
+    (s.localScreen?panel('Schermo locale','settings',keyboardSettings()):'')+
     // Due blocchi distinti: cosa succede dopo un riavvio (impostazione) e i comandi di alimentazione (azioni pericolose).
     panel('Alimentazione e ripristino','power','<div class="host-power-grid">'+
       '<section class="host-block"><header><h3>Dopo un riavvio</h3><span class="host-badge" id="host-recovery-badge" data-state="off">Simulazione</span></header>'+

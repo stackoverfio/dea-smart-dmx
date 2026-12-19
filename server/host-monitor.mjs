@@ -42,6 +42,10 @@ export function interfaceRole(info,roles){
 
 export function djLinkAdapter(link,interfaces){
   if(link?.interfaceMac)return interfaces.find(info=>info.mac?.toLowerCase()===link.interfaceMac.toLowerCase())
+  if(link?.interface==='auto-xdj'){
+    const matches=interfaces.filter(info=>info.eligible&&info.usb&&info.kind==='ethernet'&&/^c8:3d:fc:/i.test(info.mac??''))
+    return matches.length===1?matches[0]:undefined
+  }
   return interfaces.find(info=>info.name===link?.interface)
 }
 
@@ -61,12 +65,12 @@ async function interfaces(settings){
     const base={name,addresses,mac:local[name]?.[0]?.mac??null,carrier:null,speed:null,state:null,rx:null,tx:null,
       wifi:false,usb:false,master:false,kind:local[name]?.[0]?.internal?'loopback':'other'}
     if(!linux)return {...base,...interfaceRole(base,roles)}
-    const [device,phy,wifiPath,type,mac,carrier,speed,state,rx,tx,master]=await Promise.all([
+    const [device,phy,wifiPath,type,mac,carrier,speed,state,rx,tx,master,ifindex]=await Promise.all([
       canonical(root+'/device'),canonical(root+'/phy80211'),canonical(root+'/wireless'),read(root+'/type'),read(root+'/address'),
       read(root+'/carrier'),read(root+'/speed'),read(root+'/operstate'),read(root+'/statistics/rx_bytes'),
-      read(root+'/statistics/tx_bytes'),canonical(root+'/master')
+      read(root+'/statistics/tx_bytes'),canonical(root+'/master'),read(root+'/ifindex')
     ])
-    const info={...base,mac,carrier:carrier===null?null:carrier==='1',speed:value(speed),state,rx:value(rx),tx:value(tx),
+    const info={...base,mac,ifindex:value(ifindex),carrier:carrier===null?null:carrier==='1',speed:value(speed),state,rx:value(rx),tx:value(tx),
       wifi:Boolean(phy||wifiPath),usb:/\/usb\d+\//.test(device??''),master:Boolean(master),
       kind:type==='772'?'loopback':type==='1'?'ethernet':'other'}
     return {...info,...interfaceRole(info,roles)}

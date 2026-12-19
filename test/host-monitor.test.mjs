@@ -34,3 +34,12 @@ test('Pro DJ Link disabilita hotspot, Art-Net e adattatori USB già configurati'
   assert.match(options,/<option value="enx-dj" selected>[^<]+Disponibile/)
   assert.match(options,/<option value="enx-lan" disabled>[^<]+192\.168\.10\.2\/24/)
 })
+
+test('La selezione automatica si limita a una sola porta USB Pioneer idonea',()=>{
+  const link={interface:'auto-xdj'}
+  const xdj={usb:true,kind:'ethernet',eligible:true,mac:'c8:3d:fc:00:00:01',name:'eth1'}
+  assert.equal(djLinkAdapter(link,[xdj]),xdj)
+  assert.equal(djLinkAdapter(link,[{...xdj,eligible:false}]),undefined)
+  assert.equal(djLinkAdapter(link,[xdj,{...xdj,name:'eth2'}]),undefined)
+  assert.equal(djLinkAdapter(link,[{...xdj,mac:'aa:bb:cc:00:00:01'}]),undefined)
+})

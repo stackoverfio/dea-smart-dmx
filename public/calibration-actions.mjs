@@ -119,15 +119,15 @@ export function calibrationActions(ctx) {
       s.cal.tool=tool
       drawCalibration(s)
     },
-    'group-color-run':async()=>{
-      const value={...getGroupColorDraft(s),enabled:true}
-      await command({type:'groupColor',value})
-      s.groupColorDraft=value
-      show('Gioco colore A/B attivo')
+    'group-color-run':async part=>{
+      const value=getGroupColorDraft(s,part)
+      await command({type:'groupColor',part,value:{...value,enabled:true}})
+      ;(s.groupColorDraft??={})[part]=value
+      show(part==='dim'?'Combo dimmer attiva':'Combo colore attiva')
     },
-    'group-color-stop':async()=>{
-      await command({type:'groupColor',value:null})
-      show('Gioco colore A/B fermato')
+    'group-color-stop':async part=>{
+      await command({type:'groupColor',part,value:null})
+      show(part==='dim'?'Combo dimmer fermata':'Combo colore fermata')
     },
     'cal-full':async()=>{
       const xy=$('.xy-panel')
