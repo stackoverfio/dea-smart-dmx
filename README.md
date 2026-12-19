@@ -11,9 +11,9 @@ Controller locale Art-Net per DJ set, con dashboard live, simulatore DMX e calib
 <!-- releases:start -->
 | Piattaforma | Versione e note di rilascio | Download |
 | --- | --- | --- |
-| Raspberry Pi 4 e 5 · 64 bit | [0.6.0 stabile](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.0) · [0.6.1-beta.1](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.1-beta.1) | [ZIP stabile](https://github.com/stackoverfio/dea-smart-dmx/releases/download/v0.6.0/Smart-DMX-Raspberry.zip) · [ZIP beta](https://github.com/stackoverfio/dea-smart-dmx/releases/download/v0.6.1-beta.1/Smart-DMX-Raspberry.zip) |
-| Debian · amd64 | [0.6.1-beta.1 · rev. 4](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/debian-v0.6.1-beta.1-r4) | [ZIP con pacchetto .deb e guida](https://github.com/stackoverfio/dea-smart-dmx/releases/download/debian-v0.6.1-beta.1-r4/DEA-Debian-mini-PC-beta1-r4.zip) |
-| Windows 10 e 11 · x64 | [0.7.0-beta.2](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/windows-v0.7.0-beta.2) | [Installer .exe](https://github.com/stackoverfio/dea-smart-dmx/releases/download/windows-v0.7.0-beta.2/DEA-Smart-DMX-Windows-x64.exe) |
+| Raspberry Pi 4 e 5 · 64 bit | [0.6.0 stabile](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.0) · [0.6.1-beta.2](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/v0.6.1-beta.2) | [ZIP stabile](https://github.com/stackoverfio/dea-smart-dmx/releases/download/v0.6.0/Smart-DMX-Raspberry.zip) · [ZIP beta](https://github.com/stackoverfio/dea-smart-dmx/releases/download/v0.6.1-beta.2/Smart-DMX-Raspberry.zip) |
+| Debian · amd64 | [0.6.1-beta.2 · rev. 5](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/debian-v0.6.1-beta.2-r5) | [ZIP con pacchetto .deb e guida](https://github.com/stackoverfio/dea-smart-dmx/releases/download/debian-v0.6.1-beta.2-r5/DEA-Debian-mini-PC-beta2-r5.zip) |
+| Windows 10 e 11 · x64 | [0.7.0-beta.3](https://github.com/stackoverfio/dea-smart-dmx/releases/tag/windows-v0.7.0-beta.3) | [Installer .exe](https://github.com/stackoverfio/dea-smart-dmx/releases/download/windows-v0.7.0-beta.3/DEA-Smart-DMX-Windows-x64.exe) |
 | macOS | Coming soon | — |
 <!-- releases:end -->
 
