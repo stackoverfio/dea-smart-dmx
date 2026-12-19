@@ -84,6 +84,8 @@ test('Il wizard propone un patch senza salvarlo e crea lo show con layout e pad 
   assert.equal(new Engine(next,0).render(0).blackout,true)
   assert.deepEqual(preview.presets.filter(v=>v.id.includes('-move-')).map(v=>v.name),
     ['Teste mobili · Centro','Teste mobili · Cerchio','Teste mobili · Sweep X','Teste mobili · Sweep Y'])
+  const full=makeGuidedShow(config,{...input,pads:preview.presets.map(p=>p.id)})
+  assert.deepEqual(full.projects[full.active].livePads.map(p=>p.slot),[0,1,2,3,4,5,6,7,16,17])
   const moves=makeGuidedShow(config,{...input,name:'Palco movimento',pads:['auto-moving-move-center','auto-moving-move-sweep-y']})
   validateConfig(moves)
   const moved=moves.projects[moves.active]
@@ -115,4 +117,17 @@ test('La prova del wizard accende solo i fari in bianco a metà e rispetta il ce
   assert.equal(value('red'),0)
   assert.equal(frames.get(1)[smoke.address-1],0)
   assert.equal(first.render(50,true).frames.get(1)[head.address+2],channels.find(c=>c.kind==='shutter').initial)
+})
+
+test('Il wizard e lo show vuoto conservano le porte Pioneer e usano MIDI con riserva manuale',()=>{
+  const config=demo(),current=config.projects[config.active]
+  current.djLink={interface:'eth1',interfaceMac:'c8:3d:fc:00:00:01',midiInput:'XDJ-XZ (2) MIDI 1',player:2,follow:false}
+  current.music={source:'manual',bpm:131}
+  const guided=makeGuidedShow(config,{name:'Nuovo',items:[{profile:'beam-a',mode:'standard',universe:1,count:1}]})
+  const empty=applyShowAction(config,'new',{name:'Vuoto'},null)
+  for(const p of [guided.projects[guided.active],Object.values(empty.projects).find(p=>p.name==='Vuoto')]){
+    assert.deepEqual(p.djLink,{...current.djLink,follow:true,player:0,midiClock:true})
+    assert.deepEqual(p.music,{source:'manual',bpm:131})
+  }
+  assert.equal(current.djLink.player,2)
 })

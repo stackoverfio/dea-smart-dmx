@@ -73,7 +73,7 @@ if [[ "$boot" == no ]]; then
     fi
     temp="$(mktemp "${rules}.XXXXXX")"
     if [[ -f "$rules" ]]; then awk -v mac="$mac" 'index($0,mac)==0' "$rules" > "$temp"; fi
-    printf 'ACTION=="add", SUBSYSTEM=="net", ATTR{address}=="%s", TAG+="systemd", ENV{SYSTEMD_WANTS}+="smart-dmx-djlink-prepare@%%k.service"\n' "$mac" >> "$temp"
+    printf 'ACTION=="add", SUBSYSTEM=="net", ATTR{address}=="%s", TAG+="systemd", ENV{SYSTEMD_WANTS}+="smart-dmx-djlink-prepare@$name.service"\n' "$mac" >> "$temp"
     chmod 644 "$temp"
     mv -f -- "$temp" "$rules"
     udevadm control --reload

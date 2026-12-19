@@ -77,7 +77,7 @@ Apri il **menu Show** in fondo alla barra laterale e scegli **Gestisci show**. H
   2. Controlla il patch proposto.
   3. Calibra le teste mobili, se ci sono.
   4. Disponi i fari sullo Stage.
-  5. Scegli i preset automatici da assegnare ai primi pad di Live.
+  5. Scegli i preset automatici. Il wizard riempie i 16 pad del primo banco prima di usare il secondo.
 
   Con **Attiva prova Art-Net** i fari del wizard si accendono in bianco al 50% sul nodo dello show corrente, così controlli subito indirizzi e cablaggio. La prova si spegne alla fine del wizard.
 
@@ -126,13 +126,14 @@ Live è la pagina per la serata: due banchi da 16 pad, con l’area **In onda** 
 - **Partenza.** Immediata, al beat successivo o alla misura successiva.
 - **Modalità.** **Attiva / Disattiva** si accende e si spegne a ogni tocco. **Flash** è attivo solo finché tieni premuto e poi torna al look sottostante.
 - **Tasto rapido.** In **Modifica pad** premi **Assegna tasto** e poi una lettera (A–Z) o una cifra (0–9).
-- **Modifica rapida.** I valori locali del pad hanno precedenza sul preset e valgono dal richiamo successivo. Se modifichi un preset predefinito, il pad ne salva una copia “(modificato)”.
+- **Modifica rapida.** I valori locali del pad hanno precedenza sul preset e valgono dal richiamo successivo. Se modifichi un preset predefinito, il pad ne salva una copia con suffisso **(mod)**. Il pad usa il nome della copia se non hai scelto un nome personalizzato.
 
 Sotto i pad:
 
 - **Controlli** apre i pannelli completi di Colore, Dimmer e Movimento.
 - **Colori rapidi** applica subito un colore fisso a un gruppo lasciando correre dimmer e movimento.
-- **Combo A/B** fa giocare i colori fra due gruppi: due colori fissi, scambio a tempo o dissolvenza incrociata. Si configura con **Tutte le luci** selezionato. **Ferma** ripristina i colori precedenti.
+- **Combo colore** e **Combo dimmer** hanno gruppi, intervalli e comandi di avvio e arresto indipendenti. La linea verde segnala una scheda in esecuzione. Imposta i due gruppi e premi **Avvia combo**. Per modificare un effetto in corso premi **Aggiorna combo**. **Ferma** agisce solo sulla scheda aperta. Il dimmer attenua i valori Live e al 100% di profondità può scendere fino a zero.
+- **Accento** usa il colore A come sfondo e sposta il colore B su un solo faro alla volta nell’ordine del patch. Tocca il riquadro del colore per regolare rosso, verde e blu, poi premi **Applica**. Per un solo gruppo apri **Controlli → Colore → Accento**. Scegli due colori diversi nella palette, prima lo sfondo e poi il faro in evidenza. La velocità iniziale è un passo per beat.
 
 **Colori dell’effetto.** Scegli un effetto (per esempio **Sequenza**) e tocca i campioni della palette per includerli o toglierli. Tieni premuto un campione per modificarlo. **Bianco LED**, **Ambra LED** e **UV** compaiono se il gruppo ha quei canali.
 
@@ -158,7 +159,7 @@ Il BPM può venire da:
 
 - **Interno / Tap.** Inserisci il valore o batti **TAP** a tempo. Il pulsante accanto riallinea la fase sul beat.
 - **Simulazione musicale.** Per le prove senza musica.
-- **Pioneer XDJ-XZ.** Con un adattatore Ethernet USB il controller legge BPM e fase dalla console via Pro DJ Link, in sola ricezione. Con il cavo USB legge anche i fader, per seguire il deck che sta suonando. La sorgente si sceglie in **Impostazioni → Clock → Sorgente**; con Pioneer scegli anche il deck (Automatico dai fader o un deck fisso). Se il segnale cade, il clock tiene l’ultimo BPM finché non premi TAP. Configurazione e collaudo in [DJLINK_SETUP.md](DJLINK_SETUP.md).
+- **Pioneer XDJ-XZ.** Con un adattatore Ethernet USB il controller legge BPM e fase dalla console via Pro DJ Link, in sola ricezione. Con il cavo USB legge anche i fader, per seguire il deck che sta suonando. La sorgente si sceglie in **Impostazioni → Clock → Sorgente**; con Pioneer scegli anche il deck (Automatico dai fader o un deck fisso). I nuovi show usano i fader MIDI in automatico. Se mancano BPM Pioneer validi torna il clock interno, manuale per impostazione predefinita. Il segnale valido riprende il controllo automaticamente. Configurazione e collaudo in [DJLINK_SETUP.md](DJLINK_SETUP.md).
 
 Il controller non analizza l’audio: senza console il tempo è quello impostato a mano.
 

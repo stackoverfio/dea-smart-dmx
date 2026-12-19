@@ -46,7 +46,7 @@ function configureDjLink(){
   const selected=djLinkAdapter(link,hostInterfaces)
   djLink.interfaces=hostInterfaces.filter(info=>info.usb&&info.kind==='ethernet').map(info=>info.name)
   const configured=Boolean(link?.interface||link?.interfaceMac)
-  djLink.configure({interface:selected?.name??link?.interface??''},configured&&!selected?.eligible)
+  djLink.configure({interface:selected?.name??link?.interface??'',ifindex:selected?.ifindex},configured&&!selected?.eligible)
   if(configured&&!selected)djLink.monitor.state='missing'
 }
 configureDjLink()
@@ -207,7 +207,7 @@ function step(now) {
   const levels=link?.follow&&!link.player&&midi?.state==='listening'&&midi.name===link.midiInput?
     mixerLevels(midi.values):null
   const receivedBpm=djLink.monitor.clock(now,link?.player,levels)
-  engine.useDjLinkTempo(now,link?.follow?receivedBpm:null,djLink.monitor.midiBeat??null,Boolean(link?.follow))
+  engine.useDjLinkTempo(now,link?.follow?receivedBpm:null,link?.follow?djLink.monitor.midiBeat??null:null)
   if((engine.live||wizardTest||recoveryPending)&&!transport.socket&&now>=restartAt){
     // Porta UDP non aperta (per esempio EADDRINUSE o rete non pronta): nuovo tentativo ogni 2 s.
     restartAt=now+2000

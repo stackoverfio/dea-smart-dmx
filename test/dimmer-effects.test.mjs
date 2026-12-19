@@ -71,6 +71,32 @@ function liveRig(){
 }
 const levels=(engine,ids)=>ids.map(id=>engine.previous.get(id).intensity)
 
+for(const fx of ['Pulse','Beat Pulse'])for(const sync of [true,false]){
+  test(fx+' con Tutti insieme riallinea gruppi entrati in tempi diversi '+(sync?'a BPM':'in tempo libero'),()=>{
+    const {engine,project}=liveRig()
+    const beam=project.groups.find(g=>g.id==='beam')
+    const other=project.groups.find(g=>g.id!=='beam'&&g.members.length)
+    const ids=[beam.members[0],other.members[0]]
+    const dim={...layer().dim,fx,sync,distribution:'Sync',speed:1.5,division:.5,reverse:!sync,spread:1,fade:.8}
+    const set=(group,value,t)=>engine.command({type:'layer',groups:[group],key:'dim',value,fade:0},t,'operator')
+    set(beam.id,{...dim,speed:.37,distribution:'Progressive'},1)
+    for(let t=10;t<1000;t+=25)engine.render(t)
+    set(beam.id,dim,1000)
+    for(let t=1000;t<1550;t+=25)engine.render(t)
+    set(other.id,dim,1550)
+    const values=new Set()
+    for(let t=1550;t<3200;t+=25){
+      engine.render(t)
+      const [a,b]=levels(engine,ids)
+      assert.equal(a,b,'fari non sincronizzati a '+t+' ms')
+      const phase=(sync?engine.clock.at(t):t/1000)*dim.speed*dim.division*(dim.reverse?-1:1)
+      assert.equal(a,dimmerAt(dim,phase,0))
+      values.add(a)
+    }
+    assert.ok(values.size>10)
+  })
+}
+
 test('Fari di tipo diverso entrati nello strobo in momenti diversi scattano nello stesso frame',()=>{
   const {engine,project}=liveRig()
   const beam=project.groups.find(g=>g.id==='beam'), other=project.groups.find(g=>g.id!=='beam'&&g.members.length)

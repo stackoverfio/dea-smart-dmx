@@ -1,4 +1,4 @@
-# DEA Smart DMX Desktop Edition 0.7.0-beta.2
+# DEA Smart DMX Desktop Edition 0.7.0-beta.3
 
 ## Aggiornamenti Windows
 
