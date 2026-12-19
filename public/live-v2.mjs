@@ -116,8 +116,7 @@ function onAirView(s) {
   const editing=s.padEdit?.entries.filter((entry,index)=>!index||entry.preset)??[]
   return '<section class="panel v2-on-air" id="v2-air" aria-labelledby="v2-on-air-title"><div class="v2-section-head">'+
     '<h2 id="v2-on-air-title">'+icon('activity',19)+' In onda</h2><strong id="v2-output-state"></strong>'+
-    '<button type="button" class="ghost" id="v2-release-manual" data-act="v2-release-manual" hidden'+(s.client?'':' disabled')+
-    ' title="I parametri toccati a mano vincono sui pad finché li rilasci">Rilascia manuale</button></div>'+
+    '</div>'+
     // Una riga per gruppo: nome e fari, livello, pallino del colore reale, icone degli effetti dimmer e movimento.
     '<div class="v2-air-rows">'+groups.map(group=>{
       const ids=new Set(group.id==='all'?project.patch.map(f=>f.id):group.members??[])
@@ -166,7 +165,10 @@ export function liveV2View(s) {
     '<div class="v2-pad-savebar">'+button('v2-pad-save',icon('check',18)+' Salva · <span id="v2-save-name">'+
       escape(s.padEdit.name.trim()||'Pad '+(s.padEdit.slot+1))+'</span>',{className:'primary'})+
       button('v2-pad-close','Chiudi',{className:'ghost'})+'</div>':
-    '<div id="v2-controls"><div class="v2-tabs v2-workspace-tabs" role="group" aria-label="Viste dei controlli">'+
+    '<div id="v2-controls">'+
+    '<button type="button" class="ghost" id="v2-release-manual" data-act="v2-release-manual" disabled '+
+    'title="Rilascia i parametri manuali di tutti i gruppi. I pad attivi e in coda restano invariati">'+icon('reset',18)+' Reset override</button>'+
+    '<div class="v2-tabs v2-workspace-tabs" role="group" aria-label="Viste dei controlli">'+
     [['controls','Controlli','settings'],['colors','Colori rapidi','palette'],['combo-color','Combo colore','split'],['combo-dim','Combo dimmer','pulse']].map(([id,label,mark])=>
       '<button type="button" data-act="v2-tab" data-value="'+id+'" aria-pressed="'+(id===tab)+'">'+icon(mark,18)+' '+label+'</button>').join('')+
     '</div>'+(tab==='colors'?quickColors(s,project):tab.startsWith('combo-')?groupColorView(s,true):controls.groups+
@@ -180,9 +182,7 @@ export function liveV2View(s) {
     '</section>'+controls.extras)+'</div>')+'</div>'
 }
 
-export function updateLiveV2(s) {
-  const status=s.status, project=getProject(s)
-  if(!status||!document.querySelector('.live-v2'))return
+function updatePads(status,project) {
   const queued=status.queuedPad
   const activeBySlot=new Map((status.activePads??(status.livePad?[status.livePad]:[])).map(pad=>[pad.slot,pad]))
   const pending=document.getElementById('v2-launch')
@@ -201,7 +201,21 @@ export function updateLiveV2(s) {
       (status.blackout?'Pronto':flash?'Flash attivo':active.fading?'Dissolvenza':'Attivo'):
       flash?'Flash':playback?String(timingOptions.find(([id])=>id===pad?.timing)?.[1]??''):''
   }
+}
 
+export function updateLiveV2(s,previous=undefined) {
+  const status=s.status, project=getProject(s)
+  if(!status||!document.querySelector('.live-v2'))return
+  if(!previous||previous.activePads!==status.activePads||previous.livePad!==status.livePad||
+    previous.queuedPad!==status.queuedPad||previous.blackout!==status.blackout)updatePads(status,project)
+  if(!previous||previous.blackout!==status.blackout||previous.net.mode!==status.net.mode)
+    document.querySelector('#v2-output-state').textContent=status.blackout?'Blackout':status.net.mode==='live'?'Art-Net':'Simulazione'
+  if(!previous||previous.overrides!==status.overrides){
+    const manual=Object.values(status.overrides??{}).some(entries=>Object.values(entries??{}).some(entry=>entry?.manual===true))
+    document.getElementById('v2-release-manual')?.toggleAttribute('disabled',!manual||!s.client||!s.online)
+  }
+  if(previous&&previous.fixture===status.fixture&&previous.blackout===status.blackout&&
+    previous.overrides===status.overrides&&previous.base===status.base&&previous.groupColor===status.groupColor)return
   const statusById=new Map(status.fixture.map(fixture=>[fixture.id,fixture]))
   const lightFixtures=(ids,key)=>project.patch.filter(fixture=>ids.has(fixture.id)&&
     getMode(s,fixture)?.channels.some(channel=>capabilities[key].includes(channel.kind)))
@@ -212,7 +226,8 @@ export function updateLiveV2(s) {
   for(const row of document.querySelectorAll('[data-air-group]')){
     const ids=new Set(groupIds(row.getAttribute('data-air-group')))
     const peak=Math.max(0,...status.fixture.filter(fixture=>ids.has(fixture.id)).map(fixture=>fixture.intensity))
-    row.querySelector('[data-air-level]').textContent=ids.size?Math.round(100*peak)+'%':''
+    const level=row.querySelector('[data-air-level]'), text=ids.size?Math.round(100*peak)+'%':''
+    if(level.textContent!==text)level.textContent=text
     for(const [key,label,,property] of layers){
       const fixtures=lightFixtures(ids,key)
       const values=new Set(fixtures.map(fixture=>fixture[property]))
@@ -222,7 +237,11 @@ export function updateLiveV2(s) {
         const swatch=row.querySelector('[data-air-swatch]')
         const colors=[...new Set(fixtures.map(fixture=>fixture.color).filter(color=>/^#[0-9a-f]{6}$/i.test(color)))].slice(0,3)
         if(swatch instanceof HTMLElement){
-          swatch.style.background=status.blackout||!colors.length?'':colors.length>1?'conic-gradient('+colors.join(',')+','+colors[0]+')':colors[0]
+          const background=status.blackout||!colors.length?'':colors.length>1?'conic-gradient('+colors.join(',')+','+colors[0]+')':colors[0]
+          if(swatch.dataset.paint!==background){
+            swatch.dataset.paint=background
+            swatch.style.background=background
+          }
           swatch.classList.toggle('empty',status.blackout||!colors.length)
           swatch.title='Colore: '+(mixed?'misto':value?effectLabel(String(value)):'—')
         }
@@ -236,9 +255,6 @@ export function updateLiveV2(s) {
       node.classList.toggle('mixed',mixed)
     }
   }
-  document.querySelector('#v2-output-state').textContent=status.blackout?'Blackout':status.net.mode==='live'?'Art-Net':'Simulazione'
-  const manual=Object.values(status.overrides??{}).some(entries=>Object.values(entries??{}).some(entry=>entry?.manual===true))
-  document.getElementById('v2-release-manual')?.toggleAttribute('hidden',!manual)
   if(s.padEdit||(s.liveTab??'controls')!=='controls')return
   const key=s.live2Layer??'color'
   const selectedIds=new Set(s.groups.flatMap(groupIds))

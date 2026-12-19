@@ -620,6 +620,18 @@ async function handle(req,res) {
       if(!deskMatches || (['livePad','cancelLivePad','releaseLayer','releaseManual'].includes(input.command?.type) && (view!=='live2'||!client))){
         json(res,409,{error:'Comando rifiutato. Il controllo è su '+(desk.view==='live2'?'Live':'Manuale')+'.'});return
       }
+      // La sequenza appartiene alla connessione autenticata e vale solo per Tutto On.
+      // Un rilascio vecchio non spegne il colpo successivo. Un ON superato non viene riprodotto.
+      const seq=input.command?.flashSeq
+      if(seq!==undefined){
+        const {type,action}=input.command
+        requireThat(client&&Number.isSafeInteger(seq)&&seq>0&&
+          (['flash','renew','blackout','resetLive'].includes(type)||type==='liveTest'&&action==='stop'),'Sequenza flash non valida')
+        if(type==='renew'?seq!==client.flashSeq:type==='flash'&&seq<=(client.flashSeq??0)){
+          json(res,200,{ok:true,ignored:true});return
+        }
+        client.flashSeq=Math.max(client.flashSeq??0,seq)
+      }
       const mode=input.command?.type==='mode'
       if(mode) {
         requireThat(input.command.value!=='live'||!otaStarting&&ota.job?.state!=='pending','Aggiornamento in corso')

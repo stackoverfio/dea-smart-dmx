@@ -28,7 +28,7 @@ export function report(kind,detail){
 export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onExpired,onLatency}){
   const overlay=$('#connection-overlay')
   const title=$('#connection-title')
-  let socket, retryTimer, freshSince=0, lastState=0
+  let socket, retryTimer, reloadTimer, freshSince=0, lastState=0, stalled=0
   let lastMessage=0, reconnects=0, retrying=false, connectionLost=false
   // Latenza: un ping ogni 2 s se il server lo supporta; media mobile del tempo di andata e ritorno.
   let pingSupported=false, pingSeq=0, latency=/** @type {number|null} */(null), lastPong=0
@@ -104,11 +104,13 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   // Il tempo trascorso si aggiorna anche senza messaggi dal controller.
   setInterval(()=>{if(overlay instanceof HTMLDialogElement&&overlay.open)updateOverlay()},1000)
   function closeSocket(why=''){
+    clearTimeout(reloadTimer)
+    reloadTimer=undefined
     const current=socket
     socket=null
     if(!current)return
     if(current.readyState<=WebSocket.OPEN)report('ws_close_local',why+' · stato '+current.readyState)
-    current.onmessage=current.onclose=null
+    current.onopen=current.onmessage=current.onclose=null
     if(current.readyState<=WebSocket.OPEN)current.close()
   }
   function pause(){
@@ -140,6 +142,13 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
     socket=current
     lastMessage=Date.now()
     updateOverlay()
+    current.onopen=()=>{
+      if(current!==socket)return
+      clearTimeout(reloadTimer)
+      reloadTimer=undefined
+      lastMessage=Date.now()
+      report('ws_open_ms',String(lastMessage-opened))
+    }
     current.onmessage=event=>{
       if(current!==socket)return
       lastMessage=Date.now()
@@ -166,7 +175,7 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
         }
         return
       }
-      if(type==='hello'){reconnects=0;pingSupported=Boolean(value?.ping);latency=null;pingSent.clear()}
+      if(type==='hello'){stalled=0;reconnects=0;pingSupported=Boolean(value?.ping);latency=null;pingSent.clear()}
       const delta=type==='delta'
       if(type==='hello'&&value.stream===1){
         streaming=true
@@ -240,14 +249,22 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
       lost(socket)
       return
     }
-    // Safari 26 (bug WebKit 308073): un WebSocket verso la LAN può restare in CONNECTING per sempre
-    // finché la pagina non viene ricaricata. Dopo 8 s si ricarica, al massimo una volta ogni 30 s.
-    if(socket.readyState===WebSocket.CONNECTING&&silence>8000&&reloadAllowed()){
-      report('ws_stuck_reload','silenzio '+silence+' ms')
-      location.reload()
+    // Safari può consegnare open in ritardo. Prima riprova il solo socket, poi
+    // lascia passare gli eventi in coda e ricontrolla la stessa connessione.
+    if(socket.readyState===WebSocket.CONNECTING&&silence>15000){
+      if(reloadTimer!==undefined)return
+      const pending=socket
+      reloadTimer=setTimeout(()=>{
+        reloadTimer=undefined
+        if(document.hidden||pending!==socket||pending.readyState!==WebSocket.CONNECTING)return
+        if(++stalled>=2&&navigator.onLine&&reloadAllowed()){
+          report('ws_stuck_reload','silenzio '+(Date.now()-lastMessage)+' ms')
+          location.reload()
+        }else lost(pending)
+      },1200)
       return
     }
-    if(socket.readyState===WebSocket.OPEN&&silence>10000||socket.readyState===WebSocket.CONNECTING&&silence>15000){
+    if(socket.readyState===WebSocket.OPEN&&silence>10000){
       report('ws_silence','stato '+socket.readyState+', silenzio '+silence+' ms')
       lost(socket)
     }
@@ -260,7 +277,7 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   function reloadAllowed(){
     try{
       const last=Number(sessionStorage.getItem('smart-dmx-ws-reload'))||0
-      if(Date.now()-last<30000)return false
+      if(Date.now()-last<120000)return false
       sessionStorage.setItem('smart-dmx-ws-reload',String(Date.now()))
       return true
     }catch{return false}
@@ -270,7 +287,12 @@ export function controllerConnection(state,{onConfig,onMessage,onDisconnect,onEx
   }
 
   overlay?.addEventListener('cancel',event=>event.preventDefault())
-  $('#connection-retry')?.addEventListener('click',()=>{reconnects=0;void retry()})
+  $('#connection-retry')?.addEventListener('click',()=>{
+    if(state.online||socket?.readyState===WebSocket.OPEN)return
+    if(socket)closeSocket('riprova')
+    resume()
+  })
+  window.addEventListener('online',resume)
   window.addEventListener('offline',()=>{if(socket)lost(socket)})
   window.addEventListener('pagehide',pause)
   window.addEventListener('pageshow',event=>{if(event.persisted)resume()})

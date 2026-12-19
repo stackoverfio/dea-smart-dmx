@@ -28,17 +28,20 @@ export function frameStats(gaps,count,interval){
 
 export function createLiveTest({client,now,state,net,late,faults,live,rate}){
   return {client,startedAt:now,lease:now+LIVE_TEST_LEASE_MS,state,gaps:new Float32Array(LIVE_TEST_SAMPLES),count:0,previous:null,
-    late,sent:net.sent,errors:net.errors,faults,live,rate,commands:0}
+    late,sent:net.sent,errors:net.errors,faults,live,rate,commands:0,flashes:0,previousFlash:null}
 }
 
-export function sampleLiveTest(test,now){
+export function sampleLiveTest(test,now,flash=/** @type {any} */(null)){
+  // Conta solo le pressioni viste da almeno un frame del motore del client in prova.
+  if(flash&&flash.client===test.client&&flash!==test.previousFlash)test.flashes++
+  test.previousFlash=flash
   if(test.previous!==null&&test.count<test.gaps.length)test.gaps[test.count++]=now-test.previous
   test.previous=now
 }
 
 export function liveTestReport(test,{now,interval,net,late,faults,live}){
   return {duration:Math.round(now-test.startedAt),output:live?'live':'simulation',outputChanged:live!==test.live,rate:test.rate,
-    commands:test.commands,frames:frameStats(test.gaps,test.count,interval),engineLate:late-test.late,
-    artnet:{sent:net.sent-test.sent,errors:net.errors-test.errors,lastError:net.lastError??null,nodes:net.nodes?.length??0},
+    commands:test.commands,flashes:test.flashes,frames:frameStats(test.gaps,test.count,interval),engineLate:late-test.late,
+    artnet:{sent:net.sent-test.sent,errors:net.errors-test.errors,lastError:net.errors>test.errors?net.lastError??null:null,nodes:net.nodes?.length??0},
     faults:faults-test.faults}
 }

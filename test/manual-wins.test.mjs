@@ -46,6 +46,25 @@ test('Il manuale su tutte le luci vince anche sui pad di un gruppo',()=>{
   assert.equal(engine.render(500).overrides.all?.color?.manual,undefined)
 })
 
+test('Reset override conserva pad attivo, pad in coda, gruppi e master',()=>{
+  const {engine,green,pad}=setup()
+  engine.changeDesk(0,'live2')
+  engine.project.livePads[1].timing=4
+  pad(0,100)
+  pad(1,120)
+  const active=engine.activePads.get(0), pending=engine.pendingPad
+  assert.ok(active&&pending)
+  engine.command({type:'master',value:.63},130,'operator')
+  engine.command({type:'groupLevel',groups:['beam'],value:.72},140,'operator')
+  engine.command({type:'layer',key:'color',value:green,fade:0},150,'operator')
+  engine.command({type:'releaseManual',fade:0},160,'operator')
+  assert.equal(engine.activePads.get(0),active)
+  assert.equal(engine.pendingPad,pending)
+  assert.equal(engine.master,.63)
+  assert.equal(engine.levels.get('beam'),.72)
+  assert.equal(engine.render(170).fixture.find(f=>f.id==='beam-a-1').color,'#ff00ff')
+})
+
 test('Nella vista Manuale resta la regola classica: vince l’ultimo comando',()=>{
   const {engine,green,color,pad}=setup()
   engine.command({type:'layer',key:'color',groups:['beam'],value:green,fade:0},100,'operator')
