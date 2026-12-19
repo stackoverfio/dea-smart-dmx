@@ -19,7 +19,7 @@ export function clockSettings(s){
       field('Deck da seguire','<select data-field="clock.deck" id="clock-deck" aria-label="Deck da seguire">'+
         deckOptions(s.status?.djLink?.devices??[],link.player)+'</select>')+
       '<p class="empty">In <strong>Automatico</strong> i fader MIDI scelgono il deck; senza MIDI vale il deck rilevato da Pro DJ Link. '+
-      'Se il segnale cade, il clock tiene l’ultimo BPM finché non premi TAP o il segnale torna. '+
+      'Se mancano BPM validi, subentra il clock interno di riserva. Pioneer si riaggancia automaticamente. '+
       'Interfaccia e ingresso MIDI si impostano in Impostazioni → Pioneer.</p>':'')+
     '<p id="clock-status" class="empty" role="status"></p>')+
     panel(internal,'clock','<div class="two">'+

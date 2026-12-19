@@ -2,13 +2,15 @@ import { monitorLive, activeSample, trackCommand } from './live-performance.mjs'
 import { bindPatchDrag } from './patch-drag.mjs'
 import { ask } from './dialog.mjs'
 import { $, $$, icon, escape as e, button, field, getProject, getMode, readField, sortedUnique } from './ui.mjs'
-import { scopedLayer, updateLive, getGroupColorDraft } from './live.mjs'
+import { scopedLayer, updateLive, comboPart, getGroupColorDraft } from './live.mjs'
 import { effectColorSlots, paletteEffects, replacePalette } from './color-palette.mjs'
+import { defaultScene, modifiedName } from './pad-banks.mjs'
 import { liveV2View, updateLiveV2, padEntryKeys, padReady, padShortcutLabel } from './live-v2.mjs'
 import { beamPreviewView, updateBeamPreview } from './beam-preview.mjs'
 import { liveLoadable, showMenu, showsView } from './shows.mjs'
 import { djLinkDefaults } from './djlink-settings.mjs'
 import { updatePioneerSettings } from './pioneer-settings.mjs'
+import { installKeyboard } from './kiosk-keyboard.mjs'
 import { hostView, hostWidget, updateHostControls, updateHostView } from './host-view.mjs'
 import { filterPatchCatalog } from './patch-batch.mjs'
 import { calibrationView, moving,
@@ -32,7 +34,7 @@ const navigation=[
   ['live2','Live','grid','Suona'],['livesim','LiveSim','beam','Suona'],
   ['shows','Show','shows','Prepara'],['patch','Patch','patch','Prepara'],['calibration','Calibrazione','target','Prepara'],
   ['stage','Stage','stage','Prepara'],['presets','Preset','presets','Prepara'],['fixtures','Fixture','fixture','Prepara'],
-  ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Raspberry Pi','activity','Sistema']
+  ['settings','Impostazioni','settings','Sistema'],['simulator','Monitor DMX','sim','Sistema'],['pi','Hardware','activity','Sistema']
 ]
 const navMode=route=>navigation.find(item=>item[0]===route)?.[3]==='Suona'?'play':'prepare'
 // Smart Show nascosto per ora (decisione del 17/12): la vista resta nel codice ma non ha più una rotta.
@@ -199,6 +201,7 @@ function controllerMessage(type,value){
       }
       serverVersion=value.version
     }
+    if(value.local===true&&!document.getElementById("kiosk-keyboard"))installKeyboard(app,()=>s.localScreen)
     s.localScreen=value.local===true
     s.client=value.id; s.online=true; s.connected=true; s.status=value.status; s.host=value.host; s.updates=value.updates
     lastFingerprint=controlsFingerprint(s.status)
@@ -536,6 +539,45 @@ const projectName=()=>$('#location-name').value.trim()
 const assignment=f=>api('/api/auto-address','POST',{fixture:f})
 // Aggiorna solo la verifica dell'indirizzo, senza ridisegnare il form mentre si scrive.
 const snapStage=()=>s.stage.map(v=>({...v}))
+function setComboTint(value){
+  const side=value[0],color=value.slice(1)
+  const trigger=$('[data-act=combo-custom][data-value="'+side+'"]')
+  if(!(trigger instanceof HTMLButtonElement)||trigger.disabled)return
+  trigger.style.setProperty('--tint',color)
+  const drafts=s.groupColorDraft??={}
+  drafts.color={...getGroupColorDraft(s,'color'),['color'+side]:color}
+}
+function editComboTint(side){
+  if(colorEditor||!isLiveView()||deskLocked())return
+  const tint=getGroupColorDraft(s,'color')['color'+side]
+  const dialog=document.createElement('dialog')
+  dialog.className='swatch-dialog combo-picker'
+  dialog.setAttribute('aria-labelledby','combo-picker-title')
+  dialog.innerHTML='<form method="dialog"><h2 id="combo-picker-title">Colore '+side+'</h2>'+
+    '<div class="combo-sample"></div>'+['Rosso','Verde','Blu'].map((name,i)=>
+      '<label class="slider"><span>'+name+'<output></output></span><input type="range" min="0" max="255" value="'+
+      parseInt(tint.slice(1+i*2,3+i*2),16)+'"></label>').join('')+
+    '<div class="row"><button value="cancel">Annulla</button><button class="primary" value="save">Applica</button></div></form>'
+  function preview(){
+    const color='#'+Array.from(dialog.querySelectorAll('input'),input=>{
+      input.parentElement.querySelector('output').value=input.value
+      return input.valueAsNumber.toString(16).padStart(2,'0')
+    }).join('')
+    const sample=dialog.querySelector('.combo-sample')
+    if(sample instanceof HTMLElement)sample.style.backgroundColor=color
+    return color
+  }
+  dialog.addEventListener('input',preview)
+  dialog.addEventListener('close',()=>{
+    if(dialog.returnValue==='save')setComboTint(side+preview())
+    dialog.remove()
+    if(colorEditor===dialog)colorEditor=null
+  },{once:true})
+  colorEditor=dialog
+  document.body.append(dialog)
+  preview()
+  dialog.showModal()
+}
 function editSwatch(index){
   if(colorEditor||!isLiveView()||deskLocked())return
   const color=scopedLayer(s,'color').palette[index]
@@ -600,8 +642,7 @@ function firePad(slot){
 async function savePad(){
   const edit=s.padEdit
   if(!edit||deskLocked())return
-  const name=edit.name.trim()
-  if(!name)throw new Error('Dai un nome al pad')
+  let name=edit.name.trim()
   const conflict=edit.shortcut&&shortcutCollision(edit.shortcut,edit.slot)
   if(conflict)throw new Error('Il tasto '+padShortcutLabel(edit.shortcut)+' è già assegnato a «'+conflict.name+'»')
   const project=p()
@@ -613,21 +654,22 @@ async function savePad(){
     if(entry.group!=='all'&&!project.groups.some(group=>group.id===entry.group))throw new Error('Scegli un gruppo disponibile per il pad')
     const local=Object.fromEntries(entry.keys.filter(key=>preset&&
       (Object.hasOwn(entry.edited,key)||!preset.keys.includes(key))).map(key=>[key,clone(entry.values[key])]))
-    if(preset?.automatic&&Object.entries(local).some(([key,value])=>
-      !preset.keys.includes(key)||JSON.stringify(value)!==JSON.stringify(preset.layer[key]))){
-      const marker=' (modificato)', usedNames=new Set([...project.presets,...created].map(preset=>preset.name))
-      let copyName=preset.name+marker
-      for(let n=2;usedNames.has(copyName);n++)copyName=preset.name+' '+n+marker
+    if(defaultScene(preset)&&(entry.keys.length!==preset.keys.length||Object.entries(local).some(([key,value])=>
+      !preset.keys.includes(key)||JSON.stringify(value)!==JSON.stringify(preset.layer[key])))){
+      const copyName=modifiedName(preset.name,new Set([...project.presets,...created].map(item=>item.name)))
+      if(!name||name===preset.name)name=copyName
       const copy={id:uid(),name:copyName,group:entry.group,keys:entry.keys,fade:preset.fade,
         layer:{...clone(preset.layer),...local}}
       created.push(copy)
       return {preset:copy.id,group:entry.group,keys:entry.keys}
     }
     return {preset:entry.preset,group:entry.group,keys:entry.keys,
-      ...(!preset?.automatic&&Object.keys(local).length?{layer:local}:{})}
+      ...(!defaultScene(preset)&&Object.keys(local).length?{layer:local}:{})}
   })
   if(entries.some(entry=>!entry.keys.length))throw new Error('Scegli almeno un parametro per ogni sorgente del pad')
   const first=entries[0]
+  if(!name)name=project.presets.find(item=>item.id===first.preset)?.name??''
+  if(!name)throw new Error('Dai un nome al pad')
   if(!first.preset){
     const captured={id:uid(),name,keys:first.keys,fade:500,layer:clone(draftEntries[0].values)}
     created.push(captured)
@@ -673,6 +715,8 @@ const actions={
     try {localStorage.setItem('smart-dmx-live-split',s.liveSplit?'on':'off')}catch{}
     render()
   },
+  'combo-tint':setComboTint,
+  'combo-custom':editComboTint,
   'v2-tab':tab=>{s.liveTab=tab;render();$('[data-act=v2-tab][aria-pressed=true]')?.focus({preventScroll:true})},
   'v2-quick-color':async value=>{
     const [group,token]=value.split('/')
@@ -772,6 +816,10 @@ const actions={
     const [key,fx]=value.split('/')
     const next={...scopedLayer(s,key),fx}
     if(key==='color')delete next.emitter
+    if(fx==='Accent'){
+      if(scopedLayer(s,key).fx!=='Accent')Object.assign(next,{sync:true,speed:1,division:1})
+      if(next.palette.length<2)next.palette=[...next.palette,next.palette[0]==='#ffffff'?'#ff304d':'#ffffff']
+    }
     await liveLayer(key,next,s.groups,s.transition);render()
   },
   'music-sync':async key=>{
@@ -809,7 +857,7 @@ const actions={
     if(paletteEffects.includes(color.fx)){
       const slots=effectColorSlots(color), selected=slots.includes(solidIndex)
       if(selected&&slots.length===1){show('Mantieni almeno un colore nell’effetto');return}
-      if(!selected&&color.fx==='Two Color'&&slots.length===2){show('Togli un colore prima di aggiungerne un altro');return}
+      if(!selected&&['Two Color','Accent'].includes(color.fx)&&slots.length===2){show('Togli un colore prima di aggiungerne un altro');return}
       next.effectColors={...color.effectColors,[color.fx]:selected?slots.filter(i=>i!==solidIndex):[...slots,solidIndex]}
     }else{
       next.fx='Solid'
@@ -947,6 +995,10 @@ async function change(el) {
       const entry=s.padEdit.entries[index]
       const preferred=p().presets.find(preset=>preset.id===value)?.group
       const group=preferred==='all'||p().groups.some(g=>g.id===preferred)?preferred:entry.group
+      const selected=p().presets.find(preset=>preset.id===value)
+      const previous=p().presets.find(preset=>preset.id===entry.preset)
+      if(!index&&(!s.padEdit.name.trim()||s.padEdit.name===previous?.name))
+        s.padEdit.name=selected?.name??''
       s.padEdit.entries[index]=makePadEntry({preset:value,group})
       selectPadEntry(index===1&&!value?0:index)
       render()
@@ -1047,9 +1099,15 @@ async function change(el) {
     return
   }
   if(scope==='group-color'){
-    s.groupColorDraft={...getGroupColorDraft(s),[name]:name==='beats'?Number(value):value}
-    const interval=$('[data-field="group-color.beats"]')
-    if(interval instanceof HTMLSelectElement)interval.disabled=s.groupColorDraft.mode==='split'
+    const part=comboPart(s), drafts=s.groupColorDraft??={}
+    const v=drafts[part]={...getGroupColorDraft(s,part),[name]:['beats','dimBeats'].includes(name)?Number(value):value}
+    if(part==='color'){
+      $('[data-field="group-color.beats"]').disabled=v.mode==='split'
+      for(const input of document.querySelectorAll('.combo-custom,.combo-palette button')){
+        if(input instanceof HTMLButtonElement)input.disabled=v.mode==='rainbow'
+      }
+    }
+    $('[data-act=group-color-run]').disabled=v.groupA===v.groupB
     return
   }
   if(key==='patch-copies'){s.copies=value;return}

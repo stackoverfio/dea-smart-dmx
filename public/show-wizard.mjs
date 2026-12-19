@@ -61,7 +61,7 @@ export function showWizardView(s) {
       '<details class="wizard-addresses"><summary>Indirizzi assegnati</summary><ul>'+preview.patch.map(f=>
         '<li><span>'+escape(f.name)+'</span><strong>U'+f.universe+' · '+f.address+'</strong></li>').join('')+'</ul></details>'
   }else{
-    content='<p class="empty">Scegli i preset da assegnare ai primi pad di Live.</p>'+
+    content='<p class="empty">Scegli i preset per Live. Il primo banco si riempie prima di passare al secondo.</p>'+
       (preview.groups.length?'<div class="wizard-presets">'+preview.groups.map(group=>
         '<fieldset><legend>'+escape(group.name)+'</legend>'+
         preview.presets.filter(p=>p.group===group.id).map(p=>toggle('wizard-pad.'+p.id,pads.includes(p.id),

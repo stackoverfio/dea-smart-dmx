@@ -2,7 +2,7 @@ import { clamp, isGenericSmoke, isOptical, lookup, requireThat, number, integer,
 import { BeatClock, colorAt, colorHex, dimmerAt, procedural, blend, strobeRate } from './effects.mjs'
 import { effectPosition, isSpatialOrder, rankFixtures, slew, ease } from './movement.mjs'
 import { renderFixture } from './fixture.mjs'
-import { groupColorPair, validateGroupColor } from './group-color.mjs'
+import { canColor, mergeCombo, groupColorPair, groupDimPair, validateGroupColor } from './group-color.mjs'
 
 const opticsKeys=['move','color','dim','optics']
 const dedicatedColors={
@@ -77,8 +77,8 @@ export class Engine {
       if(!onAir){this.positions.clear();this.previous.clear();this.blackout=true}
       this.flash=this.strobe=this.preview=this.smoke=this.calibration=null
       this.groupColor=structuredClone(saved?.groupColor??null)
-      this.colorStart=0
-      this.colorGroups=new Map()
+      this.colorStart=this.dimStart=0
+      this.colorGroups=null
       this.activePads.clear()
     } else {
       if(JSON.stringify(old.music)!==JSON.stringify(this.project.music)) {
@@ -107,7 +107,7 @@ export class Engine {
     for(const key of this.phases.keys()) if(!ids.has(key.split('/')[0])) this.phases.delete(key)
     if(this.groupColor){
       try{this.colorGroups=validateGroupColor(this.groupColor,this.project.groups,this.patch)}
-      catch{this.groupColor=null;this.colorGroups.clear()}
+      catch{this.groupColor=null;this.colorGroups=null}
     }
     if(!this.smokeLimitsEnabled)this.cooldown=0
     this.expireSmoke(now)
@@ -121,22 +121,20 @@ export class Engine {
   transition(now,duration,onlyColor=false,padScopes=null) {
     this.transitions=(this.transitions??0)+1
     this.fade={now,duration,onlyColor,padScopes,from:new Map(this.previous)} }
-  // following: Pioneer scelto come sorgente. Con bpm null e following attivo il segnale è perso:
-  // il clock tiene l'ultimo BPM ('held') finché non arriva un TAP, un BPM manuale o il segnale.
-  useDjLinkTempo(now,bpm,midiBeat=null,following=bpm!==null){
-    if(!midiBeat)this.lastDjLinkBeat=null
-    const linked=this.clock.source==='djlink'||this.clock.source==='held'
+  // Finché il ricevitore non ha di nuovo un tempo valido, resta disponibile il clock interno.
+  useDjLinkTempo(now,bpm,midiBeat=null){
+    if(!midiBeat||bpm===null)this.lastDjLinkBeat=null
     if(bpm===null){
-      if(linked&&!following){
+      if(this.clock.source==='djlink'){
         const fallback=this.djLinkFallback??this.project.music
         this.clock.set(now,fallback.bpm,fallback.source)
         this.musicSimulationAt=now; this.musicSimulationStep=0
-      }else if(this.clock.source==='djlink')this.clock.set(now,this.clock.bpm,'held')
-      if(!following||!linked)this.djLinkFallback=null
+      }
+      this.djLinkFallback=null
       return
     }
     if(this.clock.source!=='djlink'){
-      if(this.clock.source!=='held'||!this.djLinkFallback)this.djLinkFallback={bpm:this.clock.bpm,source:this.clock.source}
+      this.djLinkFallback={bpm:this.clock.bpm,source:this.clock.source}
       this.clock.set(now,bpm,'djlink')
     }else if(Math.abs(this.clock.bpm-bpm)>=.01)this.clock.set(now,bpm,'djlink')
     if(midiBeat&&(midiBeat.key!==this.lastDjLinkBeat?.key||midiBeat.at!==this.lastDjLinkBeat?.at)){
@@ -241,7 +239,7 @@ export class Engine {
     return null
   }
   captureShow(includePads=true) {
-    const clock=['djlink','held'].includes(this.clock.source)?(this.djLinkFallback??this.project.music):this.clock
+    const clock=this.clock.source==='djlink'?(this.djLinkFallback??this.project.music):this.clock
     return {projectId:this.projectId,showState:structuredClone({
       version:1,base:this.base,smart:this.smart,master:this.master,
       clock:{bpm:clock.bpm,source:clock.source==='simulation'?'simulation':'manual'},
@@ -313,17 +311,18 @@ export class Engine {
         requireThat(number(c.value,0,1),'Livello non valido')
         scopes.forEach(g=>this.levels.set(g,c.value)); break
       case 'groupColor': {
-        if(c.value===null){
+        const value=mergeCombo(this.groupColor,c.part,c.value)
+        if(!value){
           if(this.groupColor)this.groupColor={...this.groupColor,enabled:false}
-          this.colorGroups.clear()
+          this.colorGroups=null
         }else{
-          const {enabled,groupA,groupB,colorA,colorB,mode,beats}=c.value??{}
-          const value={enabled,groupA,groupB,colorA,colorB,mode,beats}
           this.colorGroups=validateGroupColor(value,p.groups,this.patch)
           this.groupColor=value
-          this.colorStart=Math.floor(this.clock.at(now))
+          const beat=Math.floor(this.clock.at(now))
+          if(c.part!=='dim')this.colorStart=beat
+          if(c.part!=='color')this.dimStart=beat
         }
-        this.transition(now,duration,true)
+        if(c.part!=='dim')this.transition(now,duration,true)
         break
       }
       case 'layer': {
@@ -449,7 +448,7 @@ export class Engine {
         requireThat(number(c.value,0,.99),'Fase non valida')
         this.clock.reset(now,c.value)
         this.pendingPad=null
-        if(this.groupColor?.enabled)this.colorStart=Math.floor(this.clock.at(now))
+        if(this.groupColor?.enabled)this.colorStart=this.dimStart=Math.floor(this.clock.at(now))
         this.phases.clear(); this.transition(now,300); break
       case 'mode':
         requireThat(['live','simulation'].includes(c.value),'Modalità sconosciuta')
@@ -552,11 +551,39 @@ export class Engine {
     }
     for(const [slot,pad] of this.activePads)if(pad.press&&now>=pad.press.lease)this.releasePadFlash(slot)
     const overrides=this.padLayers()
-    const groupPair=this.groupColor?.enabled?groupColorPair(this.groupColor,clock.beats-this.colorStart):null
+    const elapsed=clock.beats-this.colorStart
+    const groupPair=this.groupColor?.enabled?groupColorPair(this.groupColor,elapsed):null
+    const dimPair=groupPair?groupDimPair(this.groupColor,clock.beats-this.dimStart):null
+    const accent=groupPair&&this.groupColor.mode==='accent'
+      ?this.colorGroups.order[Math.floor(Math.max(0,elapsed)/this.groupColor.beats)%this.colorGroups.order.length]:null
     const epoch=Math.floor(clock.beats/(this.smart.bars*4))
     if(this.smart.enabled && this.epoch!==undefined && this.epoch!==epoch) this.transition(now,750)
     this.epoch=epoch
     const auto=this.smart.enabled ? procedural(this.smart,clock.beats,this.base):this.base
+    // Un solo accento per selezione, in ordine di patch, escludendo fumo e fari senza colore.
+    let accents
+    if((auto.color??this.base.color).fx==='Accent'||[...overrides.values()].some(o=>o.color?.value.fx==='Accent')){
+      accents=new Set()
+      const pools=new Map()
+      for(const light of this.lights){
+        if(!canColor(light)||groupPair&&this.colorGroups.color.has(light.id))continue
+        let winner=overrides.get('all')?.color
+        for(const g of this.project.groups){
+          const option=overrides.get(g.id)?.color
+          if(option&&g.members.includes(light.id)&&this.wins(option,winner))winner=option
+        }
+        const color=winner?.value??auto.color??this.base.color
+        if(color.fx!=='Accent'||color.emitter)continue
+        const key=winner?.span?.join('/')??color
+        if(!pools.has(key))pools.set(key,{color,ids:[]})
+        pools.get(key).ids.push(light.id)
+      }
+      for(const {color,ids} of pools.values()){
+        const tick=Math.floor((color.sync?clock.beats:now/1000)*color.speed*color.division)
+        const i=((color.reverse?-tick:tick)%ids.length+ids.length)%ids.length
+        accents.add(ids[i])
+      }
+    }
     for(const data of this.frames.values()) data.fill(0)
     const status=[]
     const signatureCache=new Map(), signatures=new Map()
@@ -600,17 +627,22 @@ export class Engine {
         // Almeno due frame accesi: un solo frame da 25 ms si perde facilmente tra nodo e dimmer dei fari.
         minDuty=Math.min(.5,2*perSecond/frameHz)
         step=perSecond*dt
+      } else if(d.distribution==='Sync'&&(d.fx==='Pulse'||d.fx==='Beat Pulse')){
+        // Tutti insieme ignora la fase ereditata dal gioco precedente di ciascun faro.
+        dp=(d.sync?clock.beats:now/1000)*d.speed*d.division*(d.reverse?-1:1)
+        // Quando si torna a un ordine spaziale si riparte dalla fase comune.
+        this.phases.set(f.id+'/dim',{phase:dp,beats:clock.beats})
       } else dp=this.oscillator(f,'dim',d,clock.beats,dt)+dimOffset
       const cp=this.oscillator(f,'color',c,clock.beats,dt)
       const calibration=this.calibration?.id===f.id?this.calibration:null
       const isTest=!calibration&&this.preview?.id===f.id
       const cal=f.calibration
       let position=isTest ? this.preview.position : effectPosition(m,mp,mrk,index,cal)
-      const groupSlot=groupPair?this.colorGroups.get(f.id):undefined
-      const groupRgb=groupSlot===undefined?null:groupPair[groupSlot]
+      const groupSlot=groupPair?this.colorGroups.color.get(f.id):undefined
+      const groupRgb=groupSlot===undefined?null:groupPair[accent===null?groupSlot:Number(accent===f.id)]
       const dedicated=!groupRgb&&c.emitter&&f.channels.some(channel=>channel.kind===c.emitter)?
         dedicatedColors[c.emitter]:null
-      let rgb=groupRgb??dedicated?.rgb??colorAt(c,cp,colorSpatial?-colorRank:colorRank,colorIndex)
+      let rgb=groupRgb??dedicated?.rgb??colorAt(c,cp,colorSpatial?-colorRank:colorRank,c.fx==='Accent'?Number(accents?.has(f.id)??false):colorIndex)
       let components=dedicated?.components??[...rgb,...(groupRgb?[0,0,0]:[c.white,c.amber,c.uv])]
       let intensity=dimmerAt(d,dp,dimSpatial?dr.slots?.[d.distribution]??Math.round(dimRank*dr.count):index,minDuty,step)
       const old=fade?.from.get(f.id)
@@ -630,6 +662,9 @@ export class Engine {
         }
       }
       this.previous.set(f.id,{position,rgb,components,intensity})
+      // Attenua il risultato Live senza alterare la memoria delle dissolvenze.
+      const dimSlot=dimPair?this.colorGroups.dim.get(f.id):undefined
+      if(dimSlot!==undefined)intensity*=dimPair[dimSlot]
       const start=this.positions.get(f.id)??[(cal.limits.xmin+cal.limits.xmax)/2,(cal.limits.ymin+cal.limits.ymax)/2]
       position=slew(start,calibration?.position??position,cal.limits,dt,isTest||calibration?Math.min(.24,cal.maxSpeed):cal.maxSpeed,cal.smoothing)
       this.positions.set(f.id,position)

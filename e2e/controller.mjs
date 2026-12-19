@@ -1,6 +1,6 @@
 import { test as base, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -12,14 +12,18 @@ async function startController() {
   const data=await mkdtemp(join(tmpdir(),'smart-dmx-ui-'))
   const storage=openStorage(join(data,'controller.sqlite'))
   const seed=storage.load(), rig=demo()
+  // Distingui il rig di test dai profili Demo ritirati, rimossi al primo salvataggio.
+  for(const f of rig.fixtures)if(f.demo&&f.id!=='smoke')f.manufacturer='Demo E2E'
   // Profili reali di serie (per il wizard) più quelli demo del rig.
   seed.config.fixtures=[...seed.config.fixtures.filter(f=>!rig.fixtures.some(d=>d.id===f.id)),...rig.fixtures]
   seed.config.projects[seed.config.active].patch=rig.projects.demo.patch
   seed.config.projects[seed.config.active].groups=rig.projects.demo.groups
   storage.save(seed.config,seed.revision)
   storage.close()
+  const kiosk=join(data,'kiosk-token')
+  await writeFile(kiosk,'k'.repeat(32))
   const child=spawn(process.execPath,['server/app.mjs'],
-    {env:{...process.env,DMX_DATA:data,DMX_PORT:'0',DMX_HOST:'127.0.0.1'},stdio:['ignore','pipe','pipe']})
+    {env:{...process.env,DMX_DATA:data,DMX_KIOSK_TOKEN:kiosk,DMX_PORT:'0',DMX_HOST:'127.0.0.1'},stdio:['ignore','pipe','pipe']})
   let output=''
   child.stdout.on('data',v=>{output+=v})
   child.stderr.on('data',v=>{output+=v})

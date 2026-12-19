@@ -187,7 +187,10 @@ export class DjLinkReceiver {
 
   configure(config,blocked=false){
     const iface=config?.interface??''
-    if(iface===this.interface&&blocked===this.blocked)return
+    // Al reinserimento USB il nome e il MAC restano uguali ma il socket è legato al vecchio indice.
+    const ifindex=config?.ifindex??null
+    if(iface===this.interface&&blocked===this.blocked&&this.ifindex===ifindex)return
+    this.ifindex=ifindex
     this.stop()
     this.monitor=new DjLinkMonitor()
     this.interface=iface

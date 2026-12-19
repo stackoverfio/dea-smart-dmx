@@ -1,5 +1,9 @@
 # Stato e roadmap
 
+## Tastiera del kiosk
+
+Interfaccia locale in public/kiosk-keyboard.mjs. Test di sessione, input e preferenze in e2e/kiosk-keyboard.spec.mjs. Verificati npm run check e quattro casi Playwright in Chrome con touch simulato. Prova fisica di digitazione ancora da confermare.
+
 ## Prestazioni 0.6
 
 - Correggere i tocchi brevi di Tutto On. Con due pressioni simulate da 80 ms a 130 BPM e la prima risposta OFF ritardata di 550 ms, la coda scarta il secondo ON. Aggiungere una prova di sequenza e verificare rilascio, disconnessione e assenza di flash tardivi.

@@ -1,8 +1,8 @@
-export const paletteEffects=['Two Color','Color Chase','Color Bounce','Color Wave','Random Palette','Alternating','Fade']
+export const paletteEffects=['Accent','Two Color','Color Chase','Color Bounce','Color Wave','Random Palette','Alternating','Fade']
 export const spatialColorEffects=['Rainbow','Color Chase','Color Bounce','Color Wave','Alternating']
 
 export function effectColorSlots(color,fx=color.fx) {
-  const limit=fx==='Two Color'?2:color.palette.length
+  const limit=['Two Color','Accent'].includes(fx)?2:color.palette.length
   return color.effectColors?.[fx]??Array.from({length:Math.min(limit,color.palette.length)},(_,index)=>index)
 }
 

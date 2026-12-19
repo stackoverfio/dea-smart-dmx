@@ -92,7 +92,7 @@ Esempi dei campi di `command` con cookie e origine appropriati.
 {"type":"tap"}
 {"type":"discoverArtNet","broadcast":"10.20.30.255"}
 {"type":"calibration","action":"start","fixture":"fixture-id","x":0.5,"y":0.5,"identify":false}
-{"type":"groupColor","value":{"enabled":true,"groupA":"beam","groupB":"wash","mode":"alternate","beats":4,"colorA":"#56e8b3","colorB":"#8c68ff"}}
+{"type":"groupColor","value":{"enabled":true,"groupA":"beam","groupB":"wash","mode":"alternate","beats":4,"colorA":"#56e8b3","colorB":"#8c68ff","dimMode":"beat","dimBeats":1,"depth":0.8}}
 {"type":"groupColor","value":null}
 {"type":"preset","id":"preset-id","groups":["beam","spot"]}
 {"type":"livePad","slot":0,"project":"show-id"}
@@ -100,7 +100,13 @@ Esempi dei campi di `command` con cookie e origine appropriati.
 {"type":"releaseLayer","key":"color","groups":["beam"]}
 ```
 
-I tre comandi Live V2 richiedono un client WebSocket e la vista `live2` attiva. Ogni show può avere `livePads` con fino a 32 elementi `{slot,name,timing,entries:[{preset,group,keys?}]}`. Gli slot da 0 a 7 e da 16 a 23 compongono il banco 1, quelli da 8 a 15 e da 24 a 31 il banco 2. Il valore di `timing` è 0 per il richiamo immediato, 1 per il beat successivo e 4 per la misura successiva. `keys` seleziona un sottoinsieme dei layer del preset fra `color`, `dim`, `move` e `optics`. I pad salvati senza `keys` richiamano tutti i layer del preset. La dissolvenza si applica ai layer richiamati nei gruppi assegnati. Le due assegnazioni di uno stesso pad vengono eseguite nello stesso tick, nell’ordine salvato. La telemetria indica `queuedPad` e `livePad`. Cambiare vista rilascia i momentanei e cancella un pad in attesa.
+Il parametro facoltativo `part` del comando `groupColor` vale `color` o `dim`. Con `part`, `value` contiene i campi della sola scheda, inclusi `groupA` e `groupB`, oppure vale `null` per fermarla. Il motore conserva la fase dell’altra scheda. Nello stato aggregato i gruppi dimmer sono `dimGroupA` e `dimGroupB`. Se assenti usano la coppia originale. Senza `part` il comando sostituisce entrambe le schede. L’effetto singolo `Accent` usa i primi due colori selezionati e avanza di un faro per passo.
+
+Nel comando `groupColor`, `mode` accetta `split`, `alternate`, `crossfade`, `wave`, `accent`, `rainbow` e `keep`. Il campo facoltativo `dimMode` accetta `keep` (predefinito), `pulse`, `beat`, `alternate` e `crossfade`. Almeno un effetto deve essere diverso da `keep`. Gli intervalli `beats` e `dimBeats` (predefinito 1) sono indipendenti e valgono 1, 2, 4, 8 o 16 beat. La profondità `depth` varia da 0 a 1 (predefinito 1) e determina l’attenuazione massima del dimmer Live. Le luci condivise seguono A. Il valore nullo ferma entrambi gli effetti.
+
+Per i nuovi show, `djLink.interface` può valere `auto-xdj` per scegliere l’unica Ethernet USB Pioneer idonea. Una porta salvata per MAC ha precedenza. La telemetria Linux espone `ifindex` per distinguere una riconnessione USB a nome invariato. La perdita del tempo Pioneer ripristina la sorgente interna fino a quando torna un tempo valido.
+
+I tre comandi Live V2 richiedono un client WebSocket e la vista `live2` attiva. Ogni show può avere `livePads` con fino a 32 elementi `{slot,name,timing,entries:[{preset,group,keys?}]}`. Il wizard assegna i pad nell’ordine visivo dei banchi, senza spostare gli slot degli show esistenti. Gli slot da 0 a 7 e da 16 a 23 compongono il banco 1, quelli da 8 a 15 e da 24 a 31 il banco 2. Il valore di `timing` è 0 per il richiamo immediato, 1 per il beat successivo e 4 per la misura successiva. `keys` seleziona un sottoinsieme dei layer del preset fra `color`, `dim`, `move` e `optics`. I pad salvati senza `keys` richiamano tutti i layer del preset. La dissolvenza si applica ai layer richiamati nei gruppi assegnati. Le due assegnazioni di uno stesso pad vengono eseguite nello stesso tick, nell’ordine salvato. La telemetria indica `queuedPad` e `livePad`. Cambiare vista rilascia i momentanei e cancella un pad in attesa.
 
 Il comando `discoverArtNet` avvia una ricerca locale di tre secondi e risponde con `{ok:true}` quando la accetta. `net.discovery` nella telemetria espone `running`, `error`, `broadcasts` e `nodes`. I nodi riportano nome, indirizzo IPv4, universi, indice di binding e broadcast da configurare. In simulazione il socket si chiude al termine della ricerca.
 

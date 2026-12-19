@@ -1,9 +1,9 @@
-import { effectWords,groupIcon,zoneLabel,icon,escape,slider,select,field,button,panel,chip,toggle,effects,distributions,beatIntervals,getProject,getMode,input } from './ui.mjs'
+import { effectWords,groupIcon,zoneLabel,icon,escape,slider,select,field,button,panel,chip,toggle,effects,distributions,beatIntervals,getProject,getMode } from './ui.mjs'
 import { paletteEffects, effectColorSlots, spatialColorEffects } from './color-palette.mjs'
 const words=effectWords
 export const effectIcons={Static:'target',Circle:'circle','Figure Eight':'eight','Horizontal Sweep':'horizontal','Vertical Sweep':'vertical',
   Wave:'wave',Fan:'fan',Square:'square',Diamond:'diamond',Spiral:'spiral',Bounce:'bounce','Random Smooth':'shuffle',Cross:'cross',
-  Lissajous:'lissajous',Solid:'solid','Two Color':'split',Rainbow:'rainbow','Color Chase':'chase','Color Bounce':'bounce',
+  Lissajous:'lissajous',Solid:'solid','Two Color':'split',Accent:'chase',Rainbow:'rainbow','Color Chase':'chase','Color Bounce':'bounce',
   'Color Wave':'wave','Random Palette':'shuffle',Alternating:'alternate',Fade:'fade',Off:'off',Pulse:'pulse',Chase:'chase',
   Sparkle:'sparkle',Random:'shuffle','Beat Pulse':'clock',Strobe:'strobe'}
 export function scopedLayer(s,key) {
@@ -59,29 +59,59 @@ function effectColors(c) {
     '" aria-label="Rimuovi colore '+(order+1)+' dall’effetto"'+(slots.length===1?' disabled':'')+
     '><span aria-hidden="true">'+(order+1)+'</span><span class="effect-color-remove" aria-hidden="true">×</span></button>').join('')+'</div>'
 }
-export function getGroupColorDraft(s) {
+export const comboPart=s=>s.liveTab==='combo-dim'?'dim':'color'
+export const comboOn=(v,part)=>Boolean(v?.enabled&&(part==='dim'?v.dimMode&&v.dimMode!=='keep':v.mode!=='keep'))
+export function getGroupColorDraft(s,part=comboPart(s)) {
   const groups=getProject(s).groups
   const allowed=id=>groups.some(g=>g.id===id)
-  const base=s.groupColorDraft??s.status?.groupColor??{mode:'alternate',beats:4,colorA:'#56e8b3',colorB:'#8c68ff'}
-  const groupA=allowed(base.groupA)?base.groupA:groups.find(g=>g.id==='beam')?.id??groups[0]?.id
-  const groupB=allowed(base.groupB)?base.groupB:groups.find(g=>g.id==='wash'&&g.id!==groupA)?.id??groups.find(g=>g.id!==groupA)?.id
-  return {...base,groupA,groupB}
+  const base=s.groupColorDraft?.[part]??s.status?.groupColor??{}
+  const a=part==='dim'?base.dimGroupA??base.groupA:base.groupA
+  const b=part==='dim'?base.dimGroupB??base.groupB:base.groupB
+  const groupA=allowed(a)?a:groups.find(g=>g.id==='beam')?.id??groups[0]?.id
+  const groupB=allowed(b)?b:groups.find(g=>g.id==='wash'&&g.id!==groupA)?.id??groups.find(g=>g.id!==groupA)?.id
+  return part==='dim'?{groupA,groupB,dimMode:base.dimMode&&base.dimMode!=='keep'?base.dimMode:'pulse',
+    dimBeats:base.dimBeats??1,depth:base.depth??1}:
+    {groupA,groupB,mode:base.mode&&base.mode!=='keep'?base.mode:'alternate',beats:base.beats??1,
+      colorA:base.colorA??'#56e8b3',colorB:base.colorB??'#8c68ff'}
 }
+const comboColors=[['split','Due colori fissi'],['alternate','Scambio a tempo'],['accent','Accento'],
+  ['crossfade','Dissolvenza incrociata'],['wave','Onda colore'],['rainbow','Arcobaleno']]
+const comboDimmers=[['pulse','Impulso'],['beat','Impulso a tempo'],
+  ['alternate','Alternato A/B'],['crossfade','Dissolvenza A/B']]
+const comboTimes=[1,2,4,8,16].map(n=>[n,n+' beat'])
+
+function comboChannel(side,v,groups){
+  const tint=v['color'+side]
+  const auto=v.mode==='rainbow'
+  const swatches=['#ff304d','#ff8a24','#ffe348','#37e696','#28bfff','#395aff','#ac67ff','#ffffff']
+  const group=field('Gruppo '+side,select('group-color.group'+side,v['group'+side],groups))
+  if(!tint)return group
+  return '<div class="combo-channel">'+group+
+    field('Colore '+side,'<button type="button" class="combo-custom" data-act="combo-custom" data-value="'+side+
+      '" aria-label="Personalizza colore '+side+'" style="--tint:'+escape(tint)+'"'+(auto?' disabled':'')+'></button>')+
+    '<div class="combo-palette">'+swatches.map(color=>
+      '<button type="button" data-act="combo-tint" data-value="'+side+color+'" aria-label="Colore '+side+' '+color+
+      '" style="--tint:'+color+'"'+(auto?' disabled':'')+'></button>').join('')+'</div></div>'
+}
+
 export function groupColorView(s,standalone=false) {
   const groups=getProject(s).groups.map(g=>[g.id,g.name])
-  const active=Boolean(s.status?.groupColor?.enabled), v=getGroupColorDraft(s)
+  const part=comboPart(s),dim=part==='dim',active=comboOn(s.status?.groupColor,part),v=getGroupColorDraft(s)
+  const settings=dim?
+    field('Effetto dimmer',select('group-color.dimMode',v.dimMode,comboDimmers))+
+    field('Intervallo',select('group-color.dimBeats',v.dimBeats,comboTimes))+
+    '<div class="combo-depth">'+slider('group-color.depth',v.depth,'Profondità dimmer')+'</div>':
+    field('Effetto colore',select('group-color.mode',v.mode,comboColors))+
+    field('Intervallo',select('group-color.beats',v.beats,comboTimes,v.mode==='split'?'disabled':''))
   const controls=groups.length<2?'<p class="empty">Crea almeno due gruppi nel Patch.</p>':
-    '<div class="group-color-grid">'+
-      field('Gruppo A',select('group-color.groupA',v.groupA,groups))+field('Colore A',input('group-color.colorA',v.colorA,'color'))+
-      field('Gruppo B',select('group-color.groupB',v.groupB,groups))+field('Colore B',input('group-color.colorB',v.colorB,'color'))+
-      field('Gioco',select('group-color.mode',v.mode,[['split','Due colori fissi'],['alternate','Scambio a tempo'],['crossfade','Dissolvenza incrociata']]))+
-      field('Cambio ogni',select('group-color.beats',v.beats,[[1,'1 beat'],[2,'2 beat'],[4,'4 beat'],[8,'8 beat'],[16,'16 beat']],
-        v.mode==='split'?'disabled':''))+'</div>'+
-    '<div class="group-color-bottom"><p class="empty">Lo scambio segue il BPM. Le luci presenti in entrambi i gruppi seguono A.</p><div class="row">'+
-    button('group-color-stop','Ferma',{className:'ghost',disabled:!active})+
-    button('group-color-run','Avvia / aggiorna',{className:'primary'})+'</div></div>'
-  const heading='<span>'+icon('palette',18)+' Giochi colore A/B</span><strong id="group-color-state"'+(active?' class="enabled"':'')+'>'+
-    (active?'ATTIVO':'SPENTO')+'</strong>'
+    '<div class="combo-channels">'+comboChannel('A',v,groups)+comboChannel('B',v,groups)+'</div>'+
+    '<div class="combo-effects">'+settings+'</div>'+
+    '<p class="combo-hint">'+(dim?'Il dimmer attenua i livelli Live. I fari condivisi seguono A.':
+      'Con Accento, un solo faro passa al colore B a ogni intervallo. Gli altri restano sul colore A.')+'</p>'+
+    '<div class="combo-actions">'+button('group-color-stop','Ferma',{value:part,className:'ghost',disabled:!active})+
+    button('group-color-run',active?'Aggiorna combo':'Avvia combo',{value:part,className:'primary',disabled:v.groupA===v.groupB})+'</div>'
+  const heading='<span>'+icon(dim?'pulse':'palette',18)+(dim?' Combo dimmer':' Combo colore')+'</span><strong id="group-color-state"'+(active?' class="enabled"':'')+'>'+
+    (active?'ATTIVA':'SPENTA')+'</strong>'
   return standalone?'<section id="group-color-panel" class="panel group-color-panel"><div class="combo-heading">'+heading+
     '</div>'+controls+'</section>':
     '<details id="group-color-panel" class="panel group-color-panel"'+(s.groupColorOpen?' open':'')+'><summary>'+
@@ -121,7 +151,7 @@ export function liveControls(s,v2=false) {
   const dedicated=v2&&native?'<div class="v2-native-colors" role="group" aria-label="Colori LED dedicati">'+native+'</div>':''
   const colorsInEffect=paletteEffects.includes(color.fx)
   const palettePanel='<h4>Palette</h4>'+palette(color,s)+dedicated+
-    (colorsInEffect?'<h4>Colori dell’effetto</h4><small class="color-palette-hint">Tocca la palette per scegliere i colori.</small>'+effectColors(color):'')
+    (colorsInEffect?'<h4>Colori dell’effetto</h4><small class="color-palette-hint">'+(color.fx==='Accent'?'1 · Sfondo, 2 · Faro in evidenza. Scegli due colori diversi.':'Tocca la palette per scegliere i colori.')+'</small>'+effectColors(color):'')
   const colorSettings=
     (spatialColorEffects.includes(color.fx)?field('Ordine dei fari',select('color.distribution',color.distribution??'Progressive',colorOrders)):'')
   const colorEffects=faderLane('color',color)
@@ -162,11 +192,18 @@ export function liveView(s) {
 export function updateLive(s) {
   const t=s.status
   if(!t)return
-  const groupOn=Boolean(t.groupColor?.enabled)
+  const groupOn=comboOn(t.groupColor,comboPart(s))
+  for(const part of ['color','dim']){
+    const tab=document.querySelector('[data-act=v2-tab][data-value=combo-'+part+']')
+    if(tab)tab.classList.toggle('combo-on',comboOn(t.groupColor,part))
+  }
   const state=document.querySelector('#group-color-state')
-  if(state){state.textContent=groupOn?'ATTIVO':'SPENTO';state.classList.toggle('enabled',groupOn)}
+  if(state){state.textContent=groupOn?'ATTIVA':'SPENTA';state.classList.toggle('enabled',groupOn)}
+  const run=document.querySelector('[data-act=group-color-run]')
+  const label=groupOn?'Aggiorna combo':'Avvia combo'
+  if(run&&run.textContent!==label)run.textContent=label
   const stop=document.querySelector('[data-act=group-color-stop]')
-  if(stop instanceof HTMLButtonElement)stop.disabled=!groupOn
+  if(stop instanceof HTMLButtonElement)stop.disabled=!comboOn(t.groupColor,stop.dataset.value)
   const cooldown=Math.ceil(t.cooldown/1000)
   const smokeLabel=document.querySelector('#top-smoke-label')
   // Il testo resta sempre "Fumo": attivo = verde, raffreddamento = attenuato con i secondi nel suggerimento.

@@ -15,6 +15,7 @@ export function colorAt(c,p,rank,index) {
     return blend(palette[i],palette[(i+1)%n],pos-i)
   }
   switch(c.fx) {
+    case 'Accent': return palette[index%n]
     case 'Two Color': return blend(palette[0],palette[1%n],wave(p))
     case 'Rainbow': return [0,1,2].map(i=>clamp(Math.abs(unit(p+rank+i/3)*6-3)-1))
     case 'Color Chase': return palette[Math.floor(unit(p+rank)*n)]
